@@ -6,6 +6,20 @@ release may change the tools, their arguments and their results, so pin the exac
 is marked **Breaking**; [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md)
 shows each call before and after.
 
+## [Unreleased]
+
+### Added
+
+- `atr_channel_within` takes `approved`, and its result may carry `approve`.
+
+### Changed
+
+- `atr_channel_within` signs with no approval only a voucher of the held channel. Any other build, a Tempo v2 close's
+  `CloseAuthorization` and the `request_close` of a Solana refund taken again among them, is not signed at first: the
+  call signs nothing and returns `approve`, whose `signings` hold the signing, with `act` `"close"` for a channel's
+  close, its `request` and the `summary` naming what it authorizes; the call made again with `approved` set to
+  `approve`, unchanged, signs it.
+
 ## [0.5.3] - 2026-11-20
 
 ### Changed

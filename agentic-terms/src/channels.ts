@@ -23,8 +23,14 @@ import { network as mppNetwork, sessionResume, type MppChallenge } from "@integr
 import { decodeObject, offers, requestOf } from "./pairings/mpp.js";
 import { fetchedOf, held, isRefusal, jsonSafe, refuse, withPaymentIdentifier } from "./pairings/common.js";
 import { KEY } from "./pairings/x402-batch-settlement-solana.js";
+import { copyOf, networkOfAccount } from "./checks.js";
+import { summaryOf, type Opened } from "./summary.js";
+import { heldTempoOpening } from "./summary/session-voucher.js";
+import { heldSolanaBatchOpening } from "./summary/solana-message.js";
+import { base58 } from "./summary/encode.js";
 import {
   MAX_ATR_BYTES,
+  type Approver,
   type Binding,
   type DeclineCode,
   type Declined,
@@ -323,8 +329,14 @@ export async function openChannel(
  * that names another channel or another hash is declined, and one with no legal context is signed under the held
  * hash. A voucher's `maxClaimableAmount` is the recorded charge plus the option's amount; a refund's is the recorded
  * charge. `inputs` are the buyer's own chain values a refund's build takes; `inputs` that is not an object is declined
- * `no-payable-option` with `<namespace>/input-malformed`. `within` calls no approver, computes no summary and holds the
- * voucher to no ceiling: the opening was shown and approved.
+ * `no-payable-option` with `<namespace>/input-malformed`. `within` calls no approver for a voucher of the held channel,
+ * computes no summary of it and holds it to no ceiling: the opening was shown and approved. It recognises one by a list
+ * of the known kind: one request, of the form the pairing's in-channel build writes for a voucher, naming the held
+ * channel (`isHeldVoucher`). Every other build is another kind of signing, a Tempo v2 close's `CloseAuthorization` and
+ * the `request_close` of a Solana refund taken again among them: `within` shows it to `approver` with its summary, and
+ * `act` `"close"` where the payment is the channel's close, before the signer is called, and declines it
+ * `summary-missing` where it has no summary, and `not-approved` where `approver` is not given or answers anything but
+ * `true` (`shownUnlessVoucher`).
  *
  * A Solana refund is the voucher alone. Taken again after the receiver's binding is unavailable, it also carries the
  * payer-signed `request_close`, built with the `recentBlockhash`, `computeUnitLimit` and `computeUnitPrice` of
@@ -347,6 +359,7 @@ export async function within(
   signer: Signer,
   refund?: { amount?: string; paymentResponse?: { errorReason?: string } },
   inputs: Inputs = {},
+  approver?: Approver,
 ): Promise<{ signed: Presented; hold: ChannelHold } | Declined> {
   const b = stepsOf(binding);
   if (!isObject(b) || typeof b.id !== "string" || !isObject(b.channel)) {
@@ -382,7 +395,7 @@ export async function within(
     return declined("signed-not-bound", "The held opening does not name the held channel.");
   }
 
-  if (ns === "mpp") return sessionWithin(b, doc, hold, h, signer, refund);
+  if (ns === "mpp") return sessionWithin(b, doc, hold, h, signer, refund, approver);
   const read = await guarded(() => b.read(doc));
   if (isRefusal(read)) return declined("offer-unreadable", read.code);
   if (!hashEquals(read.h, h)) {
@@ -430,6 +443,9 @@ export async function within(
     kind: "batch",
     requests: batch.requests,
   } as SigningRequest;
+  const expected: Kind = refund !== undefined && refundAmount === undefined ? "close" : "within";
+  const unshown = await shownUnlessVoucher(b.id, batch, request, hold, signer, approver, expected);
+  if (unshown !== undefined) return unshown;
 
   let answer: Signature;
   try {
@@ -445,7 +461,6 @@ export async function within(
   const signed = withPaymentIdentifier(completed as Presented, required, newRef());
   if (isRefusal(signed)) return declined("signed-not-bound", signed.code);
 
-  const expected: Kind = refund !== undefined && refundAmount === undefined ? "close" : "within";
   const kind = await guarded(() => channel.kind(signed));
   if (kind !== expected) return declined("signed-not-bound", `The signed payment is not a ${expected} payment.`);
   const inside = await guarded(() => channel.boundWithin(signed));
@@ -467,6 +482,7 @@ export async function within(
  * must be MPP's flat string-to-string map, and a legal context in it must name the held hash; each is checked before
  * the signer is called. The voucher's cumulative amount is the recorded charge plus the challenge's amount, and the
  * close's is the recorded charge. Every channel value comes from the held opening, through the binding's `buildWithin`.
+ * A build that is not a voucher of the held channel is shown to `approver` first (`shownUnlessVoucher`).
  */
 async function sessionWithin(
   b: ChannelSteps,
@@ -475,6 +491,7 @@ async function sessionWithin(
   h: AtrHash,
   signer: Signer,
   refund: { amount?: string } | undefined,
+  approver: Approver | undefined,
 ): Promise<{ signed: Presented; hold: ChannelHold } | Declined> {
   if (refund !== undefined && refund.amount !== undefined) {
     return declined("pairing-not-supported", "mpp/within-action-not-built");
@@ -519,9 +536,13 @@ async function sessionWithin(
     return declined(code, unsigned.code);
   }
   const batch = unsigned as Batch;
+  const request = { kind: "batch", requests: batch.requests } as SigningRequest;
+  const expected: Kind = action === "close" ? "close" : "within";
+  const unshown = await shownUnlessVoucher(b.id, batch, request, hold, signer, approver, expected);
+  if (unshown !== undefined) return unshown;
   let answer: Signature;
   try {
-    answer = await signer.sign({ kind: "batch", requests: batch.requests } as SigningRequest);
+    answer = await signer.sign(request);
   } catch {
     return declined("signer-failed", "The signer did not sign.");
   }
@@ -531,7 +552,6 @@ async function sessionWithin(
   const signed = await guarded(() => batch.complete(answer as string[]));
   if (isRefusal(signed)) return declined("signed-not-bound", signed.code);
 
-  const expected: Kind = action === "close" ? "close" : "within";
   const kind = await guarded(() => channel.kind(signed));
   if (kind !== expected) return declined("signed-not-bound", `The signed payment is not a ${expected} payment.`);
   const inside = await guarded(() => channel.boundWithin(signed));
@@ -544,6 +564,177 @@ async function sessionWithin(
   }
   const signedMax = BigInt(hold.signedMax) > cumulativeAmount ? hold.signedMax : cumulativeAmount.toString();
   return { signed: signed as Presented, hold: { ...hold, signedMax } };
+}
+
+/** An EIP-712 voucher's form, as a pairing's in-channel build writes it: its domain's name, its amount member, and that member's type. */
+interface VoucherForm {
+  readonly name: string;
+  readonly amount: string;
+  readonly width: "uint96" | "uint128";
+}
+
+/**
+ * The EIP-712 vouchers `within` signs with no approver, by pairing: `Voucher(bytes32 channelId, <width> <amount>)`
+ * under the domain `{name, version "1", chainId, verifyingContract}`, as the protocol package's in-channel build of
+ * each pairing writes one.
+ */
+const EIP712_VOUCHERS: ReadonlyMap<string, readonly VoucherForm[]> = new Map<string, readonly VoucherForm[]>([
+  ["mpp/session/evm", [{ name: "EVM Payment Channel", amount: "cumulativeAmount", width: "uint128" }]],
+  [
+    "mpp/session/tempo",
+    [
+      { name: "TIP20 Channel Reserve", amount: "cumulativeAmount", width: "uint96" },
+      { name: "Tempo Stream Channel", amount: "cumulativeAmount", width: "uint128" },
+    ],
+  ],
+  ["x402/batch-settlement/eip155", [{ name: "x402 Batch Settlement", amount: "maxClaimableAmount", width: "uint128" }]],
+]);
+
+/** Whether `v` is a list of `{name, type}` members, exactly `members` in order. */
+function membersAre(v: unknown, members: readonly (readonly [string, string])[]): boolean {
+  return (
+    Array.isArray(v) &&
+    v.length === members.length &&
+    v.every((m, i) => isObject(m) && Object.keys(m).length === 2 && m["name"] === members[i]![0] && m["type"] === members[i]![1])
+  );
+}
+
+/** A non-negative integer below 2^bits as a bigint: a bigint, a safe integer, or a decimal string; else undefined. */
+function amountBelow(v: unknown, bits: bigint): bigint | undefined {
+  const n =
+    typeof v === "bigint"
+      ? v
+      : typeof v === "number" && Number.isSafeInteger(v)
+        ? BigInt(v)
+        : typeof v === "string" && DECIMAL.test(v)
+          ? BigInt(v)
+          : undefined;
+  return n !== undefined && n >= 0n && n < 1n << bits ? n : undefined;
+}
+
+/**
+ * Whether `r` is an `eip712` voucher of the held channel, in one of `forms`: `primaryType` `"Voucher"`, its type the
+ * form's two members and no other type but `EIP712Domain`, the domain the form's name and version `"1"` on the held
+ * network's chain, and the message exactly the channel id, the held channel's, and the amount, below 2^width.
+ */
+function eip712Voucher(r: Record<string, unknown>, hold: ChannelHold, forms: readonly VoucherForm[]): boolean {
+  const td = r["typedData"];
+  if (r["kind"] !== "eip712" || !isObject(td) || td["primaryType"] !== "Voucher") return false;
+  const { types, domain: d, message: m } = td;
+  if (!isObject(types) || !isObject(d) || !isObject(m)) return false;
+  if (Object.keys(types).some((k) => k !== "Voucher" && k !== "EIP712Domain")) return false;
+  const form = forms.find((f) => d["name"] === f.name);
+  if (form === undefined || d["version"] !== "1") return false;
+  const [ns, chain] = hold.network.split(":");
+  if (ns !== "eip155" || amountBelow(d["chainId"], 256n)?.toString() !== chain) return false;
+  if (!membersAre(types["Voucher"], [["channelId", "bytes32"], [form.amount, form.width]])) return false;
+  if (Object.keys(m).length !== 2 || !Object.hasOwn(m, "channelId") || !Object.hasOwn(m, form.amount)) return false;
+  if (amountBelow(m[form.amount], form.width === "uint96" ? 96n : 128n) === undefined) return false;
+  const id = m["channelId"];
+  return typeof id === "string" && /^0x[0-9a-fA-F]{64}$/.test(id) && id.toLowerCase() === hold.channel.toLowerCase();
+}
+
+/**
+ * Whether `r` is an `x402/batch-settlement/solana` voucher of the held channel: `ed25519-raw`, for the held opening's
+ * authorized signer (its `channelConfig.payerAuthorizer`), over the 50 bytes x402's scheme signs
+ * (`scheme_batch_settlement_svm.md`): `56 01`, the held channel's id, the amount as a u64 and the expiry, 0, as an
+ * i64, little-endian.
+ */
+function svmVoucher(r: Record<string, unknown>, hold: ChannelHold): boolean {
+  const payload = isObject(hold.opening) ? hold.opening["payload"] : undefined;
+  const config = isObject(payload) ? payload["channelConfig"] : undefined;
+  const signer = isObject(config) ? config["payerAuthorizer"] : undefined;
+  const m = r["message"];
+  if (r["kind"] !== "ed25519-raw" || typeof signer !== "string" || r["signer"] !== signer || !(m instanceof Uint8Array)) return false;
+  if (m.length !== 50 || m[0] !== 0x56 || m[1] !== 0x01 || m.subarray(42).some((x) => x !== 0)) return false;
+  return base58(m.subarray(2, 34)) === hold.channel;
+}
+
+/**
+ * Whether `r` is an `mpp/session/xrpl` claim of the held channel: `xrpl-claim` whose `channelId` is the held channel's,
+ * and whose `bytes`, the bytes signed, are the XRPL claim of that channel and `drops` (`CLM\0`, the channel id, the
+ * drops as a big-endian u64).
+ */
+function xrplClaim(r: Record<string, unknown>, hold: ChannelHold): boolean {
+  const { channelId, drops, bytes } = r;
+  if (r["kind"] !== "xrpl-claim" || typeof channelId !== "string" || !/^[0-9a-fA-F]{64}$/.test(channelId)) return false;
+  if (typeof drops !== "bigint" || drops < 0n || drops >= U64_LIMIT || !(bytes instanceof Uint8Array) || bytes.length !== 44) return false;
+  if (channelId.toUpperCase() !== hold.channel.toUpperCase()) return false;
+  const want = new Uint8Array(44);
+  want.set([0x43, 0x4c, 0x4d, 0x00], 0);
+  for (let i = 0; i < 32; i++) want[4 + i] = parseInt(channelId.slice(2 * i, 2 * i + 2), 16);
+  new DataView(want.buffer).setBigUint64(36, drops, false);
+  return want.every((x, i) => x === bytes[i]);
+}
+
+/**
+ * The one-request vouchers `within` signs with no approver, by pairing: the list of the known kind. A pairing not here
+ * has none, and every request its in-channel build hands the signer is shown first.
+ */
+const VOUCHERS: ReadonlyMap<string, (r: Record<string, unknown>, hold: ChannelHold) => boolean> = new Map<
+  string,
+  (r: Record<string, unknown>, hold: ChannelHold) => boolean
+>([
+  ...[...EIP712_VOUCHERS].map(([id, forms]) => [id, (r: Record<string, unknown>, hold: ChannelHold) => eip712Voucher(r, hold, forms)] as const),
+  ["x402/batch-settlement/solana", svmVoucher],
+  ["mpp/session/xrpl", xrplClaim],
+]);
+
+/**
+ * Whether a build is a voucher of the held channel, which `within` signs with no approver: one request, which the
+ * pairing's entry in `VOUCHERS` recognises as its voucher of the held channel.
+ */
+function isHeldVoucher(pairing: string, batch: Batch, hold: ChannelHold): boolean {
+  const known = VOUCHERS.get(pairing);
+  const [r] = batch.requests;
+  return known !== undefined && batch.requests.length === 1 && isObject(r) && known(r, hold);
+}
+
+/**
+ * The held opening, read as the step that opened the channel, for a pairing whose later steps a summary row reads with
+ * it: a Tempo session's (`heldTempoOpening`) and an `x402/batch-settlement/solana` channel's
+ * (`heldSolanaBatchOpening`). Undefined for any other.
+ */
+function heldOpened(pairing: string, hold: ChannelHold): Opened | undefined {
+  if (pairing === "mpp/session/tempo") return heldTempoOpening(hold.opening);
+  if (pairing === SOLANA_BATCH) return heldSolanaBatchOpening(hold.opening, hold.network);
+  return undefined;
+}
+
+/**
+ * Nothing of a new kind is signed unshown. A build that is a voucher of the held channel (`isHeldVoucher`) is signed
+ * with no approver: undefined. Any other build, a Tempo v2 close's close authorization and a Solana refund's
+ * `request_close` among them, is shown first: the summary of `request`, the batch the signer will be handed, read with
+ * the held opening as the step that opened the channel (`heldOpened`) and the signer's account as the payer, is given
+ * to `approver` with the act `"close"` where the payment is the channel's close, else `"payment"`, and the one signing,
+ * `{index: 0, count: 1}`. Undefined once the approver answers `true`; else the decline: `summary-missing` where the
+ * batch has no summary, `not-approved` where no approver is given or it answers anything but `true`, throws or rejects.
+ * No ceiling is applied: such a build signs no deadline of its own, and pays from the deposit the opening moved.
+ */
+async function shownUnlessVoucher(
+  pairing: string,
+  batch: Batch,
+  request: SigningRequest,
+  hold: ChannelHold,
+  signer: Signer,
+  approver: Approver | undefined,
+  expected: Kind,
+): Promise<Declined | undefined> {
+  if (isHeldVoucher(pairing, batch, hold)) return undefined;
+  const bytes = fromBase64(hold.atr);
+  const account = signer.account;
+  const summary =
+    bytes === null ? undefined : await summaryOf(pairing, request, bytes, networkOfAccount(account), heldOpened(pairing, hold), account);
+  if (summary === undefined) return declined("summary-missing", `The gate has no summary of the in-channel payment of ${pairing}.`);
+  if (approver === undefined) return declined("not-approved", "No approver was given for the in-channel payment.");
+  let answer: unknown;
+  try {
+    const act = expected === "close" ? "close" : "payment";
+    answer = await approver({ act, pairing, request: copyOf(request), summary, step: { index: 0, count: 1 } });
+  } catch {
+    answer = undefined;
+  }
+  return answer === true ? undefined : declined("not-approved", "The approver did not approve the in-channel payment.");
 }
 
 /**

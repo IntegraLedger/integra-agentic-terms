@@ -263,7 +263,7 @@ receipt is the agreement URL's statement, and its proof is the transaction it na
 | --- | --- | --- | --- |
 | `atr_transact` | `pairing`, `document`, `resourceRequest`, `inputs?`, `approved?`, `legalContext?` | `atrHash`, `atr`, `signed` (with `landed` where there is one, and `mac` for a channel opening), and `agreement` (the receipt) where the pairing needs one; or `atrHash`, `atr` and `approve`, what to approve, with nothing signed; or, where the first response offers only the agreement, `atrHash`, `atr`, `agreement` (or `agreementChallenges`), `legalContext` and `charge`; or, where the agreement URL offers only MPP agreement challenges, `atrHash`, `atr` and `agreementChallenges`, with nothing signed | not read-only, destructive, not idempotent, open-world |
 | `atr_agree` | `atr` (base64), `chosen` (from `atr_confirm`, exactly as returned), `approved?`, `inputs?` | `atrHash` and `approve`, the agreement payment to approve, with nothing signed, or `atrHash` and `receipt`, marked `unpaid: true`, where the agreement URL answers the unpaid request with one, or `atrHash` and `agreementChallenges` where the agreement URL offers only MPP agreement challenges, with nothing signed; with `approved`, `atrHash` and `receipt` | not read-only, destructive, not idempotent, open-world |
-| `atr_channel_within` | `pairing`, `hold` (exactly as returned), `document`, `refund?`, `inputs?` | `atrHash`, `signed` and the updated `hold` | not read-only, destructive, not idempotent, open-world |
+| `atr_channel_within` | `pairing`, `hold` (exactly as returned), `document`, `refund?`, `inputs?`, `approved?` | `atrHash`, `signed` and the updated `hold`; or, for a build that is not a voucher and is not yet approved, `approve` | not read-only, destructive, not idempotent, open-world |
 
 `atr_agree` is offered when the host wires a signer or an agreement signer. It reads the agreement URL from `chosen`,
 never from an argument of its own. `chosen` carries a `mac` under the server process's key, as the channel holds do, and
@@ -526,7 +526,7 @@ MPP agreement challenges as `agreementChallenges`, for the agent's own MPP clien
   of `required.accepts` and `required` advertises H; it does not compare it with the `approve` it returned, and a host
   that needs that compares them itself. `atr_channel_within` signs a later voucher in a channel whose opening was
   approved, with no approval, summary or ceiling of its own: a voucher signs no deadline and pays only from the deposit
-  of that opening, which the gate holds to its summary and its ceiling when it builds it.
+  of that opening, which the gate holds to its summary and its ceiling when it builds it. Any other build is not a voucher: a Tempo v2 close's `CloseAuthorization` and the `request_close` of a Solana refund taken again among them, it is returned as `approve`, with `act` `"close"` and its summary, and signed only once passed back approved.
 - **The ceilings and the floors are the host's.** No tool input raises a ceiling or names a floor, so no text the
   agent reads, the seller's among it, can (see [Serving with your own signer](#serving-with-your-own-signer)).
 - **One bounded fetch per confirmation:** `https` only, no redirect, 10 seconds, at most 1 MiB, asking for

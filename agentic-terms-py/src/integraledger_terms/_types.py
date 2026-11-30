@@ -417,10 +417,12 @@ class Summary:
 @dataclass(frozen=True, slots=True)
 class ToSign:
     """What the approver is asked about, once for each signing, before the signer is called for it: the act ("payment",
-    the payment for the resource, or "agreement", the agreement payment), the id of the pairing whose build made the
-    request, the request the signer will be handed, as the signer is handed it, its summary, and the step."""
+    the payment for the resource; "agreement", the agreement payment; or "close", the close of a held channel within
+    signs, which moves no new money from the payer: it ends the channel at no more than the amount its summary shows as
+    maximum), the id of the pairing whose build made the request, the request the signer will be handed, as the signer
+    is handed it, its summary, and the step."""
 
-    act: Act
+    act: Act | Literal["close"]
     pairing: str
     request: dict[str, Any]
     summary: Summary

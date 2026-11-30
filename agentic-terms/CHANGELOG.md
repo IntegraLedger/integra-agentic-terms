@@ -8,11 +8,45 @@ call before and after.
 
 ## [Unreleased]
 
+### Added
+
+- `within` takes `approver`, its seventh argument, the `Approver` that is shown every build in a held channel other than
+  a voucher of that channel.
+- `ToSign.act` has a third value, `"close"`, given by `within` alone: the close of a held channel, which moves no new
+  money from the payer.
+
 ### Changed
 
+- `within` signs with no approver only a voucher of the held channel: a build of one request of the form the pairing's
+  in-channel build writes for a voucher, naming the held channel, which the profile `buyer-gate.md` (rule 13) lists by
+  pairing. Every other build is shown first, on the x402 channels as on the MPP sessions: the approver is asked once,
+  with the batch the signer will be handed and its summary, read with the held opening and the signer's account, and
+  with `act` `"close"` where the payment is the channel's close. Without an approver, or with any answer but `true`,
+  the build is declined `not-approved` and nothing is signed; one with no summary is declined `summary-missing`. Two
+  closes are shown so:
+  - a Tempo v2 close (`mpp/session/tempo`), which signs after its final voucher
+    `CloseAuthorization(bytes32 channelId,uint96 cumulativeAmount)`, the payer's authorization of the close at that
+    cumulative amount: its summary names no `amount`, but `maximum`, the most the payee takes, the payee, the asset, the network, the
+    deposit, no validity, and `grant` `{closeAuthorization: {escrow, channelId, cumulativeAmount}, restOfDeposit: {to,
+    atLeast}}`;
+  - the `x402/batch-settlement/solana` refund taken again, which signs the payer's `request_close` before its voucher:
+    its summary names no `amount`, but `maximum`, the voucher's amount, the payees, the asset, the network, the deposit,
+    and `grant` `{requestClose: {channel}, restOfDeposit: {to, afterSeconds}}`, the payer and the channel's grace
+    period, after which the rest of the deposit is returned to the payer.
 - `openChannel` starts the hold of an MPP session's opening at the cumulative amount the opening's own voucher signs,
   `payload.cumulativeAmount`, as both `charged` and `signedMax`, so the first `within` voucher adds the next request's
   amount to the opening's.
+- `integraledger-terms` (Python) builds and reads the Tempo session as follows: the opening's voucher is signed at the
+  challenge's `amount` (a deposit below it is `mpp/input-malformed`, an amount that is not a decimal
+  `mpp/request-malformed`); `funding.validBefore` is the challenge's `expires` or the choice's `now` plus 240 seconds,
+  whichever is earlier; the voucher and close credentials carry `source`, the payer's DID; a v2 close has a second
+  signing request, the `CloseAuthorization`, whose signature the credential carries as `closeSignature`; and an
+  `mpp/session/tempo` opening or an `mpp/charge/tempo/split-memo` charge whose transaction a Tempo T14 configurable
+  account signed (type `0x05`) is read as from the account the signature names, its owners' approvals not verified;
+  both refuse, `tempo/tx-malformed`, a transaction whose `aa_authorization_list` holds an entry signed `0x05` or with
+  a keychain signature of type `0x03`. The TypeScript gate builds and reads these pairings through
+  `@integraledger/lcp`, which this package pins at 0.6.3; 0.6.3 does none of these but refuse a session opening's
+  `0x03` entry, so the two gates differ on these inputs. See the Python package's changelog.
 
 ### Fixed
 

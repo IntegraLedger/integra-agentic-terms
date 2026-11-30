@@ -15,9 +15,10 @@ import {
   TOKEN_2022,
   decodeSvmTx,
 } from "@integraledger/lcp/svm";
-import type { Shown } from "../summary.js";
+import { fromBase64, type Json } from "@integraledger/lcp/core";
+import type { Opened, Shown } from "../summary.js";
 import type { Payee, SigningRequest } from "../types.js";
-import { base58, networkIn, uintLe } from "./encode.js";
+import { base58, isRecord, networkIn, uintLe } from "./encode.js";
 
 /** The version byte of a version-1 message (SIMD-0385). */
 const V1 = 0x81;
@@ -63,11 +64,19 @@ interface Open {
   /** The channel's account, the `open`'s sixth. */
   readonly channel: string;
   readonly deposit: bigint;
+  /** The seconds the payer waits, after its `request_close`, before the deposit's rest is returned to it. */
+  readonly gracePeriod: bigint;
   readonly recipients: readonly { recipient: string; bps: number }[];
 }
 
+/** A payment-channels `request_close` the message signs: its payer, a signer, and the channel. */
+interface Close {
+  readonly payer: string;
+  readonly channel: string;
+}
+
 /** What the message signs, by its instructions; undefined where one of them is not one the summary can state. */
-function read(message: Uint8Array): { transfers: Transfer[]; opens: Open[] } | undefined {
+function read(message: Uint8Array): { transfers: Transfer[]; opens: Open[]; closes: Close[] } | undefined {
   const wire = unsignedWire(message);
   if (wire === undefined) return undefined;
   const tx = decodeSvmTx(wire);
@@ -75,6 +84,7 @@ function read(message: Uint8Array): { transfers: Transfer[]; opens: Open[] } | u
   const keys = tx.keys.map(base58);
   const transfers: Transfer[] = [];
   const opens: Open[] = [];
+  const closes: Close[] = [];
   for (const ix of tx.instructions) {
     const program = keys[ix.program];
     // An account loaded from an address table is not in the message: the summary cannot name it.
@@ -91,6 +101,10 @@ function read(message: Uint8Array): { transfers: Transfer[]; opens: Open[] } | u
       // AdvanceNonceAccount among them, is not one the summary states.
       if (d.length !== 12 || uintLe(d, 0, 4) !== 2n || ix.accounts.length !== 2) return undefined;
       transfers.push({ to: at(1), amount: uintLe(d, 4, 8), asset: SOL });
+    } else if (program === PAYMENT_CHANNELS && d[0] === 5) {
+      // request_close: 5 alone; accounts payer, channel.
+      if (d.length !== 1 || ix.accounts.length !== 2) return undefined;
+      closes.push({ payer: at(0), channel: at(1) });
     } else if (program === PAYMENT_CHANNELS) {
       // open: 1, salt u64, deposit u64, gracePeriod u32, openSlot u64, then a u32 count of (recipient, bps u16).
       if (d[0] !== 1 || d.length < 33 || ix.accounts.length !== 14) return undefined;
@@ -100,12 +114,21 @@ function read(message: Uint8Array): { transfers: Transfer[]; opens: Open[] } | u
         recipient: base58(d.subarray(33 + 34 * i, 65 + 34 * i)),
         bps: Number(uintLe(d, 65 + 34 * i, 2)),
       }));
-      opens.push({ payer: at(0), payee: at(2), mint: at(3), signer: at(4), channel: at(5), deposit: uintLe(d, 9, 8), recipients });
+      opens.push({
+        payer: at(0),
+        payee: at(2),
+        mint: at(3),
+        signer: at(4),
+        channel: at(5),
+        deposit: uintLe(d, 9, 8),
+        gracePeriod: uintLe(d, 17, 4),
+        recipients,
+      });
     } else {
       return undefined;
     }
   }
-  return { transfers, opens };
+  return { transfers, opens, closes };
 }
 
 /**
@@ -142,7 +165,7 @@ export function solanaTransfer(request: SigningRequest, network?: string): Shown
   const net = networkIn("solana", network);
   if (r.kind !== "solana-message" || !(r.message instanceof Uint8Array) || net === undefined) return undefined;
   const read_ = read(r.message);
-  if (read_ === undefined || read_.opens.length !== 0 || read_.transfers.length === 0) return undefined;
+  if (read_ === undefined || read_.opens.length !== 0 || read_.closes.length !== 0 || read_.transfers.length === 0) return undefined;
   const asset = read_.transfers[0]!.asset;
   if (read_.transfers.some((t) => t.asset !== asset)) return undefined;
   const amount = read_.transfers.reduce((s, t) => s + t.amount, 0n);
@@ -159,7 +182,9 @@ export function solanaTransfer(request: SigningRequest, network?: string): Shown
 function openOf(message: unknown): Open | undefined {
   if (!(message instanceof Uint8Array)) return undefined;
   const read_ = read(message);
-  return read_ === undefined || read_.transfers.length !== 0 || read_.opens.length !== 1 ? undefined : read_.opens[0];
+  return read_ === undefined || read_.transfers.length !== 0 || read_.closes.length !== 0 || read_.opens.length !== 1
+    ? undefined
+    : read_.opens[0];
 }
 
 /**
@@ -192,6 +217,14 @@ export function solanaSessionOpen(request: SigningRequest, network?: string): Sh
   return { payees, deposit: open.deposit.toString(), closableBy: closers(open), asset: open.mint, network: net, validity: VALIDITY };
 }
 
+/** A voucher's 50 bytes, `56 01`, the channel id, the amount as a u64 and the expiry as an i64, little-endian: its amount where it is a voucher of `open`'s channel for its authorized signer with no expiry; else undefined. */
+function voucherOf(voucher: { kind?: unknown; message?: unknown; signer?: unknown } | undefined, open: Open): bigint | undefined {
+  const v = voucher?.message;
+  if (voucher?.kind !== "ed25519-raw" || !(v instanceof Uint8Array) || v.length !== 50 || v[0] !== 0x56 || v[1] !== 0x01) return undefined;
+  if (base58(v.subarray(2, 34)) !== open.channel || voucher.signer !== open.signer || uintLe(v, 42, 8) !== 0n) return undefined;
+  return uintLe(v, 34, 8);
+}
+
 /**
  * `x402/batch-settlement/solana`'s opening, a `batch` of the `open` message, then the first voucher, for the `open`'s
  * authorized signer, over the channel the `open` opens and with no expiry, as x402's scheme writes every voucher
@@ -205,12 +238,10 @@ export function solanaBatchOpening(request: SigningRequest, network?: string): S
   const net = networkIn("solana", network);
   if (r.kind !== "batch" || !Array.isArray(r.requests) || r.requests.length !== 2 || net === undefined) return undefined;
   const [tx, voucher] = r.requests as { kind?: unknown; message?: unknown; signer?: unknown }[];
-  if (tx?.kind !== "solana-message" || voucher?.kind !== "ed25519-raw") return undefined;
+  if (tx?.kind !== "solana-message") return undefined;
   const open = openOf(tx.message);
-  const v = voucher.message;
-  if (open === undefined || !(v instanceof Uint8Array) || v.length !== 50 || v[0] !== 0x56 || v[1] !== 0x01) return undefined;
-  if (base58(v.subarray(2, 34)) !== open.channel || voucher.signer !== open.signer || uintLe(v, 42, 8) !== 0n) return undefined;
-  const amount = uintLe(v, 34, 8);
+  const amount = open === undefined ? undefined : voucherOf(voucher, open);
+  if (open === undefined || amount === undefined) return undefined;
   const payees = shares(open, amount);
   if (payees === undefined) return undefined;
   return {
@@ -221,5 +252,71 @@ export function solanaBatchOpening(request: SigningRequest, network?: string): S
     asset: open.mint,
     network: net,
     validity: VALIDITY,
+  };
+}
+
+/**
+ * A held `x402/batch-settlement/solana` opening, the signed payment the gate returned for it, as the step that opened
+ * its channel: the `solana-message` of the `open` its deposit's signed transaction, `payload.deposit.transaction`,
+ * carries (read with the protocol package's `decodeSvmTx`), that message's summary as `solanaUptoOpen` reads an
+ * `open` on `network`, and that transaction as the signer's answer. Undefined for any other payment, and a
+ * transaction that does not decode or whose message signs anything but one `open`, its compute budget and memos.
+ */
+export function heldSolanaBatchOpening(opening: unknown, network: string): Opened | undefined {
+  const payload = isRecord(opening) ? opening["payload"] : undefined;
+  const deposit = isRecord(payload) ? payload["deposit"] : undefined;
+  const signed = isRecord(deposit) ? deposit["transaction"] : undefined;
+  const wire = typeof signed === "string" ? fromBase64(signed) : null;
+  if (wire === null) return undefined;
+  const tx = decodeSvmTx(wire);
+  if (!("instructions" in tx)) return undefined;
+  const request = { kind: "solana-message", message: tx.message } as unknown as SigningRequest;
+  const summary = solanaUptoOpen(request, network);
+  return summary === undefined ? undefined : { request, summary, signature: signed as string };
+}
+
+/**
+ * `x402/batch-settlement/solana`'s refund taken again after the receiver's binding is unavailable, the `batch` the
+ * signer is handed: the payer's `request_close` message (its compute budget and memos, and one payment-channels
+ * `request_close` naming the payer and the channel), then the voucher of that channel for its authorized signer with
+ * no expiry, as the opening's voucher is read, both of the channel `opened`, the held opening (a `solana-message` of
+ * its one `open`), opens, its payer the `open`'s payer. The `request_close` starts the channel's close: by the
+ * payment-channels program's rule (x402's `scheme_batch_settlement_svm.md`, its lifecycle) the payee may still claim
+ * under the channel's vouchers until the `open`'s grace period has passed, and then the rest of the deposit is
+ * returned to the payer (`withdraw_payer`). It moves no new money from the payer: the summary names no `amount`.
+ * `maximum` is the voucher's amount, what this voucher lets the payees claim from the channel in all, each payee's part
+ * that amount split by the `open`'s distribution; a voucher signed earlier in the channel for more still lets them
+ * claim that more. The deposit is the `open`'s; the asset its mint; the validity none, as for every Solana message;
+ * and `grant` `{requestClose: {channel}, restOfDeposit: {to, afterSeconds}}`: the channel, the payer, and the `open`'s
+ * grace period in seconds, after which the rest is returned to it. A batch of any other form, or without the opening,
+ * has no summary.
+ */
+export function solanaBatchClose(request: SigningRequest, network?: string, opened?: Opened): Shown | undefined {
+  const r = request as { kind?: unknown; requests?: unknown };
+  const net = networkIn("solana", network);
+  if (r.kind !== "batch" || !Array.isArray(r.requests) || r.requests.length !== 2 || net === undefined) return undefined;
+  const held = opened?.request as { kind?: unknown; message?: unknown } | undefined;
+  const open = held?.kind === "solana-message" ? openOf(held.message) : undefined;
+  const [tx, voucher] = r.requests as { kind?: unknown; message?: unknown; signer?: unknown }[];
+  if (open === undefined || tx?.kind !== "solana-message" || !(tx.message instanceof Uint8Array)) return undefined;
+  const read_ = read(tx.message);
+  if (read_ === undefined || read_.transfers.length !== 0 || read_.opens.length !== 0 || read_.closes.length !== 1) return undefined;
+  const close = read_.closes[0]!;
+  const amount = voucherOf(voucher, open);
+  if (close.channel !== open.channel || close.payer !== open.payer || amount === undefined) return undefined;
+  const payees = shares(open, amount);
+  if (payees === undefined) return undefined;
+  const grant: Json = {
+    requestClose: { channel: open.channel },
+    restOfDeposit: { to: open.payer, afterSeconds: open.gracePeriod.toString() },
+  };
+  return {
+    maximum: amount.toString(),
+    payees,
+    deposit: open.deposit.toString(),
+    asset: open.mint,
+    network: net,
+    validity: VALIDITY,
+    grant,
   };
 }

@@ -33,6 +33,7 @@ from integraledger_terms import (
     within,
 )
 from support import confirm, finish
+from integraledger_terms._types import Payee, SigningStep, Summary, ToSign, Validity
 from integraledger_terms.bindings import _svm
 from integraledger_terms.bindings._codec import b58_encode
 from integraledger_terms.pieces.x402_batch_settlement_solana import PIECE as X402_BATCH_SETTLEMENT_SOLANA_PIECE
@@ -963,6 +964,11 @@ class Handed:
         return self._inner.build_within(w, h)
 
 
+def approve(_: ToSign) -> bool:
+    """An approver that approves: the refund taken again carries a request_close, which within shows first."""
+    return True
+
+
 def answer_each(request: Any) -> list[str]:
     """The payer's answer, who is also the payer authorizer: its Ed25519 signature, in base58, over each request of
     the batch."""
@@ -1008,7 +1014,7 @@ def test_x402_batch_settlement_solana_a_full_refund_hands_build_within_the_reque
     seed = bytes.fromhex(BS["payerSeed"])
     for d, kinds, form in forms:
         signer = Recording(BATCH_ACCOUNT, answer_each)
-        out = asyncio.run(within(d, hold, binding, signer, {}, given))
+        out = asyncio.run(within(d, hold, binding, signer, {}, given, approver=approve))
         assert refund_form(out, signer) == (kinds, sorted(form["payloadMembers"]))
         assert isinstance(out, Within)
         requests = signer.requests[0]["requests"]
@@ -1034,6 +1040,63 @@ def test_x402_batch_settlement_solana_a_full_refund_hands_build_within_the_reque
         ({}, [BS["blockhash"], 300000, 2]),
     ]
     assert binding.handed[0]["channelConfig"] == hold["opening"]["payload"]["channelConfig"]
+
+
+def test_x402_batch_settlement_solana_the_refund_taken_again_shows_its_request_close_to_the_approver() -> None:
+    """The request_close is not a voucher: the payer's signature on it starts the channel's close. within shows it to
+    the approver, with its summary, before the signer is called, and signs nothing unshown; the voucher alone, the
+    refund before it is taken again, asks no approver. The expected summary is the vectors': fixed.svm's option (payTo,
+    asset, network, withdrawDelay, the open's grace period), deposit and payer, and ES1's channel; the maximum is the
+    charge recorded, 1000, which the voucher signs."""
+    doc, hold = charged_1000()
+    retry = {**doc, "error": RETRY}
+    given = {"recentBlockhash": BS["blockhash"]}
+
+    def refuses(_: ToSign) -> bool:
+        return False
+
+    def raises(_: ToSign) -> bool:
+        raise RuntimeError("no")
+
+    def not_true(_: ToSign) -> Any:
+        return "yes"
+
+    for approver in (None, refuses, raises, not_true):
+        signer = Recording(BATCH_ACCOUNT, answer_each)
+        out = asyncio.run(within(retry, hold, X402_BATCH_SETTLEMENT_SOLANA, signer, {}, given, approver=approver))
+        assert isinstance(out, Declined) and out.code == "not-approved", (approver, out)
+        assert signer.requests == []
+    asked: list[ToSign] = []
+
+    def approves(t: ToSign) -> bool:
+        asked.append(t)
+        return True
+
+    signer = Recording(BATCH_ACCOUNT, answer_each)
+    assert isinstance(asyncio.run(within(retry, hold, X402_BATCH_SETTLEMENT_SOLANA, signer, {}, given, approver=approves)), Within)
+    assert len(asked) == 1
+    t = asked[0]
+    assert (t.act, t.pairing, t.step) == ("close", "x402/batch-settlement/solana", SigningStep(0, 1))
+    assert t.request == signer.requests[0]
+    option = BS["option"]
+    assert t.summary == Summary(
+        maximum="1000",
+        payees=(Payee(account=option["payTo"], amount="1000"),),
+        deposit=BS["deposit"],
+        asset=option["asset"],
+        network=option["network"],
+        validity=Validity(not_before=None, not_after=None, unit="block"),
+        grant={
+            "requestClose": {"channel": BV["ES1"]["channelPda"]},
+            "restOfDeposit": {"to": BS["payer"], "afterSeconds": str(option["extra"]["withdrawDelay"])},
+        },
+        atr=base64.b64decode(hold["atr"]),
+    )
+
+    # The refund before it is taken again is the voucher alone: no approver is asked.
+    signer = Recording(BATCH_ACCOUNT, answer_each)
+    out = asyncio.run(within(doc, hold, X402_BATCH_SETTLEMENT_SOLANA, signer, {}, given, approver=raises))
+    assert refund_form(out, signer) == (["ed25519-raw"], sorted(BV["ES6"]["cooperative"]["payloadMembers"]))
 
 
 def settle_failure(error_reason: str | None) -> dict[str, Any]:
@@ -1075,7 +1138,7 @@ def test_x402_batch_settlement_solana_the_refund_is_taken_again_on_the_paymentre
     signer = Recording(BATCH_ACCOUNT, answer_each)
     d = doc if error is None else {**doc, "error": error}
     out = asyncio.run(within(d, hold, binding, signer, {"paymentResponse": settle_failure(error_reason)},
-                             {"recentBlockhash": OTHER_BLOCKHASH}))  # fmt: skip
+                             {"recentBlockhash": OTHER_BLOCKHASH}, approver=approve))  # fmt: skip
     form = BV["ES6"]["withMemo"] if taken_again else BV["ES6"]["cooperative"]
     kinds = ["solana-message", "ed25519-raw"] if taken_again else ["ed25519-raw"]
     assert refund_form(out, signer) == (kinds, sorted(form["payloadMembers"]))
@@ -1097,7 +1160,9 @@ def test_x402_batch_settlement_solana_a_refund_never_reads_the_offers_recent_blo
     assert refund_form(out, signer) == (["ed25519-raw"], sorted(BV["ES6"]["cooperative"]["payloadMembers"]))
     signer = Recording(BATCH_ACCOUNT, answer_each)
     retry = {**offered, "error": RETRY}
-    out = asyncio.run(within(retry, hold, X402_BATCH_SETTLEMENT_SOLANA, signer, {}, {"recentBlockhash": BS["blockhash"]}))
+    out = asyncio.run(
+        within(retry, hold, X402_BATCH_SETTLEMENT_SOLANA, signer, {}, {"recentBlockhash": BS["blockhash"]}, approver=approve)
+    )
     assert refund_form(out, signer) == (["solana-message", "ed25519-raw"], sorted(BV["ES6"]["withMemo"]["payloadMembers"]))
     assert decompile(hexb(signer.requests[0]["requests"][0]["message"]))["blockhash"] == BS["blockhash"]
 
@@ -1194,7 +1259,7 @@ def test_x402_batch_settlement_solana_bw3s_control_signs_the_refund_once() -> No
     binding = Handed(X402_BATCH_SETTLEMENT_SOLANA)
     signer = Recording(BATCH_ACCOUNT, answer_each)
     given = {"computeUnitLimit": 200000.0, "computeUnitPrice": "1", "recentBlockhash": OTHER_BLOCKHASH}
-    assert isinstance(asyncio.run(within({**doc, "error": RETRY}, hold, binding, signer, {}, given)), Within)
+    assert isinstance(asyncio.run(within({**doc, "error": RETRY}, hold, binding, signer, {}, given, approver=approve)), Within)
     assert len(signer.requests) == 1
     assert binding.handed[0]["computeUnitLimit"] == 200000 and isinstance(binding.handed[0]["computeUnitLimit"], int)
     built = decompile(hexb(signer.requests[0]["requests"][0]["message"]))

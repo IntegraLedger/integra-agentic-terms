@@ -102,7 +102,7 @@ every statement.
   (the host's `ceilings`); it does not compare it with the `approve` it showed, so a host that needs that compares them
   itself. `atr_channel_within` signs a later voucher in a channel whose opening was approved, with no approval, summary
   or ceiling of its own: a voucher signs no deadline and pays only from the deposit of that opening, which the gate
-  holds to its summary and its ceiling when it builds it.
+  holds to its summary and its ceiling when it builds it. Any other build is not a voucher: a Tempo v2 close's `CloseAuthorization` and the `request_close` of a Solana refund taken again among them, it is returned as `approve`, with `act` `"close"` and its summary, and signed only once passed back approved.
 - The ceilings and the served floors are the host's (`createBuyerServer`'s `ceilings` and `floors`), never a tool
   input. No tool input raises a ceiling or names a floor: the server removes from a tool's `inputs` every floor input
   the gate's `FLOOR_INPUTS` names for the pairing, those of `x402/exact/eip155/gateway-batched` and

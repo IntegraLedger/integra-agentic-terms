@@ -106,7 +106,7 @@ called for it, with one argument, `ToSign`:
 
 | Member | What it holds |
 | --- | --- |
-| `act` | `"payment"`, the payment for the resource, or `"agreement"`: the agreement payment, and every payment through a pairing whose agreement is never a charge (its data in the protocol package's registry holds `agreement.only`, as `spend-permissions/eip155`'s and `x402/exact/stellar/precondition`'s do). |
+| `act` | `"payment"`, the payment for the resource, or `"agreement"`: the agreement payment, and every payment through a pairing whose agreement is never a charge (its data in the protocol package's registry holds `agreement.only`, as `spend-permissions/eip155`'s and `x402/exact/stellar/precondition`'s do). `within` alone also asks with `"close"`, the close of a held channel, which moves no new money from the payer. |
 | `pairing` | The id of the pairing whose build made the request. |
 | `request` | The request the signer will be handed, as it is handed. |
 | `summary` | Every authority the signature grants, below. |

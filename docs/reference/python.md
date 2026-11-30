@@ -17,7 +17,7 @@ raise.
 | `check` | `check(atr_bytes, presented, binding, landed=None, act="payment")` | `Checked \| Declined` |
 | `agree` | `async agree(atr_bytes, url, signer, fetch, *, approved=None, inputs=None, ceilings=None, signal=None, chosen=None)` | `ToApprove \| AgreementChallenges \| Agreed \| Declined` |
 | `open_channel` | `open_channel(atr_bytes, opened, binding, landed=None)` | `ChannelHold \| Declined` |
-| `within` | `async within(doc, hold, binding, signer, refund=None, inputs=None)` | `Within \| Declined` |
+| `within` | `async within(doc, hold, binding, signer, refund=None, inputs=None, approver=None)` | `Within \| Declined` |
 | `record_charge` | `record_charge(hold, charged_cumulative_amount)` | `ChannelHold \| Declined` |
 | `atr_hash` | `atr_hash(data: bytes)` | `AtrHash`: SHA-256 as `0x` and 64 lower-case hex digits |
 | `hash_equals` | `hash_equals(a: str, b: str)` | `bool`: the two hashes as 32 decoded bytes, in either case; `False` when either is malformed |
@@ -62,7 +62,7 @@ after, it declines `agreement-pending` with the payment as `moved`. Cancelling t
 | `AgreementReceipt` | `atr_hash: AtrHash`, `agreed: Literal[True]`, `network: str`, `transaction: str`, `unpaid: bool`: `True` where the agreement URL answered the first, unpaid request with it, the gate having made no agreement payment and read none (terms' profile `buyer-gate.md`, rule 18); `False`, the default, where it answered the paid request |
 | `Within` | `signed: dict`, `hold: ChannelHold` |
 | `Chosen` | `pairing: str`, `choice: dict`, `ref: str`, `agreement: str \| None`, `act`, `deadline: str \| None`: the agreement URL, where the pairing needs one, and the latest deadline handed to a wallet that picks its expiry |
-| `ToSign` | `act: Literal["payment", "agreement"]`, `pairing: str`, `request: dict`, `summary: Summary`, `step: SigningStep` |
+| `ToSign` | `act: Literal["payment", "agreement", "close"]`, `pairing: str`, `request: dict`, `summary: Summary`, `step: SigningStep`: `"close"` only from `within`, for a channel's close |
 | `SigningStep` | `index: int`, `count: int` |
 | `Summary` | `amount`, `maximum`, `payees: tuple[Payee, ...]`, `period`, `limit_per_period`, `end`, `operator`, `authorization_expiry`, `refund_expiry`, `deposit`, `closable_by`, `grant`, `asset: str`, `network: str \| None`, `validity: Validity`, `atr: bytes`; `operator` an account `str` or `None`, `closable_by` a `tuple[str, ...]` or `None`, `grant` JSON or `None`, each other field a decimal `str` or `None` |
 | `Payee` | `account: str`, `amount: str` |

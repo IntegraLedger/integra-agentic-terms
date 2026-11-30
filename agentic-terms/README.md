@@ -579,11 +579,11 @@ voucher up to 2000
 The hold is plain JSON: store it, and pass the latest one to each call. `within` takes the bytes, H and the channel from
 the hold, and the amount from the new challenge. On x402's batch channels it signs only when that challenge advertises
 the held H and the payment it builds names the held channel. On an MPP session it declines a challenge that names
-another channel or another H, and signs one with no legal context under the held H. `within` takes no approver and holds
-a voucher to no summary or ceiling of its own, by rule: a voucher signs no deadline of its own and pays only from the
+another channel or another H, and signs one with no legal context under the held H. `within` asks no approver for a voucher and holds it
+to no summary or ceiling of its own, by rule: a voucher signs no deadline of its own and pays only from the
 deposit its opening moves, and the gate holds an opening it builds to its summary and its ceiling before it is signed,
 `transact` asking your approver too; the hold keeps no copy of the opening's request, which a voucher's summary is read
-with. A caller that wants each later voucher shown shows it before it calls `within`.
+with. A caller that wants each later voucher shown shows it before it calls `within`. `within` signs with no approver only a voucher of the held channel: a build of one request of the kind the pairing's in-channel build writes for one, which the profile `buyer-gate.md` lists (rule 13). Every other build is shown first, with its summary, to the `approver` given as its seventh argument, with `act` `"close"` for a channel's close: a Tempo v2 close, which also signs a `CloseAuthorization`, and the `x402/batch-settlement/solana` refund taken again, which also signs the payer's `request_close`. Without an approver, or with any answer but `true`, `within` declines it `not-approved`, and one it has no summary for `summary-missing`; nothing is signed.
 `mpp/session/solana/memo` opens through the gate, but terms builds none of its vouchers, the protocol package giving
 that pairing no in-channel build: `within` declines it `pairing-not-supported`, and its buyer writes the 50 bytes a
 voucher signs with the protocol package's `solanaVoucher` (`@integraledger/lcp/svm`) and signs them itself.
@@ -646,7 +646,7 @@ Everything below is exported from `@integraledger/terms`.
 | `check` | `(bytes, presented, binding, landed?, act?) => Promise<{ h } \| Declined>` | Confirm a held payment carries the hash of the kept bytes, as the act it was paid as. |
 | `agree` | `(bytes, url, signer, fetch, options?) => Promise<ToApprove \| AgreementChallenges \| { receipt } \| Declined>` | Without `options.approved`, return the agreement payment to approve, signing nothing; with it, pay that payment and return the receipt, with no approver, summary or ceiling. Where the agreement URL offers only MPP agreement challenges, return them, signing nothing. |
 | `openChannel` | `(bytes, opened, binding, landed?) => Promise<ChannelHold \| Declined>` | Hold a channel opened for the compared ATR. |
-| `within` | `(doc, hold, binding, signer, refund?, inputs?) => Promise<{ signed, hold } \| Declined>` | Sign a later voucher, or a refund with `refund`, in a held channel, with no approver, and no summary or ceiling of its own: the gate holds an opening it builds to both. |
+| `within` | `(doc, hold, binding, signer, refund?, inputs?, approver?) => Promise<{ signed, hold } \| Declined>` | Sign a later voucher, or a refund with `refund`, in a held channel: a voucher of the held channel with no approver, and no summary or ceiling of its own, the gate holding an opening it builds to both; any other build, a Tempo v2 close's `CloseAuthorization` and a Solana refund's `request_close` among them, first shown to `approver`. |
 | `recordCharge` | `(hold, chargedCumulativeAmount) => ChannelHold \| Declined` | Record the seller's cumulative charge, between the last recorded and the most signed. |
 | `viJson` | `(value) => string \| undefined` | The JSON text a Mastercard Verifiable Intent signer signs for a value (the protocol package's profile `card-mastercard-vi.md`, rule 7): compact, every character outside space to `~` escaped, members in the order the object holds them. Undefined for a value that is not JSON. |
 

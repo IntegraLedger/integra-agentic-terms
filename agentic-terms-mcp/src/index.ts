@@ -116,7 +116,11 @@ const DESCRIPTIONS = {
     "taken again, with the payer-signed request_close built from `inputs`' `recentBlockhash`, when " +
     "`refund.paymentResponse`, the seller's decoded `PAYMENT-RESPONSE`, has the `errorReason` " +
     "`invalid_batch_settlement_svm_receiver_binding_unavailable`, read first, or else the document's `error` is " +
-    "that code.",
+    "that code. Only a voucher of the held channel is signed with no approval. Any other build, a Tempo v2 close's " +
+    "close authorization and a Solana refund's request_close among them, signs nothing at first and returns " +
+    "`approve`: its `signings` hold the signing, with `act` `close` for a channel's close, its `request` and the " +
+    "`summary` naming what it authorizes. To approve it, call atr_channel_within again with the same arguments and " +
+    "`approved` set to `approve`, unchanged.",
   atr_channel_record_charge:
     "Records the seller's cumulative charge in a held channel, no lower than the last recorded and no higher than " +
     "what was signed. Takes the latest `hold` exactly as returned; a changed hold is declined. Returns the updated " +
@@ -593,6 +597,7 @@ export function createBuyerServer(options: {
           document: JSON_VALUE,
           refund: z.object({ amount: z.string().optional(), paymentResponse: JSON_VALUE.optional() }).optional(),
           inputs,
+          approved: approval,
         }),
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
       },
@@ -606,6 +611,15 @@ export function createBuyerServer(options: {
                 ...(a.refund.amount === undefined ? {} : { amount: a.refund.amount }),
                 ...(a.refund.paymentResponse === undefined ? {} : { paymentResponse: a.refund.paymentResponse }),
               };
+        // A build that is not a voucher is signed only as the agent approved it, unchanged; another is returned to approve.
+        const signings = a.approved?.signings ?? [];
+        let asked: { signing: Json; bytes: Uint8Array } | undefined;
+        const approver: Approver = (toSign) => {
+          const signing = signingJson(toSign);
+          if (signings.some((s) => same(s, signing))) return true;
+          asked ??= { signing, bytes: toSign.summary.atr };
+          return false;
+        };
         const out = await within(
           a.document,
           held as unknown as ChannelHold,
@@ -613,7 +627,11 @@ export function createBuyerServer(options: {
           signer,
           refund as Parameters<typeof within>[4],
           (a.inputs ?? {}) as Inputs,
+          approver,
         );
+        if ("decline" in out && out.decline.code === "not-approved" && asked !== undefined) {
+          return result({ atrHash: await hash(asked.bytes), atr: atrOf(asked.bytes), approve: { signings: [...signings, asked.signing] } });
+        }
         if ("decline" in out) return declinedResult(out);
         return result({ atrHash: out.hold.h, signed: jsonOf(out.signed), hold: await seal(jsonOf(out.hold) as HoldJson) });
       },

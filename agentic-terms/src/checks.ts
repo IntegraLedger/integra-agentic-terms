@@ -763,7 +763,7 @@ export interface Approval {
  * signing request kind is plain data, strings, numbers, bigints, booleans, null, byte arrays and arrays and objects of
  * them, holding no function, map, set or date, so the copy is the request as the signer is handed it.
  */
-function copyOf<T>(v: T): T {
+export function copyOf<T>(v: T): T {
   if (v instanceof Uint8Array) return v.slice() as T;
   if (Array.isArray(v)) return v.map((x) => copyOf(x)) as T;
   if (typeof v === "object" && v !== null) {

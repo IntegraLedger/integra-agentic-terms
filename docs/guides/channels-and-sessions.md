@@ -31,13 +31,34 @@ The gate follows that shape:
    takes the bytes, the hash and the channel from the hold, and the amount from the seller's new challenge. On x402's
    batch channels it signs only when that challenge advertises the held H and the payment it builds names the held
    channel. On an MPP session it declines a challenge that names another channel or another H, and signs one with no
-   legal context under the held H. `within` takes no approver and holds a voucher to no summary or ceiling of its own,
+   legal context under the held H. `within` asks no approver for a voucher and holds it to no summary or ceiling of its own,
    by rule: a voucher signs no deadline of its own and pays only from the deposit its opening moves, and the gate held
    that opening to its summary and its ceiling before it was signed (**Open**, above), so every voucher in a channel
    opened through the gate is bounded by an opening the gate checked. `within` computes no summary of a voucher because
    the hold keeps the signed opening and no copy of the opening's request, which a voucher's summary is read with. A
    caller that wants each later voucher shown shows it before it calls `within`. A channel opened outside the gate is
    bounded by what you checked of its opening.
+
+   `within` signs with no approver only a voucher of the held channel: a build of one request of the kind the
+   pairing's in-channel build writes for one (the table below; the profile `buyer-gate.md`, rule 13, names each form).
+   Every other build is shown before it is signed: pass `approver` as `within`'s seventh argument,
+   `within(doc, hold, binding, signer, {}, {}, approver)`. Two closes sign more than a voucher:
+
+   - A close on Tempo's TIP-20 channel reserve (`mpp/session/tempo`, `v2`) signs, after the final voucher,
+     `CloseAuthorization(bytes32 channelId,uint96 cumulativeAmount)`, which the stock server holds to the payer before
+     it closes the channel; the payee then takes no more than that amount, and the rest of the deposit is refunded to
+     the payer. Its summary names no `amount`: `maximum`, the most the payee takes in all, the payee, the asset, the
+     network, the deposit, no validity, and `grant` `{closeAuthorization: {escrow, channelId, cumulativeAmount},
+     restOfDeposit: {to, atLeast}}`, the payer and the least of the deposit returned to it.
+   - The `x402/batch-settlement/solana` refund taken again signs the payer's `request_close` before its voucher, which
+     starts the channel's close: the payee may still claim under the channel's vouchers until the grace period has
+     passed, and then the rest of the deposit is returned to the payer. Its summary names no `amount`: `maximum`, the
+     voucher's amount, the payees, the asset, the network, the deposit, and `grant` `{requestClose: {channel},
+     restOfDeposit: {to, afterSeconds}}`, the payer and the grace period.
+
+   The approver is asked once, with `act` `"close"`, the batch the signer will be handed and its summary. Without an
+   approver, or with any answer but `true`, `within` declines `not-approved` and signs nothing; a build it has no
+   summary for is declined `summary-missing`.
 4. **Record the charge.** When the seller reports its cumulative charge, `recordCharge(hold, charged)` records it. The
    charge may not fall below the last one recorded, nor rise above the largest amount you signed.
 
@@ -46,9 +67,9 @@ The gate follows that shape:
 | Pairing | Opening | Within (handed to the signer as a `batch` of) |
 | --- | --- | --- |
 | `x402/batch-settlement/eip155` | A deposit authorization and the first voucher, signed as a `batch` | A voucher (`eip712`) |
-| `x402/batch-settlement/solana` | The opening's message and first voucher, signed as a `batch`, shown with the voucher's amount, the `open`'s distribution, deposit and mint, and who may close the channel | A voucher (`ed25519-raw`) |
+| `x402/batch-settlement/solana` | The opening's message and first voucher, signed as a `batch`, shown with the voucher's amount, the `open`'s distribution, deposit and mint, and who may close the channel | A voucher (`ed25519-raw`); the refund taken again, the payer's `request_close` and then the voucher, shown to the approver first |
 | `mpp/session/evm` | The funding, then the first voucher | A voucher |
-| `mpp/session/tempo` | The signed open transaction, then the first voucher | A voucher |
+| `mpp/session/tempo` | The signed open transaction, then the first voucher | A voucher; a `v2` close, the final voucher and then its close authorization, shown to the approver first |
 | `mpp/session/xrpl` | A `PaymentChannelCreate` and the first claim | A claim |
 
 `within` signs in-channel payments for these five pairings, and the gate opens each of them. For any other pairing
@@ -183,7 +204,7 @@ client rule sets it: `1000` before any charge is recorded, `2000` after the sell
 | `atr` | Padded standard base64 of the ATR's bytes the opening compared, in its canonical form (RFC 4648 sections 3.5 and 4). `within` reads no other spelling. |
 | `opening` | The signed opening as the gate returned it, written as plain JSON, its own members as signed (abridged above). A member of its own, `landed` or any other, is never read as the read made for the opening. `openChannel` declines an opening holding a number JSON does not carry (NaN, an infinity), or arrays and objects nested more than 64 levels deep, with `signed-not-bound`. |
 | `landed` | The read made for the opening, where there is one: the `landed` receipt `openChannel` took, else the read the opening held under its own `FETCHED` member, as a JSON object. `within` holds it under the opening's `FETCHED` member, as `bound` reads it. |
-| `charged` | The seller's cumulative charge last recorded, decimal; `"0"` at the opening. |
+| `charged` | The seller's cumulative charge last recorded, decimal. At the opening, the cumulative amount the opening's own voucher signs where it carries one as `payload.cumulativeAmount` (an MPP session's opening, which pays the request it opens for, as the stock server takes it), else `"0"`. |
 | `signedMax` | The largest cumulative amount signed in the channel, decimal. |
 
 The hold is plain JSON. Store it between requests, and always pass the latest one: each `within` and `recordCharge`
@@ -239,7 +260,7 @@ An MPP session closes with `refund: {}`; a partial refund in a session is declin
 ## In Python
 
 The same steps: `open_channel(atr_bytes, opened, binding, landed=None)`, `await within(doc, hold, binding, signer,
-refund=None, inputs=None)`, and `record_charge(hold, charged)`. The hold is a `dict` with the same members, and so is
+refund=None, inputs=None, approver=None)`, and `record_charge(hold, charged)`. The hold is a `dict` with the same members, and so is
 `refund` (`amount`, `paymentResponse`). The
 [Python README](https://github.com/IntegraLedger/integra-agentic-terms/tree/main/agentic-terms-py#channels-and-sessions)
 runs the same channel and prints the same channel id.

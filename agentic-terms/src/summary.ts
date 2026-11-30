@@ -12,10 +12,10 @@ import { keyAuthorization } from "./summary/tempo-key-authorization.js";
 import { authCaptureEip3009, authCapturePermit2 } from "./summary/auth-capture.js";
 import { batchEvmOpening } from "./summary/batch-settlement.js";
 import { tempoOpen } from "./summary/tempo-call.js";
-import { evmSessionOpen, sessionVoucher } from "./summary/session-voucher.js";
+import { evmSessionOpen, sessionClose, sessionVoucher } from "./summary/session-voucher.js";
 import { algorandTransfer } from "./summary/algorand-txn.js";
 import { hederaExecutor, hederaTransfer } from "./summary/hedera-body.js";
-import { solanaBatchOpening, solanaSessionOpen, solanaTransfer, solanaUptoOpen } from "./summary/solana-message.js";
+import { solanaBatchClose, solanaBatchOpening, solanaSessionOpen, solanaTransfer, solanaUptoOpen } from "./summary/solana-message.js";
 import { stacksTransfer } from "./summary/stacks-contract-call.js";
 import { xrplPayment, xrplSessionOpen } from "./summary/xrpl-tx.js";
 import { casperTransferWithAuthorization } from "./summary/casper-eip712.js";
@@ -151,7 +151,7 @@ export const SUMMARIES: ReadonlyMap<string, SummaryEntry> = new Map<string, Summ
   ["mpp/charge/solana", { show: solanaTransfer }],
   ["mpp/charge/solana/unsponsored", { show: solanaTransfer }],
   ["mpp/charge/usdc/solana", { show: solanaTransfer }],
-  ["x402/batch-settlement/solana", { show: solanaBatchOpening }],
+  ["x402/batch-settlement/solana", { show: (r, n, o) => solanaBatchOpening(r, n) ?? solanaBatchClose(r, n, o) }],
   ["x402/upto/solana", { show: solanaUptoOpen }],
   ["mpp/session/solana/memo", { show: solanaSessionOpen }],
   ["x402/exact/xrpl", { show: xrplPayment }],
@@ -189,7 +189,7 @@ export const SUMMARIES: ReadonlyMap<string, SummaryEntry> = new Map<string, Summ
   ["x402/exact/lnbtc/payment-hash", { show: bolt11Pay }],
   ["mpp/charge/lightning", { show: bolt11Pay }],
   ["mpp/session/lightning", { show: bolt11Deposit }],
-  ["mpp/session/tempo", { show: (r, n, o, a) => tempoOpen(r) ?? sessionVoucher(r, n, o, a) }],
+  ["mpp/session/tempo", { show: (r, n, o, a) => tempoOpen(r) ?? sessionVoucher(r, n, o, a) ?? sessionClose(r, n, o, a) }],
   ["mpp/session/evm", { show: (r, n, o, a) => evmSessionOpen(r) ?? sessionVoucher(r, n, o, a) }],
   ["x402/exact/eip155/gateway-batched", { show: gatewayBatched }],
   ["mpp/charge/usdc/gateway", { show: gatewayBurnIntent }],

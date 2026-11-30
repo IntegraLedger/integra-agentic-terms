@@ -8,14 +8,17 @@ import base64
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ._types import Payee, Summary, Validity
 from .bindings import _svm
 from .bindings._algorand import sha512_256
-from .bindings._codec import b58_encode, hex_bytes
+from .bindings._codec import b58_encode, b64_decode, hex_bytes
 from .bindings._hedera_proto import _fields_of, decode_hedera_tx, len_field
 from .bindings._xrpl import channel_id
+
+if TYPE_CHECKING:
+    from ._summary import Opened
 
 MAX_SAFE_INTEGER = 2**53 - 1
 
@@ -88,10 +91,20 @@ class _Open:
     # The channel's account, the open's sixth.
     channel: str
     deposit: int
+    # The seconds the payer waits, after its request_close, before the deposit's rest is returned to it.
+    grace_period: int
     recipients: tuple[tuple[str, int], ...]
 
 
-def _read_message(message: bytes) -> tuple[list[_Transfer], list[_Open]] | None:
+@dataclass(frozen=True, slots=True)
+class _Close:
+    """A payment-channels request_close the message signs: its payer, a signer, and the channel."""
+
+    payer: str
+    channel: str
+
+
+def _read_message(message: bytes) -> tuple[list[_Transfer], list[_Open], list[_Close]] | None:
     """What the message signs, by its instructions, read with the protocol package's transaction decoder; None where
     one of them is not one the summary can state."""
     wire = _unsigned_wire(message)
@@ -103,6 +116,7 @@ def _read_message(message: bytes) -> tuple[list[_Transfer], list[_Open]] | None:
     keys = [b58_encode(k) for k in tx.keys]
     transfers: list[_Transfer] = []
     opens: list[_Open] = []
+    closes: list[_Close] = []
     for ix in tx.instructions:
         # An account loaded from an address table is not in the message: the summary cannot name it.
         if ix.program >= len(keys) or any(a >= len(keys) for a in ix.accounts):
@@ -126,6 +140,11 @@ def _read_message(message: bytes) -> tuple[list[_Transfer], list[_Open]] | None:
             if len(d) != 12 or _uint_le(d, 0, 4) != 2 or len(ix.accounts) != 2:
                 return None
             transfers.append(_Transfer(to=at(1), amount=_uint_le(d, 4, 8), asset=_SOL))
+        elif program == _svm.PAYMENT_CHANNELS and d[:1] == b"\x05":
+            # request_close: 5 alone; accounts payer, channel.
+            if len(d) != 1 or len(ix.accounts) != 2:
+                return None
+            closes.append(_Close(payer=at(0), channel=at(1)))
         elif program == _svm.PAYMENT_CHANNELS:
             # open: 1, salt u64, deposit u64, gracePeriod u32, openSlot u64, then a u32 count of (recipient, bps u16).
             if len(d) < 33 or d[0] != 1 or len(ix.accounts) != 14:
@@ -137,11 +156,20 @@ def _read_message(message: bytes) -> tuple[list[_Transfer], list[_Open]] | None:
                 (b58_encode(d[33 + 34 * i : 65 + 34 * i]), _uint_le(d, 65 + 34 * i, 2)) for i in range(count)
             )
             opens.append(
-                _Open(payer=at(0), payee=at(2), mint=at(3), signer=at(4), channel=at(5), deposit=_uint_le(d, 9, 8), recipients=recipients)
+                _Open(
+                    payer=at(0),
+                    payee=at(2),
+                    mint=at(3),
+                    signer=at(4),
+                    channel=at(5),
+                    deposit=_uint_le(d, 9, 8),
+                    grace_period=_uint_le(d, 17, 4),
+                    recipients=recipients,
+                )
             )
         else:
             return None
-    return transfers, opens
+    return transfers, opens, closes
 
 
 def _shares(open_: _Open, total: int) -> tuple[Payee, ...] | None:
@@ -176,7 +204,7 @@ def solana_transfer(request: Mapping[str, Any], network: str | None = None, open
     if request.get("kind") != "solana-message" or message is None or net is None:
         return None
     read = _read_message(message)
-    if read is None or read[1] or not read[0]:
+    if read is None or read[1] or read[2] or not read[0]:
         return None
     transfers = read[0]
     asset = transfers[0].asset
@@ -196,7 +224,7 @@ def _open_of(message: object) -> _Open | None:
     """The one payment-channels open of a message that signs nothing else but its compute budget and memos."""
     data = hex_bytes(message)
     read = None if data is None else _read_message(data)
-    return None if read is None or read[0] or len(read[1]) != 1 else read[1][0]
+    return None if read is None or read[0] or read[2] or len(read[1]) != 1 else read[1][0]
 
 
 def solana_upto_open(request: Mapping[str, Any], network: str | None = None, opened: object = None) -> Summary | None:
@@ -245,6 +273,19 @@ def solana_session_open(request: Mapping[str, Any], network: str | None = None, 
     )
 
 
+def _voucher_of(voucher: object, open_: _Open) -> int | None:
+    """A voucher's 50 bytes, 56 01, the channel id, the amount as a u64 and the expiry as an i64, little-endian: its
+    amount where it is a voucher of open_'s channel for its authorized signer with no expiry; else None."""
+    if not isinstance(voucher, Mapping) or voucher.get("kind") != "ed25519-raw":
+        return None
+    v = hex_bytes(voucher.get("message"))
+    if v is None or len(v) != 50 or v[:2] != b"\x56\x01":
+        return None
+    if b58_encode(v[2:34]) != open_.channel or voucher.get("signer") != open_.signer or _uint_le(v, 42, 8) != 0:
+        return None
+    return _uint_le(v, 34, 8)
+
+
 def solana_batch_opening(request: Mapping[str, Any], network: str | None = None, opened: object = None) -> Summary | None:
     """x402/batch-settlement/solana's opening, a batch of the open message, then the first voucher, for the open's
     authorized signer, over the channel the open opens and with no expiry, as x402's scheme writes every voucher
@@ -257,17 +298,12 @@ def solana_batch_opening(request: Mapping[str, Any], network: str | None = None,
     if request.get("kind") != "batch" or not isinstance(requests, list) or len(requests) != 2 or net is None:
         return None
     tx, voucher = requests
-    if not isinstance(tx, Mapping) or not isinstance(voucher, Mapping):
-        return None
-    if tx.get("kind") != "solana-message" or voucher.get("kind") != "ed25519-raw":
+    if not isinstance(tx, Mapping) or tx.get("kind") != "solana-message":
         return None
     open_ = _open_of(tx.get("message"))
-    v = hex_bytes(voucher.get("message"))
-    if open_ is None or v is None or len(v) != 50 or v[:2] != b"\x56\x01":
+    amount = None if open_ is None else _voucher_of(voucher, open_)
+    if open_ is None or amount is None:
         return None
-    if b58_encode(v[2:34]) != open_.channel or voucher.get("signer") != open_.signer or _uint_le(v, 42, 8) != 0:
-        return None
-    amount = _uint_le(v, 34, 8)
     payees = _shares(open_, amount)
     if payees is None:
         return None
@@ -281,6 +317,82 @@ def solana_batch_opening(request: Mapping[str, Any], network: str | None = None,
         validity=_BLOCKS,
         atr=b"",
     )
+
+
+def held_solana_batch_opening(opening: object, network: str) -> "Opened | None":
+    """A held x402/batch-settlement/solana opening, the signed payment the gate returned for it, as the step that opened
+    its channel: the solana-message of the open its deposit's signed transaction, payload.deposit.transaction, carries
+    (read with the protocol package's decode_svm_tx), that message's summary as solana_upto_open reads an open on
+    network, and that transaction as the signer's answer. None for any other payment, and a transaction that does not
+    decode or whose message signs anything but one open, its compute budget and memos."""
+    from ._summary import Opened
+
+    payload = opening.get("payload") if isinstance(opening, Mapping) else None
+    deposit = payload.get("deposit") if isinstance(payload, Mapping) else None
+    signed = deposit.get("transaction") if isinstance(deposit, Mapping) else None
+    wire = b64_decode(signed)
+    if wire is None:
+        return None
+    tx = _svm.decode_svm_tx(wire)
+    if not isinstance(tx, _svm.SvmTx):
+        return None
+    request = {"kind": "solana-message", "message": "0x" + tx.message.hex()}
+    summary = solana_upto_open(request, network)
+    return None if summary is None else Opened(request=request, summary=summary, signature=signed)
+
+
+def solana_batch_close(request: Mapping[str, Any], network: str | None = None, opened: "Opened | None" = None) -> Summary | None:
+    """x402/batch-settlement/solana's refund taken again after the receiver's binding is unavailable, the batch the
+    signer is handed: the payer's request_close message (its compute budget and memos, and one payment-channels
+    request_close naming the payer and the channel), then the voucher of that channel for its authorized signer with no
+    expiry, as the opening's voucher is read, both of the channel opened, the held opening (a solana-message of its one
+    open), opens, its payer the open's payer. The request_close starts the channel's close: by the payment-channels
+    program's rule (x402's scheme_batch_settlement_svm.md, its lifecycle) the payee may still claim under the channel's
+    vouchers until the open's grace period has passed, and then the rest of the deposit is returned to the payer
+    (withdraw_payer). It moves no new money from the payer: the summary names no amount. maximum is the voucher's
+    amount, what this voucher lets the payees claim from the channel in all, each payee's part that amount split by the
+    open's distribution; a voucher signed earlier in the channel for more still lets them claim that more. The deposit
+    is the open's; the asset its mint; the validity none, as for every Solana message; and grant {requestClose:
+    {channel}, restOfDeposit: {to, afterSeconds}}: the channel, the payer, and the open's grace period in seconds, after
+    which the rest is returned to it. A batch of any other form, or without the opening, has no summary."""
+    net = _network_in("solana", network)
+    requests = request.get("requests")
+    if request.get("kind") != "batch" or not isinstance(requests, list) or len(requests) != 2 or net is None:
+        return None
+    held = opened.request if opened is not None else None
+    open_ = _open_of(held.get("message")) if isinstance(held, Mapping) and held.get("kind") == "solana-message" else None
+    tx, voucher = requests
+    message = hex_bytes(tx.get("message")) if isinstance(tx, Mapping) and tx.get("kind") == "solana-message" else None
+    if open_ is None or message is None:
+        return None
+    read = _read_message(message)
+    if read is None or read[0] or read[1] or len(read[2]) != 1:
+        return None
+    close = read[2][0]
+    amount = _voucher_of(voucher, open_)
+    if close.channel != open_.channel or close.payer != open_.payer or amount is None:
+        return None
+    payees = _shares(open_, amount)
+    if payees is None:
+        return None
+    return Summary(
+        maximum=str(amount),
+        payees=payees,
+        deposit=str(open_.deposit),
+        asset=open_.mint,
+        network=net,
+        validity=_BLOCKS,
+        grant={
+            "requestClose": {"channel": open_.channel},
+            "restOfDeposit": {"to": open_.payer, "afterSeconds": str(open_.grace_period)},
+        },
+        atr=b"",
+    )
+
+
+def solana_batch(request: Mapping[str, Any], network: str | None = None, opened: "Opened | None" = None) -> Summary | None:
+    """x402/batch-settlement/solana: its opening, or the refund taken again with its request_close."""
+    return solana_batch_opening(request, network) or solana_batch_close(request, network, opened)
 
 
 # ── XRP Ledger: xrpl-tx and xrpl-session-open ───────────────────────────────────────────────────────────────────────

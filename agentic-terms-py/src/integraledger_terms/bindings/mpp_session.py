@@ -688,7 +688,10 @@ def _tempo_opened(presented: Mapping[str, Any]) -> Echoed | Refusal:
 def _tempo_build_within(w: Any, h: AtrHash) -> BatchUnsigned | Refusal:
     """A voucher, or a close's final voucher, on the channel the held opening opened: under "Tempo Stream Channel"
     with uint128 on v1, and under "TIP20 Channel Reserve" with uint96 on v2, whose credential also carries the
-    opening's descriptor. The channel id, the escrow, the chain and the descriptor come from the opening. The within
+    opening's descriptor. Every credential carries source, the DID of the payer, the opening transaction's sender. A v2
+    close has a second request, the close authorization, whose signature the credential carries as closeSignature
+    (_tempo_close_unsigned); a v1 close is its final voucher alone. The channel id, the escrow, the chain and the
+    descriptor come from the opening. The within
     challenge is read as channel.bound_within reads it beside that payload: under v2, its escrow, chain and operator
     must give the opening's channel id with the opening's descriptor (_descriptor_salt), else tempo/descriptor-mismatch
     (so a v2 within challenge over a v1 opening, whose payment carries no descriptor, too); under v1 over a v2 opening,
@@ -720,10 +723,50 @@ def _tempo_build_within(w: Any, h: AtrHash) -> BatchUnsigned | Refusal:
     source = f"did:pkh:eip155:{p.chain_id}:{sender.lower()}"
     if p.version == "v2":
         typed = _voucher_data("TIP20 Channel Reserve", "uint96", p.chain_id, p.escrow, channel, w["cumulativeAmount"])
+        if w["action"] == "close":
+            return _tempo_close_unsigned(held.challenge, w, typed, channel, descriptor, source)
         return within_unsigned(held.challenge, w, typed, channel, descriptor, source)
     typed = _voucher_data("Tempo Stream Channel", "uint128", p.chain_id, p.escrow, channel, w["cumulativeAmount"])
     return within_unsigned(held.challenge, w, typed, channel, None, source)
 
+
+def _tempo_close_unsigned(
+    challenge: dict[str, Any], w: Mapping[str, Any], typed: dict[str, Any], channel: str, descriptor: Any, source: str
+) -> BatchUnsigned:
+    """A Tempo v2 close: two eip712 requests, the final voucher and then CloseAuthorization(bytes32 channelId,uint96
+    cumulativeAmount) under the voucher's domain with the voucher's message, and the credential of the voucher's
+    members with the second signature as closeSignature, and source, the payer's DID. The reference server refuses a
+    v2 close without closeSignature: mppx 0.17.6's and 0.21.1's credential schema requires it (tempo/Methods.js), and
+    verifyCloseAuthorization holds it to the payer or the authorized signer over that type, so the voucher's
+    signature in its place is refused too."""
+    amount = w["cumulativeAmount"]
+    authorization = {
+        "domain": dict(typed["domain"]),
+        "primaryType": "CloseAuthorization",
+        "types": {"CloseAuthorization": [{"name": "channelId", "type": "bytes32"}, {"name": "cumulativeAmount", "type": "uint96"}]},
+        "message": {"channelId": channel, "cumulativeAmount": amount},
+    }
+
+    def complete(signatures: Any) -> dict[str, Any] | Refusal:
+        if not isinstance(signatures, (list, tuple)) or len(signatures) != 2:
+            return Refusal("mpp/credential-malformed")
+        signature, close_signature = signatures
+        if not is_hex_bytes(signature, 1, MAX_SIGNATURE) or not is_hex_bytes(close_signature, 1, MAX_SIGNATURE):
+            return Refusal("mpp/credential-malformed")
+        payload: dict[str, Any] = {
+            "action": "close",
+            "channelId": channel,
+            "cumulativeAmount": str(amount),
+            "signature": signature,
+            "closeSignature": close_signature,
+        }
+        if descriptor is not None:
+            payload["descriptor"] = descriptor
+        return measured({"challenge": challenge, "source": source, "payload": payload})
+
+    return BatchUnsigned(
+        requests=[{"kind": "eip712", "typedData": typed}, {"kind": "eip712", "typedData": authorization}], complete=complete
+    )
 
 
 def _tempo_bound(presented: Any) -> AtrHash | Refusal:

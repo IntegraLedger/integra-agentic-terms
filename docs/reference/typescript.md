@@ -269,10 +269,10 @@ Signs one later voucher, or a refund, in a held channel. The ATR's bytes, its ha
 and the amount from the new challenge. On x402's batch channels the challenge must advertise the held hash, and the
 payment the build returns must name the held channel before the signer is called. On an MPP session, a challenge that
 names another channel or another hash is declined before the signer is called, and one with no legal context is signed
-under the held hash. `within` takes no approver, and holds the voucher to no summary or ceiling of its own, by rule: a
+under the held hash. `within` asks no approver for a voucher, and holds it to no summary or ceiling of its own, by rule: a
 voucher signs no deadline of its own and pays only from the deposit its opening moves, and the gate holds the opening
 to its summary and its ceiling before it is signed, in `transact` and `confirm`; the hold keeps no copy of the
-opening's request, which a voucher's summary is read with. A voucher's cumulative amount is the recorded charge plus the option's amount; a refund's is the
+opening's request, which a voucher's summary is read with. `within` signs with no approver only a voucher of the held channel: a build of one request of the kind the pairing's in-channel build writes for one, which the profile `buyer-gate.md` lists (rule 13). Every other build is shown first, with its summary, to the `approver` given as its seventh argument, with `act` `"close"` for a channel's close: a Tempo v2 close, which also signs a `CloseAuthorization`, and the `x402/batch-settlement/solana` refund taken again, which also signs the payer's `request_close`. Without an approver, or with any answer but `true`, `within` declines it `not-approved`, and one it has no summary for `summary-missing`; nothing is signed. A voucher's cumulative amount is the recorded charge plus the option's amount; a refund's is the
 recorded charge. A Solana refund also carries the payer-signed `request_close` when it is taken again: when the
 `errorReason` of `refund.paymentResponse`, the settle failure's decoded `PAYMENT-RESPONSE`, read first, or else the
 document's `error`, is `invalid_batch_settlement_svm_receiver_binding_unavailable`. See
@@ -316,7 +316,7 @@ amount signed in the channel.
 | `FinishOptions` | `{ ceilings?: Ceilings }`. |
 | `AgreeOptions` | `{ approved?: AgreementPayment; inputs?: Inputs; signal?: AbortSignal; chosen?: Chosen }`. |
 | `Approver` | `(toSign: ToSign) => boolean \| Promise<boolean>`: approves only by answering `true`. |
-| `ToSign` | `{ act: "payment" \| "agreement"; pairing: string; request: SigningRequest; summary: Summary; step: SigningStep }`. |
+| `ToSign` | `{ act: "payment" \| "agreement" \| "close"; pairing: string; request: SigningRequest; summary: Summary; step: SigningStep }`: `"close"` only from `within`, for a channel's close. |
 | `SigningStep` | `{ index: number; count: number }`: which signing of the payment, from 0, of the number the pairing's payment takes. |
 | `Summary` | `{ amount?; maximum?; payees: Payee[]; period?; limitPerPeriod?; end?; operator?; authorizationExpiry?; refundExpiry?; deposit?; closableBy?: string[]; grant?: Json; asset: string; network: string \| null; validity: Validity; atr: Uint8Array }`, every integer a decimal string. See [the approver](../guides/pay-with-the-gate.md#the-approver). |
 | `Payee` | `{ account: string; amount: string }`. |

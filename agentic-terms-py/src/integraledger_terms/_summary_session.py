@@ -10,13 +10,13 @@ summary."""
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from ._summary_evm import _permit_witness, _type_is
 from ._summary_tempo import open_of, tempo_open
-from ._types import Payee, Summary, Validity
-from .bindings._tempo import expiring_nonce_hash, tempo_channel_id
+from ._types import Payee, Refusal, Summary, Validity
+from .bindings._tempo import decode_tempo_tx, expiring_nonce_hash, tempo_channel_id
 from .bindings.mpp_session import evm_channel_id, evm_session_authorization_nonce
 
 if TYPE_CHECKING:
@@ -245,11 +245,116 @@ def session_voucher(
     )
 
 
+def held_tempo_opening(opening: object) -> "Opened | None":
+    """A held Tempo session opening, the signed payment the gate returned for it, as the step that opened its channel:
+    the tempo-call request its signed transaction, payload.transaction, carries, read with decode_tempo_tx (one call,
+    to the escrow, of no value, with its chain and its valid_before), that request's summary (tempo_open), and the
+    signed transaction as the signer's answer. None for any other payment, a transaction that does not decode or makes
+    another number of calls, and a call tempo_open does not read: a v1 opening, whose transaction also calls approve,
+    among them."""
+    from ._summary import Opened
+
+    payload = opening.get("payload") if isinstance(opening, Mapping) else None
+    if not isinstance(payload, Mapping) or payload.get("action") != "open":
+        return None
+    signed = payload.get("transaction")
+    if not isinstance(signed, str) or _SIGNED_TX.fullmatch(signed) is None:
+        return None
+    tx = decode_tempo_tx(bytes.fromhex(signed[2:]))
+    if isinstance(tx, Refusal) or len(tx.calls) != 1 or tx.valid_before is None:
+        return None
+    call = tx.calls[0]
+    if call.to is None or call.value != 0:
+        return None
+    request = {
+        "kind": "tempo-call",
+        "chainId": str(tx.chain_id),
+        "call": {"to": call.to, "data": "0x" + call.input.hex()},
+        "validBefore": str(tx.valid_before),
+    }
+    summary = tempo_open(request)
+    return None if summary is None else Opened(request=request, summary=summary, signature=signed)
+
+
+# CloseAuthorization(bytes32 channelId, uint96 cumulativeAmount)'s members, in order.
+_CLOSE_AUTHORIZATION = [{"name": "channelId", "type": "bytes32"}, {"name": "cumulativeAmount", "type": "uint96"}]
+
+
+def session_close(
+    request: Mapping[str, Any], network: str | None = None, opened: "Opened | None" = None, account: str | None = None
+) -> Summary | None:
+    """A Tempo v2 close, the batch the signer is handed: the final voucher, then CloseAuthorization(bytes32 channelId,
+    uint96 cumulativeAmount) under the same domain, d.name "TIP20 Channel Reserve", with the same channelId and
+    cumulativeAmount. The voucher is read by the voucher's row (session_voucher): its channel must be the one opened
+    opens for the signer's account. The close authorization lets the channel be closed cooperatively at no more than
+    m.cumulativeAmount: the stock server (mppx 0.17.6 and 0.21.1) holds it to the payer or the authorized signer, then
+    calls the reserve's close with the voucher's signature and a capture of the larger of what it charged and what it
+    settled, which it holds to no more than m.cumulativeAmount; the reserve's close pays the payee that capture from the
+    deposit and refunds the rest of it to the payer, as its ChannelClosed event in the stock library's escrow ABI names
+    them (settledToPayee, refundedToPayer). A close moves no new money from the payer: it ends the channel. So the
+    summary names no amount: maximum and the one payee's part are m.cumulativeAmount, the most the payee takes from the
+    channel in all; the payee, the asset and the network are the opening's; the deposit is the opening's; the validity
+    none to none, since neither signs a deadline; and grant {closeAuthorization: {escrow, channelId, cumulativeAmount},
+    restOfDeposit: {to, atLeast}}, restOfDeposit naming the payer, the signer's account's address in lowercase hex, and
+    the least the deposit returns to it, the opening's deposit less m.cumulativeAmount, or 0 where the amount is not
+    below it. A batch of any other form, or an opening that shows no deposit, has no summary."""
+    requests = request.get("requests")
+    if request.get("kind") != "batch" or not isinstance(requests, list) or len(requests) != 2:
+        return None
+    voucher, close = requests
+    if not isinstance(voucher, Mapping) or not isinstance(close, Mapping) or opened is None:
+        return None
+    shown = session_voucher(voucher, network, opened, account)
+    if shown is None:
+        return None
+    v, c = voucher.get("typedData"), close.get("typedData")
+    if not isinstance(v, Mapping) or close.get("kind") != "eip712" or not isinstance(c, Mapping):
+        return None
+    types, m, d = c.get("types"), c.get("message"), c.get("domain")
+    if c.get("primaryType") != "CloseAuthorization" or not isinstance(types, Mapping):
+        return None
+    if not isinstance(m, Mapping) or not isinstance(d, Mapping):
+        return None
+    members = types.get("CloseAuthorization")
+    if not isinstance(members, list) or [dict(x) if isinstance(x, Mapping) else x for x in members] != _CLOSE_AUTHORIZATION:
+        return None
+    vd, vm = v.get("domain"), v.get("message")
+    if not isinstance(vd, Mapping) or not isinstance(vm, Mapping) or vd.get("name") != "TIP20 Channel Reserve":
+        return None
+    escrow, voucher_escrow = _address(d.get("verifyingContract")), _address(vd.get("verifyingContract"))
+    if d.get("name") != vd.get("name") or d.get("version") != vd.get("version") or _decimal(d.get("chainId")) != _decimal(vd.get("chainId")):
+        return None
+    if escrow is None or voucher_escrow is None or escrow.lower() != voucher_escrow.lower():
+        return None
+    channel, voucher_channel = m.get("channelId"), vm.get("channelId")
+    amount = _decimal(m.get("cumulativeAmount"))
+    if not isinstance(channel, str) or not isinstance(voucher_channel, str) or channel.lower() != voucher_channel.lower():
+        return None
+    if amount is None or amount != _decimal(vm.get("cumulativeAmount")):
+        return None
+    deposit = opened.summary.deposit
+    payer = _payer_of(account)
+    if deposit is None or payer is None:
+        return None
+    grant = {
+        "closeAuthorization": {"escrow": escrow, "channelId": channel.lower(), "cumulativeAmount": amount},
+        "restOfDeposit": {"to": payer.lower(), "atLeast": str(max(int(deposit) - int(amount), 0))},
+    }
+    return replace(
+        shown,
+        amount=None,
+        maximum=amount,
+        validity=Validity(not_before=None, not_after=None, unit="seconds"),
+        deposit=deposit,
+        grant=grant,
+    )
+
+
 def tempo_session(
     request: Mapping[str, Any], network: str | None = None, opened: "Opened | None" = None, account: str | None = None
 ) -> Summary | None:
-    """mpp/session/tempo: its opening, a tempo-call, or the voucher that follows it."""
-    return tempo_open(request, network, opened) or session_voucher(request, network, opened, account)
+    """mpp/session/tempo: its opening, a tempo-call, the voucher that follows it, or a v2 close's batch."""
+    return tempo_open(request, network, opened) or session_voucher(request, network, opened, account) or session_close(request, network, opened, account)
 
 
 def evm_session(

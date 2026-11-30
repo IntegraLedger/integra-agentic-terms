@@ -5,10 +5,10 @@
 // `maxClaimableAmount` to `chargedCumulativeAmount + amount`".
 import { createHash, createPrivateKey, randomUUID, sign as edSign } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { concat, hashTypedData, keccak256, recoverTypedDataAddress, toHex, toRlp, type Hex, type TypedDataDefinition } from "viem";
+import { concat, getAddress, hashTypedData, keccak256, recoverTypedDataAddress, toHex, toRlp, type Hex, type TypedDataDefinition } from "viem";
 import { privateKeyToAccount, sign } from "viem/accounts";
 import type { AtrHash } from "@integraledger/lcp";
-import { sessionTempo, type MppChallenge } from "@integraledger/lcp/mpp";
+import { sessionEvm, sessionTempo, type MppChallenge } from "@integraledger/lcp/mpp";
 import { decodeSvmTx } from "@integraledger/lcp/svm";
 import { batchCloudflare, batchEvm, batchSvm } from "@integraledger/lcp/x402-batch-settlement";
 import type { PaymentRequired, PaymentRequirements } from "@integraledger/lcp/x402";
@@ -27,6 +27,7 @@ import {
   type Signature,
   type SigningRequest,
   type ToApprove,
+  type ToSign,
 } from "../src/index.js";
 import { A as ATR_A, ABC, ABD, code, counting, H, HA, isDeclined, LINK, pendingKinds, piecePay, serving, summaryPending, vectors, type Counting } from "./support.js";
 
@@ -608,6 +609,8 @@ describe("x402/batch-settlement/solana: the channel hold", () => {
     return unwrap(recordCharge(hold, "1000"));
   }
   const members = (signed: Presented): string[] => Object.keys((signed as { payload: object }).payload).sort();
+  /** An approver that approves: the refund taken again carries a `request_close`, which `within` shows first. */
+  const approve = () => true;
 
   it("a full refund is ES6's cooperative form: ES3's voucher alone, kind close, the held channel", async () => {
     const hold = await charged1000();
@@ -625,7 +628,7 @@ describe("x402/batch-settlement/solana: the channel hold", () => {
   it("the refund taken again after the binding is unavailable is ES6.withMemo's: ES4's close message, then the voucher", async () => {
     const hold = await charged1000();
     const signer = counting(account, answer);
-    const out = unwrap(await within({ ...doc, error: RETRY }, hold, batchSvm, signer, {}, inputs));
+    const out = unwrap(await within({ ...doc, error: RETRY }, hold, batchSvm, signer, {}, inputs, approve));
     const r = signer.requests[0]!;
     if (signer.requests.length !== 1 || r.kind !== "batch" || r.requests.length !== 2) throw new Error("request");
     expect(r.requests.map((q) => q.kind)).toEqual(["solana-message", "ed25519-raw"]);
@@ -636,6 +639,48 @@ describe("x402/batch-settlement/solana: the channel hold", () => {
     expect(members(out.signed)).toEqual([...BV.ES6.withMemo.payloadMembers].sort());
     expect(batchSvm.channel.kind(out.signed as never)).toBe(BV.ES6.withMemo.expectKind);
     expect(await batchSvm.channel.ref(out.signed as never)).toEqual(BV.ES4.expectRef);
+  });
+
+  // The request_close is not a voucher: the payer's signature on it starts the channel's close. within shows it to the
+  // approver, with its summary, before the signer is called, and signs nothing unshown; the voucher alone, the refund
+  // before it is taken again, asks no approver. The expected summary is the vectors': fixed.svm's option (payTo, asset,
+  // network, withdrawDelay, the open's grace period), deposit and payer, and ES1's channel; the maximum is the charge
+  // recorded, 1000, which the voucher signs.
+  it("the refund taken again shows its request_close to the approver with its summary before it is signed; unapproved, nothing is signed", async () => {
+    const hold = await charged1000();
+    for (const approver of [undefined, () => false, () => { throw new Error("no"); }, () => "yes" as unknown as boolean]) {
+      const signer = counting(account, answer);
+      expect(code(await within({ ...doc, error: RETRY }, hold, batchSvm, signer, {}, inputs, approver))).toBe("not-approved");
+      expect(signer.requests.length).toBe(0);
+    }
+    const asked: ToSign[] = [];
+    const signer = counting(account, answer);
+    unwrap(await within({ ...doc, error: RETRY }, hold, batchSvm, signer, {}, inputs, (t) => (asked.push(t), true)));
+    expect(asked).toHaveLength(1);
+    const t = asked[0]!;
+    expect([t.act, t.pairing, t.step]).toEqual(["close", "x402/batch-settlement/solana", { index: 0, count: 1 }]);
+    expect(t.request).toEqual(signer.requests[0]);
+    const { atr, ...summary } = t.summary;
+    expect(Buffer.from(atr).toString("base64")).toBe(hold.atr);
+    expect(summary).toEqual({
+      maximum: "1000",
+      payees: [{ account: S.option.payTo, amount: "1000" }],
+      deposit: S.deposit,
+      asset: S.option.asset,
+      network: S.option.network,
+      validity: { notBefore: null, notAfter: null, unit: "block" },
+      grant: {
+        requestClose: { channel: BV.ES1.channelPda },
+        restOfDeposit: { to: S.payer, afterSeconds: String((S.option.extra as { withdrawDelay: number }).withdrawDelay) },
+      },
+    });
+    // The refund before it is taken again is the voucher alone: no approver is asked.
+    const asking = () => {
+      throw new Error("asked");
+    };
+    const voucher = counting(account, answer);
+    unwrap(await within(doc, hold, batchSvm, voucher, {}, inputs, asking));
+    expect(kinds(voucher.requests[0])).toEqual(["ed25519-raw"]);
   });
 
   // x402's reference client takes the refund again when the settle failure's PAYMENT-RESPONSE carries `errorReason`
@@ -659,7 +704,7 @@ describe("x402/batch-settlement/solana: the channel hold", () => {
       [{ ...doc, error: RETRY }, { paymentResponse: failure() }],
     ] as const) {
       const signer = counting(account, answer);
-      const out = unwrap(await within(d, hold, batchSvm, signer, refund, inputs));
+      const out = unwrap(await within(d, hold, batchSvm, signer, refund, inputs, approve));
       expect(signer.requests.length).toBe(1);
       expect(kinds(signer.requests[0])).toEqual(["solana-message", "ed25519-raw"]);
       const r = signer.requests[0] as unknown as { requests: { message: Uint8Array }[] };
@@ -728,8 +773,7 @@ describe("x402/batch-settlement/solana: the channel hold", () => {
     expect(signer.requests.length).toBe(0);
   });
 
-  // The build here stands in for the package's: it records what the gate hands it and completes with the held
-  // channel's configuration. The refund hands it `w.refund = {}` and none of the buyer's request_close values; the
+  // The build here records what the gate hands it, then builds as the package's does. The refund hands it `w.refund = {}` and none of the buyer's request_close values; the
   // refund taken again hands it all three.
   it("a full refund hands buildWithin refund {}, and the request_close values only for the refund taken again", async () => {
     const opened = unwrap(await piecePay(doc, batchSvm, counting(account, answer), inputs));
@@ -737,17 +781,14 @@ describe("x402/batch-settlement/solana: the channel hold", () => {
     const handed: Record<string, unknown>[] = [];
     const binding = {
       ...batchSvm,
-      async buildWithin(w: Record<string, unknown> & { accepted: unknown; channelConfig: unknown }) {
+      async buildWithin(w: Record<string, unknown> & { accepted: unknown; channelConfig: unknown }, h: AtrHash) {
         handed.push(w);
-        return {
-          requests: [{ kind: "ed25519-raw", message: new Uint8Array([1, 2, 3]), signer: S.payer }],
-          complete: () => ({ x402Version: 2, accepted: w.accepted, payload: { type: "refund", channelConfig: w.channelConfig } }),
-        };
+        return batchSvm.buildWithin(w as never, h);
       },
     } as unknown as typeof batchSvm;
     const given = { ...inputs, computeUnitLimit: 300000, computeUnitPrice: "2" };
     for (const d of [doc, { ...doc, error: RETRY }]) {
-      const out = unwrap(await within(d, hold, binding, counting(account, async () => ["1".repeat(64)]), {}, given));
+      const out = unwrap(await within(d, hold, binding, counting(account, answer), {}, given, approve));
       expect(batchSvm.channel.kind(out.signed as never)).toBe("close");
     }
     const values = ["recentBlockhash", "computeUnitLimit", "computeUnitPrice"];
@@ -816,9 +857,49 @@ describe("x402/batch-settlement/solana: the channel hold", () => {
 
 // ── MPP session ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
+// The list's mpp/session/evm form: a voucher under "EVM Payment Channel", built from the vectors' opening through the
+// gate, is signed with no approver. An approver that throws if called is given: it is never asked.
+describe("mpp/session/evm: a voucher in the held channel", () => {
+  const E = vectors<{ fixed: { payerKey: Hex; payer: Hex; now: number; request: string; deposit: string; tokenDomain: { name: string; version: string } } }>(
+    "mpp-session-evm.json",
+  );
+  const MC = vectors<{ fixed: { realm: string; expires: string } }>("mpp-challenge.json");
+  const f = E.fixed;
+  const challenge = {
+    realm: MC.fixed.realm,
+    method: "evm",
+    intent: "session",
+    request: Buffer.from(f.request, "utf8").toString("base64url"),
+    expires: MC.fixed.expires,
+  } as MppChallenge;
+  const doc = sessionEvm.advertise([challenge], H, LINK, challenge, 0) as MppChallenge[];
+  const account = `eip155:84532:${f.payer}`;
+  const key = privateKeyToAccount(f.payerKey);
+  const answer = async (r: SigningRequest): Promise<Signature> =>
+    r.kind === "batch"
+      ? Promise.all(r.requests.map((q) => key.signTypedData((q as { typedData: TypedDataDefinition }).typedData)))
+      : key.signTypedData((r as { typedData: TypedDataDefinition }).typedData);
+
+  it("an EVM session voucher is signed with no approver", () =>
+    at(f.now, async () => {
+      const inputs = { deposit: f.deposit, credentialType: "authorization", tokenDomain: f.tokenDomain };
+      const opened = unwrap(await piecePay(doc, sessionEvm, counting(account, answer), inputs));
+      const hold = unwrap(await openChannel(opened.bytes, opened.signed, sessionEvm));
+      const signer = counting(account, answer);
+      unwrap(
+        await within(doc, hold, sessionEvm, signer, undefined, {}, () => {
+          throw new Error("asked");
+        }),
+      );
+      const r = signer.requests[0];
+      if (signer.requests.length !== 1 || r?.kind !== "batch") throw new Error("request");
+      expect(r.requests.map((q) => ((q as { typedData: { domain: { name: string } } }).typedData.domain.name))).toEqual(["EVM Payment Channel"]);
+    }));
+});
+
 describe("mpp/session/tempo: the channel hold", () => {
   const T = vectors<{
-    fixed: { payerKey: Hex; payer: Hex; now: number; requestV2: string; deposit: string; pathUSD: Hex; escrowV2: Hex };
+    fixed: { payerKey: Hex; payer: Hex; now: number; requestV2: string; requestV1: string; deposit: string; pathUSD: Hex; escrowV2: Hex };
     TS3: { expectChannelId: string };
   }>("mpp-session-tempo.json");
   const MC = vectors<{ fixed: { realm: string; expires: string } }>("mpp-challenge.json");
@@ -907,6 +988,125 @@ describe("mpp/session/tempo: the channel hold", () => {
       expect(code(recordCharge(hold, "99"))).toBe("offer-unreadable");
     }));
 
+  // A v2 close signs, after its final voucher, CloseAuthorization(bytes32 channelId,uint96 cumulativeAmount), which the
+  // stock server holds to the payer or the authorized signer before it closes the channel at that amount. It is not a
+  // voucher: within shows it to the approver, with its summary, before the signer is called, and signs nothing unshown.
+  // The expected summary is the vectors': TS3's channel, fixed.requestV2's recipient and currency, fixed.deposit and
+  // fixed.escrowV2; the maximum is the charge recorded, which the close's two messages sign, and the rest of the deposit
+  // returns to fixed.payer, at least fixed.deposit less that charge. A close moves no new money: its act is "close".
+  it("a v2 close's close authorization is shown to the approver with its summary before it is signed; unapproved, nothing is signed", () =>
+    at(f.now, async () => {
+      const opened = unwrap(await piecePay(doc, sessionTempo, counting(account, walletAnswer), { deposit: f.deposit }));
+      const hold = unwrap(await openChannel(opened.bytes, opened.signed, sessionTempo));
+      const request = JSON.parse(f.requestV2) as { recipient: string; currency: string };
+      const asked: ToSign[] = [];
+
+      // No approver, an approver that refuses, and one that throws: not-approved, and the signer is never called.
+      for (const approver of [undefined, () => false, () => { throw new Error("no"); }, () => "yes" as unknown as boolean]) {
+        const signer = counting(account, walletAnswer);
+        expect(code(await within(doc, hold, sessionTempo, signer, {}, {}, approver))).toBe("not-approved");
+        expect(signer.requests.length).toBe(0);
+      }
+
+      const signer = counting(account, walletAnswer);
+      const closed = unwrap(await within(doc, hold, sessionTempo, signer, {}, {}, (t) => (asked.push(t), true)));
+      expect(asked).toHaveLength(1);
+      const t = asked[0]!;
+      expect(t.act).toBe("close");
+      expect(t.pairing).toBe("mpp/session/tempo");
+      expect(t.step).toEqual({ index: 0, count: 1 });
+      // The approver is shown the batch the signer is then handed.
+      expect(t.request).toEqual(signer.requests[0]);
+      const requests = (t.request as unknown as { requests: { typedData: { primaryType: string } }[] }).requests;
+      expect(requests.map((q) => q.typedData.primaryType)).toEqual(["Voucher", "CloseAuthorization"]);
+      const { atr, ...summary } = t.summary;
+      expect(atr).toEqual(opened.bytes);
+      expect(summary).toEqual({
+        maximum: hold.charged,
+        payees: [{ account: request.recipient.toLowerCase(), amount: hold.charged }],
+        asset: request.currency.toLowerCase(),
+        network: "eip155:42431",
+        validity: { notBefore: null, notAfter: null, unit: "seconds" },
+        deposit: f.deposit,
+        grant: {
+          // The escrow as the protocol package writes a signed address: viem's getAddress, EIP-55.
+          closeAuthorization: { escrow: getAddress(f.escrowV2), channelId: T.TS3.expectChannelId, cumulativeAmount: hold.charged },
+          restOfDeposit: { to: f.payer.toLowerCase(), atLeast: (BigInt(f.deposit) - BigInt(hold.charged)).toString() },
+        },
+      });
+      expect((closed.signed as { payload: { action: string; closeSignature?: string } }).payload).toMatchObject({ action: "close" });
+      expect(typeof (closed.signed as { payload: { closeSignature?: unknown } }).payload.closeSignature).toBe("string");
+
+      // A voucher is not a close authorization: within asks no approver for it.
+      const asking = () => {
+        throw new Error("asked");
+      };
+      const voucher = unwrap(await within(doc, hold, sessionTempo, counting(account, walletAnswer), undefined, {}, asking));
+      expect((voucher.signed as { payload: { action: string } }).payload.action).toBe("voucher");
+    }));
+
+  // within signs unasked only a build it recognises as a voucher of the held channel: one request of the known kind.
+  // Built here by the package's own build and then changed, as a build of another kind would hand it: the close's
+  // second request renamed, and the voucher's channel changed. Neither is signed unasked: each goes to the approver
+  // with its summary, and, having none, is declined summary-missing; the approver is not asked and nothing is signed.
+  it("a build that is not a voucher of the held channel is never signed unasked: a renamed close authorization, a voucher of another channel", () =>
+    at(f.now, async () => {
+      const opened = unwrap(await piecePay(doc, sessionTempo, counting(account, walletAnswer), { deposit: f.deposit }));
+      const hold = unwrap(await openChannel(opened.bytes, opened.signed, sessionTempo));
+      const changed = (change: (requests: { typedData: Record<string, unknown> }[]) => void) =>
+        ({
+          ...sessionTempo,
+          async buildWithin(w: unknown, h: AtrHash) {
+            const built = await sessionTempo.buildWithin(w as never, h);
+            if ("refused" in built) return built;
+            const requests = built.requests.map((r) => ({ ...r, typedData: { ...(r as { typedData: object }).typedData } }));
+            change(requests as never);
+            return { ...built, requests };
+          },
+        }) as unknown as typeof sessionTempo;
+      const renamed = changed((rs) => {
+        if (rs.length === 2) rs[1]!.typedData["primaryType"] = "CloseAuthorizationPLANT";
+      });
+      const other = `0x${"11".repeat(32)}`;
+      const elsewhere = changed((rs) => {
+        rs[0]!.typedData["message"] = { ...(rs[0]!.typedData["message"] as object), channelId: other };
+      });
+      const asked: ToSign[] = [];
+      for (const [binding, refund] of [[renamed, {}], [elsewhere, undefined], [elsewhere, {}]] as const) {
+        const signer = counting(account, walletAnswer);
+        const out = await within(doc, hold, binding, signer, refund, {}, (t) => (asked.push(t), true));
+        expect(code(out)).toBe("summary-missing");
+        expect(signer.requests.length).toBe(0);
+      }
+      expect(asked).toHaveLength(0);
+      // The control: the same builds unchanged sign, the voucher unasked and the close once approved.
+      const unchanged = changed(() => {});
+      unwrap(await within(doc, hold, unchanged, counting(account, walletAnswer), undefined, {}, (t) => (asked.push(t), true)));
+      expect(asked).toHaveLength(0);
+      unwrap(await within(doc, hold, unchanged, counting(account, walletAnswer), {}, {}, (t) => (asked.push(t), true)));
+      expect(asked).toHaveLength(1);
+    }));
+
+  // The list's Tempo v1 form: a voucher under "Tempo Stream Channel", and the v1 close, which is one voucher too, are
+  // each signed with no approver. An approver that throws if called is given: it is never asked.
+  it("a Tempo v1 voucher and a v1 close are signed with no approver", () =>
+    at(f.now, async () => {
+      const v1 = { ...challenge, request: Buffer.from(T.fixed.requestV1, "utf8").toString("base64url") } as MppChallenge;
+      const docV1 = sessionTempo.advertise([v1], H, LINK, v1, 0) as MppChallenge[];
+      const opened = unwrap(await piecePay(docV1, sessionTempo, counting(account, walletAnswer), { deposit: f.deposit }));
+      const hold = unwrap(await openChannel(opened.bytes, opened.signed, sessionTempo));
+      const asking = () => {
+        throw new Error("asked");
+      };
+      for (const refund of [undefined, {}]) {
+        const signer = counting(account, walletAnswer);
+        unwrap(await within(docV1, hold, sessionTempo, signer, refund, {}, asking));
+        const r = signer.requests[0];
+        if (signer.requests.length !== 1 || r?.kind !== "batch") throw new Error("request");
+        expect(r.requests.map((q) => ((q as { typedData: { domain: { name: string } } }).typedData.domain.name))).toEqual(["Tempo Stream Channel"]);
+      }
+    }));
+
   it("within hands buildWithin the within challenge, the held opening, the charge plus the amount, and the voucher action", () =>
     at(f.now, async () => {
       const opened = unwrap(await piecePay(doc, sessionTempo, counting(account, walletAnswer), { deposit: f.deposit }));
@@ -931,7 +1131,7 @@ describe("mpp/session/tempo: the channel hold", () => {
       expect(out.hold).toEqual({ ...charged, signedMax: "500" });
 
       const closing = withBuildWithin();
-      const closed = unwrap(await within(doc, charged, closing.binding, counting(account, walletAnswer), {}));
+      const closed = unwrap(await within(doc, charged, closing.binding, counting(account, walletAnswer), {}, {}, () => true));
       expect(closing.seen.map((w) => [w.action, w.cumulativeAmount])).toEqual([["close", 300n]]);
       expect((closed.signed as { payload: { action: string } }).payload.action).toBe("close");
     }));

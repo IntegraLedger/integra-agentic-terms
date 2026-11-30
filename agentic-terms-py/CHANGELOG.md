@@ -8,8 +8,30 @@ and after.
 
 ## [Unreleased]
 
+### Added
+
+- `within` takes `approver=`, the `Approver` that is shown every build in a held channel other than a voucher of that
+  channel.
+- `ToSign.act` is `Act | Literal["close"]`: `"close"`, given by `within` alone, is the close of a held channel, which
+  moves no new money from the payer.
+
 ### Changed
 
+- `within` signs with no approver only a voucher of the held channel: a build of one request of the form the pairing's
+  in-channel build writes for a voucher, naming the held channel, which the profile `buyer-gate.md` (rule 13) lists by
+  pairing. Every other build is shown first, on the x402 channels as on the MPP sessions, with the same payload the
+  TypeScript gate hands its approver: the batch the signer will be handed, its summary, and `act` `"close"` where the
+  payment is the channel's close. Without an approver, or with any answer but `True`, the build is declined
+  `not-approved` and nothing is signed; one with no summary is declined `summary-missing`. A Tempo v2 close
+  (`mpp/session/tempo`), which also signs a `CloseAuthorization`, and the `x402/batch-settlement/solana` refund taken
+  again, which also signs the payer's `request_close`, are shown so: each summary names no `amount`, but `maximum`, and
+  a `grant` stating to whom the rest of the deposit is returned (`restOfDeposit`).
+- `mpp/session/tempo` builds the session so: the opening's voucher is signed at the challenge's `amount`, the request
+  the opening pays (a deposit below the amount is `mpp/input-malformed`, an amount that is not a decimal
+  `mpp/request-malformed`); `funding.validBefore` is the challenge's `expires` or the choice's `now` plus 240 seconds,
+  whichever is earlier; the voucher and close credentials carry `source`, the payer's DID, the opening transaction's
+  sender; and a v2 close is two signing requests, the final voucher and then the `CloseAuthorization`,
+  whose signature the credential carries as `closeSignature`.
 - `open_channel` starts the hold of an MPP session's opening at the cumulative amount its voucher signs, as `charged`
   and `signedMax`, so the first `within` voucher adds the next request's amount to the opening's.
 - An `mpp/session/tempo` opening, and an `mpp/charge/tempo/split-memo` charge, whose transaction a Tempo T14
@@ -43,6 +65,11 @@ and after.
   The shared EIP-3009 builders (x402's and MPP's) and the shared Permit2 builder write every address the same way: the
   token, `from`, `to`, the `spender`, the domain's `verifyingContract` and each witness member of type `address`, so
   every EVM pairing built through them writes those addresses in that form.
+- Every MPP session voucher (`mpp/session/evm` and `mpp/session/tempo`, and a Tempo v2 close's `CloseAuthorization`,
+  which takes the voucher's domain) writes the domain's `verifyingContract`, the challenge's `escrowContract`, in the
+  same form, and so does `x402/exact/eip155/gateway-batched`: its domain's `verifyingContract`, and the
+  authorization's `from` and `to` in the typed data and in the payment. The Tempo vectors' escrow, `0x4D505…`, is not
+  its EIP-55 form, so it is written `0x4d505…`. EIP-712 signs the 20 bytes, so no digest changes.
 - `x402/exact/tvm`'s `build` signs the W5 request's `valid_until` as the stock client (`@x402/tvm` 2.30.0 and 2.31.0)
   does: `now` plus `maxTimeoutSeconds` less 5 seconds, or plus half of a `maxTimeoutSeconds` of 10 or less rounded up.
   The stock facilitator refuses a `valid_until` past its own clock plus `maxTimeoutSeconds`

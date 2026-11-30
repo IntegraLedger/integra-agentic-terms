@@ -275,7 +275,11 @@ and the amount from the seller's new document, with no limit applied. It compute
 no ceiling of its own: a voucher signs no deadline and pays only from the deposit of the opening, which `atr_confirm` or
 `atr_transact` holds to its summary and its ceiling when it builds it. On an x402 channel, the document must advertise
 the held H and the payment must name the held channel. On an MPP session, a challenge that names another channel or
-another H is declined, and one with no legal context is signed under the held H.
+another H is declined, and one with no legal context is signed under the held H. A build that is not a voucher of the
+held channel, a Tempo v2 close's `CloseAuthorization` and the `request_close` of a Solana refund taken again among
+them, is not signed at first: the call signs nothing and returns `approve`, whose `signings` hold the signing, with
+`act` `"close"` for a channel's close, its `request` and the `summary` naming what it authorizes; call again with the
+same arguments and `approved` set to `approve`, unchanged, to sign it.
 
 | Argument | Type | |
 | --- | --- | --- |
@@ -284,8 +288,10 @@ another H is declined, and one with no legal context is signed under the held H.
 | `document` | JSON | The seller's new payment request, in `atr_confirm`'s form. |
 | `refund` | `{ amount?, paymentResponse? }`, optional | Sign a refund instead of a voucher: `{}` closes the channel. `paymentResponse` is the decoded `PAYMENT-RESPONSE` the seller answered a Solana refund with; its `errorReason` `invalid_batch_settlement_svm_receiver_binding_unavailable` takes the refund again (see [channels and sessions](../guides/channels-and-sessions.md)). |
 | `inputs` | object, optional | The buyer's own values a refund's build needs. |
+| `approved` | `{ signings }`, optional | The `approve` a previous call returned, unchanged: the build it shows approved. |
 
-Returns `atrHash`, `signed` and the updated `hold`. A hold whose `mac` does not verify is declined `hold-unverified`,
+Returns `atrHash`, `signed` and the updated `hold`, or, for a build that is not a voucher and is not yet approved, `atrHash`, `atr` and
+`approve`, nothing signed. A hold whose `mac` does not verify is declined `hold-unverified`,
 and the signer is not called. Annotations: not read-only, destructive, not idempotent, open-world.
 
 ## The skill

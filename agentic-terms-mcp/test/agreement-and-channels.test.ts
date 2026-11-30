@@ -13,6 +13,7 @@ import { batchChannelId } from "@integraledger/lcp/x402-batch-settlement";
 import type { Fetch, Signer, SigningRequest } from "@integraledger/terms";
 import { BINDINGS, createBuyerServer } from "../src/index.js";
 import { at, connect, REQUEST, summaryPending, transacted } from "./stdio.js";
+import { tempoWallet } from "../../agentic-terms/test/tempo-wallet.js";
 
 const vectors = (name: string) =>
   JSON.parse(readFileSync(new URL(`../node_modules/@integraledger/lcp/vectors/${name}`, import.meta.url), "utf8"));
@@ -467,7 +468,9 @@ describe("a Solana channel's refund over MCP: x402/batch-settlement/solana", () 
   const document = () =>
     bindingOf(pairing).advertise({ x402Version: 2, resource: BV.fixed.resource, accepts: [BS.option] }, H, LINK, BS.option);
   const account = `${BS.option.network}:${BS.payer}`;
-  const inputs = { payerAuthorizer: BS.payer, openSlot: BS.openSlot, tokenProgram: BS.tokenProgram, recentBlockhash: BS.blockhash, deposit: BS.deposit };
+  // The channel's salt is given, as the vectors' fixed.svm gives it: a build given none draws a random one, so each
+  // atr_transact call would build, and ask approval for, another opening.
+  const inputs = { payerAuthorizer: BS.payer, openSlot: BS.openSlot, tokenProgram: BS.tokenProgram, recentBlockhash: BS.blockhash, deposit: BS.deposit, salt: BS.salt };
   const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
   const base58 = (b: Uint8Array): string => {
     let n = BigInt(`0x${Buffer.from(b).toString("hex")}`);
@@ -490,25 +493,45 @@ describe("a Solana channel's refund over MCP: x402/batch-settlement/solana", () 
     expect(at(opened, "result.isError")).toBeUndefined();
     const signed = at(opened, "result.structuredContent.signed");
     const mac = at(opened, "result.structuredContent.mac");
-    return at(await call(c, "atr_channel_open", { pairing, atr, signed, mac }), "result.structuredContent.hold") as object;
+    const hold = at(await call(c, "atr_channel_open", { pairing, atr, signed, mac }), "result.structuredContent.hold");
+    expect(hold).toBeDefined();
+    return hold as object;
   }
 
-  it("atr_channel_within passes refund.paymentResponse to within: its errorReason takes the refund again, with the request_close", async () => {
+  // The refund taken again carries the payer-signed request_close, which is not a voucher: atr_channel_within signs
+  // nothing at first and returns it as `approve`; passed back unchanged as `approved`, it is signed once; an `approved`
+  // altered in any member, or one the tool never returned, signs nothing and the signing is returned to approve again.
+  it("atr_channel_within passes refund.paymentResponse to within: its errorReason takes the refund again, with the request_close, signed only once approved", async () => {
     const s = signer();
     const c = connect({ fetch: seller(), signer: s });
     const hold = await held(c, s);
     if (hold === undefined) return c.close();
     const first = await call(c, "atr_channel_within", { pairing, hold, document: document(), refund: {} });
-    const again = await call(c, "atr_channel_within", {
+    expect(at(first, "result.isError")).toBeUndefined();
+    expect(at(first, "result.structuredContent.signed.payload")).not.toHaveProperty("transaction");
+    const args = {
       pairing,
       hold,
       document: document(),
       refund: { paymentResponse: { success: false, errorReason: RETRY } },
       inputs: { recentBlockhash: BS.blockhash },
-    });
+    };
+    const before = s.requests.length;
+    const asked = await call(c, "atr_channel_within", args);
+    expect(s.requests.length).toBe(before);
+    expect(at(asked, "result.structuredContent")).not.toHaveProperty("signed");
+    const approve = at(asked, "result.structuredContent.approve") as { signings: { act: string; summary: { maximum: string } }[] };
+    expect(approve.signings).toHaveLength(1);
+    expect([approve.signings[0]!.act, approve.signings[0]!.summary.maximum]).toEqual(["close", "0"]);
+    const altered = { signings: [{ ...approve.signings[0]!, summary: { ...approve.signings[0]!.summary, maximum: "1" } }] };
+    for (const approved of [altered, { signings: [{ act: "close" }] }]) {
+      const refused = await call(c, "atr_channel_within", { ...args, approved });
+      expect(s.requests.length).toBe(before);
+      expect(at(refused, "result.structuredContent.approve")).toBeDefined();
+    }
+    const again = await call(c, "atr_channel_within", { ...args, approved: approve });
     await c.close();
-    expect(at(first, "result.isError")).toBeUndefined();
-    expect(at(first, "result.structuredContent.signed.payload")).not.toHaveProperty("transaction");
+    expect(s.requests.length).toBe(before + 1);
     expect(at(again, "result.isError")).toBeUndefined();
     expect(at(again, "result.structuredContent.signed.payload.type")).toBe("refund");
     expect(at(again, "result.structuredContent.signed.payload")).toHaveProperty("transaction");
@@ -536,5 +559,69 @@ describe("a Solana channel's refund over MCP: x402/batch-settlement/solana", () 
     await c.close();
     expect(declines).toEqual(Array(3).fill(["no-payable-option", "x402/input-malformed"]));
     expect(s.requests.length - before).toBe(0);
+  });
+});
+
+describe("a Tempo session's close over MCP: mpp/session/tempo", () => {
+  const pairing = "mpp/session/tempo";
+  const T = vectors("mpp-session-tempo.json");
+  const MC = vectors("mpp-challenge.json").fixed;
+  const f = T.fixed;
+  const challenge = {
+    realm: MC.realm,
+    method: "tempo",
+    intent: "session",
+    request: Buffer.from(f.requestV2, "utf8").toString("base64url"),
+    expires: MC.expires,
+  };
+  type Advertises5 = { advertise(c: object[], h: string, l: string, o: object, i: number): object };
+  const document = () => (BINDINGS.find((b) => b.id === pairing) as unknown as Advertises5).advertise([challenge], H, LINK, challenge, 0);
+  const account = `eip155:42431:${f.payer}`;
+  const atr = Buffer.from(A).toString("base64");
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(f.now * 1000);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  // A v2 close signs, after its final voucher, a CloseAuthorization, which is not a voucher: atr_channel_within signs
+  // nothing at first and returns it as `approve`; passed back unchanged as `approved`, it is signed once, one batch
+  // carrying the closeSignature; an `approved` altered in any member, or one the tool never returned, signs nothing and
+  // the signing is returned to approve again. A voucher asks for no approval.
+  it("atr_channel_within: the first call signs nothing, the approval passed back signs once, an altered approval signs nothing", async () => {
+    const s = recording(account, tempoWallet(f.payerKey, f.pathUSD));
+    const c = connect({ fetch: seller(), signer: s });
+    const { m: opened } = await transacted(c, { pairing, document: document(), resourceRequest: REQUEST, inputs: { deposit: f.deposit } }, M);
+    expect(at(opened, "result.isError")).toBeUndefined();
+    const signed = at(opened, "result.structuredContent.signed");
+    const mac = at(opened, "result.structuredContent.mac");
+    const hold = at(await call(c, "atr_channel_open", { pairing, atr, signed, mac }), "result.structuredContent.hold");
+    expect(hold).toBeDefined();
+
+    const voucher = await call(c, "atr_channel_within", { pairing, hold, document: document() });
+    expect(at(voucher, "result.structuredContent.signed.payload.action")).toBe("voucher");
+
+    const args = { pairing, hold, document: document(), refund: {} };
+    const before = s.requests.length;
+    const asked = await call(c, "atr_channel_within", args);
+    expect(s.requests.length).toBe(before);
+    expect(at(asked, "result.structuredContent")).not.toHaveProperty("signed");
+    const approve = at(asked, "result.structuredContent.approve") as { signings: { act: string; summary: { maximum: string } }[] };
+    expect(approve.signings).toHaveLength(1);
+    const charged = (JSON.parse(f.requestV2) as { amount: string }).amount;
+    expect([approve.signings[0]!.act, approve.signings[0]!.summary.maximum]).toEqual(["close", charged]);
+    const altered = { signings: [{ ...approve.signings[0]!, summary: { ...approve.signings[0]!.summary, maximum: "1" } }] };
+    for (const approved of [altered, { signings: [{ act: "close" }] }]) {
+      const refused = await call(c, "atr_channel_within", { ...args, approved });
+      expect(s.requests.length).toBe(before);
+      expect(at(refused, "result.structuredContent.approve")).toBeDefined();
+    }
+    const closed = await call(c, "atr_channel_within", { ...args, approved: approve });
+    await c.close();
+    expect(s.requests.length).toBe(before + 1);
+    expect(at(closed, "result.isError")).toBeUndefined();
+    expect(at(closed, "result.structuredContent.signed.payload.action")).toBe("close");
+    expect(typeof at(closed, "result.structuredContent.signed.payload.closeSignature")).toBe("string");
   });
 });

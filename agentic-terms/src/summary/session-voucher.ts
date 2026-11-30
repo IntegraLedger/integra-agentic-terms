@@ -12,12 +12,12 @@
 import type { Json } from "@integraledger/lcp/core";
 import type { Hex } from "@integraledger/lcp/evm";
 import { evmChannelId, evmSessionAuthorizationNonce } from "@integraledger/lcp/mpp";
-import { expiringNonceHash, tempoChannelId } from "@integraledger/lcp/tempo";
+import { decodeTempoTx, expiringNonceHash, tempoChannelId } from "@integraledger/lcp/tempo";
 import type { Opened, Shown } from "../summary.js";
 import type { SigningRequest } from "../types.js";
 import { permitWitness } from "./eip712.js";
 import { address, decimal, isObject, sameAddress, typeIs } from "./evm-fields.js";
-import { openOf } from "./tempo-call.js";
+import { openOf, tempoOpen } from "./tempo-call.js";
 
 /** The escrow's witness, `ChannelOpenWitness(address payee,bytes32 salt,address authorizedSigner)`. */
 const CHANNEL_OPEN_WITNESS = [
@@ -201,5 +201,102 @@ export function sessionVoucher(request: SigningRequest, _network?: string, opene
     network: facts.network,
     validity: { ...facts.validity },
     ...(facts.operator === undefined ? {} : { operator: facts.operator }),
+  };
+}
+
+/** `0x` hex of bytes. */
+function hexOf(b: Uint8Array): string {
+  return `0x${Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * A held Tempo session opening, the signed payment the gate returned for it, as the step that opened its channel: the
+ * `tempo-call` request its signed transaction, `payload.transaction`, carries, read with the protocol package's
+ * `decodeTempoTx` (one call, to the escrow, of no value, with its chain and its `validBefore`), that request's summary
+ * (`tempoOpen`), and the signed transaction as the signer's answer. Undefined for any other payment, a transaction that
+ * does not decode or makes another number of calls, and a call `tempoOpen` does not read: a v1 opening, whose
+ * transaction also calls `approve`, among them.
+ */
+export function heldTempoOpening(opening: unknown): Opened | undefined {
+  const payload = isObject(opening) ? opening["payload"] : undefined;
+  if (!isObject(payload) || payload["action"] !== "open") return undefined;
+  const signed = payload["transaction"];
+  if (typeof signed !== "string" || !SIGNED_TX.test(signed)) return undefined;
+  const tx = decodeTempoTx(bytesOf(signed));
+  if ("refused" in tx || tx.calls.length !== 1 || tx.validBefore === null) return undefined;
+  const call = tx.calls[0]!;
+  if (call.to === null || call.value !== 0n) return undefined;
+  const request = {
+    kind: "tempo-call",
+    chainId: tx.chainId.toString(),
+    call: { to: call.to, data: hexOf(call.input) },
+    validBefore: tx.validBefore.toString(),
+  } as unknown as SigningRequest;
+  const summary = tempoOpen(request);
+  return summary === undefined ? undefined : { request, summary, signature: signed };
+}
+
+/** `CloseAuthorization(bytes32 channelId, uint96 cumulativeAmount)`'s members, in order. */
+const CLOSE_AUTHORIZATION = [
+  ["channelId", "bytes32"],
+  ["cumulativeAmount", "uint96"],
+] as const;
+
+/**
+ * A Tempo v2 close, the `batch` the signer is handed: the final voucher, then
+ * `CloseAuthorization(bytes32 channelId, uint96 cumulativeAmount)` under the same domain, `d.name`
+ * `"TIP20 Channel Reserve"`, with the same `channelId` and `cumulativeAmount`. The voucher is read by the voucher's row
+ * (`sessionVoucher`): its channel must be the one `opened` opens for the signer's account. The close authorization lets
+ * the channel be closed cooperatively at no more than `m.cumulativeAmount`: the stock server (mppx 0.17.6 and 0.21.1)
+ * holds it to the payer or the authorized signer, then calls the reserve's `close` with the voucher's signature and a
+ * capture of the larger of what it charged and what it settled, which it holds to no more than `m.cumulativeAmount`;
+ * the reserve's `close` pays the payee that capture from the deposit and refunds the rest of it to the payer, as its
+ * `ChannelClosed` event in the stock library's escrow ABI names them (`settledToPayee`, `refundedToPayer`).
+ * A close moves no new money from the payer: it ends the channel. So the summary names no `amount`: `maximum` and the
+ * one payee's part are `m.cumulativeAmount`, the most the payee takes from the channel in all; the payee, the asset and
+ * the network are the opening's; the deposit is the opening's; the validity none to none, since neither signs a
+ * deadline; and `grant` `{closeAuthorization: {escrow, channelId, cumulativeAmount}, restOfDeposit: {to, atLeast}}`,
+ * `restOfDeposit` naming the payer, the signer's account's address in lowercase hex, and the least the deposit returns
+ * to it, the opening's deposit less `m.cumulativeAmount`, or 0 where the amount is not below it. A batch of any other
+ * form, or an opening that shows no deposit, has no summary.
+ */
+export function sessionClose(request: SigningRequest, network?: string, opened?: Opened, account?: string): Shown | undefined {
+  const r = request as { kind?: unknown; requests?: unknown };
+  if (r.kind !== "batch" || !Array.isArray(r.requests) || r.requests.length !== 2) return undefined;
+  const [voucher, close] = r.requests as [SigningRequest, SigningRequest];
+  const shown = sessionVoucher(voucher, network, opened, account);
+  if (shown === undefined || opened === undefined) return undefined;
+  const v = (voucher as { typedData?: unknown }).typedData;
+  const c = close as { kind?: unknown; typedData?: unknown };
+  if (!isObject(v) || c.kind !== "eip712" || !isObject(c.typedData)) return undefined;
+  const { primaryType, types, message: m, domain: d } = c.typedData;
+  if (primaryType !== "CloseAuthorization" || !isObject(types) || !isObject(m) || !isObject(d)) return undefined;
+  if (!typeIs(types["CloseAuthorization"], CLOSE_AUTHORIZATION)) return undefined;
+  const vd = v["domain"];
+  const vm = v["message"];
+  if (!isObject(vd) || !isObject(vm) || vd["name"] !== "TIP20 Channel Reserve") return undefined;
+  const escrow = address(d["verifyingContract"]);
+  const voucherEscrow = address(vd["verifyingContract"]);
+  if (d["name"] !== vd["name"] || d["version"] !== vd["version"] || decimal(d["chainId"]) !== decimal(vd["chainId"])) return undefined;
+  if (escrow === undefined || voucherEscrow === undefined || !sameAddress(escrow, voucherEscrow)) return undefined;
+  const channelId = m["channelId"];
+  const amount = decimal(m["cumulativeAmount"]);
+  if (typeof channelId !== "string" || typeof vm["channelId"] !== "string" || channelId.toLowerCase() !== vm["channelId"].toLowerCase()) return undefined;
+  if (amount === undefined || amount !== decimal(vm["cumulativeAmount"])) return undefined;
+  const deposit = opened.summary.deposit;
+  const payer = payerOf(account);
+  if (deposit === undefined || payer === undefined) return undefined;
+  const rest = BigInt(deposit) > BigInt(amount) ? BigInt(deposit) - BigInt(amount) : 0n;
+  const grant: Json = {
+    closeAuthorization: { escrow, channelId: channelId.toLowerCase(), cumulativeAmount: amount },
+    restOfDeposit: { to: payer.toLowerCase(), atLeast: rest.toString() },
+  };
+  const { amount: _cumulative, ...facts } = shown;
+  return {
+    ...facts,
+    maximum: amount,
+    validity: { notBefore: null, notAfter: null, unit: "seconds" },
+    deposit,
+    grant,
   };
 }

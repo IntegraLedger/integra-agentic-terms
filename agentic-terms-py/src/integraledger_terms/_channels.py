@@ -9,18 +9,24 @@ cumulative charge, bounded by what was signed.
 The channel members come from the pairing's binding (build_within, channel_kind, channel_ref, bound_within)."""
 
 import base64
+import copy
+import inspect
 import json
 import re
 import secrets
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any, TypeVar
+from typing import Any, Literal, TypeVar
 
 from . import _gate
 from ._core import MAX_ATR_BYTES, atr_hash, hash_equals
-from ._types import Advertised, Declined, DeclineCode, Json, Refusal, Signer
+from ._checks import network_of
+from ._summary import Opened, summary_of
+from ._summary_session import held_tempo_opening
+from ._summary_sol import held_solana_batch_opening
+from ._types import Advertised, Approver, Declined, DeclineCode, Json, Refusal, Signer, SigningStep, ToSign
 from .bindings._channel import BatchUnsigned, ChannelRef
-from .bindings._codec import b64_decode
+from .bindings._codec import b58_encode, b64_decode, hex_bytes
 from .bindings._jose import json_bytes, within_depth
 from .bindings._lcp import from_lcp_string
 from .bindings._mpp import Held, fetched_of
@@ -269,6 +275,7 @@ async def within(
     signer: Signer,
     refund: Mapping[str, Any] | None = None,
     inputs: Mapping[str, Any] | None = None,
+    approver: Approver | None = None,
 ) -> Within | Declined:
     """Signs one later voucher, or a refund, in a held channel. doc is the seller's document as given: an x402
     document, or MPP's list of challenges. The ATR bytes, the opening's hash and the opening's channel are re-derived
@@ -276,7 +283,14 @@ async def within(
     channel or another hash is declined, and one with no legal context is signed under the held hash. A voucher's
     maxClaimableAmount is the recorded charge plus the option's amount; a refund's is the recorded charge. inputs are
     the buyer's own chain values a refund's build takes; inputs that are not a mapping are declined no-payable-option
-    with <namespace>/input-malformed.
+    with <namespace>/input-malformed. within calls no approver for a voucher of the held channel, computes no summary
+    of it and holds it to no ceiling: the opening was shown and approved. It recognises one by a list of the known kind:
+    one request, of the form the pairing's in-channel build writes for a voucher, naming the held channel
+    (_is_held_voucher). Every other build is another kind of signing, a Tempo v2 close's CloseAuthorization and the
+    request_close of a Solana refund taken again among them: within shows it to approver with its summary, and act
+    "close" where the payment is the channel's close, before the signer is called, and declines it summary-missing where
+    it has no summary, and not-approved where approver is not given or answers anything but True
+    (_shown_unless_voucher).
 
     A Solana refund is the voucher alone. Taken again after the receiver's binding is unavailable, it also carries the
     payer-signed request_close, built with the recentBlockhash, computeUnitLimit and computeUnitPrice of inputs: when
@@ -325,7 +339,7 @@ async def within(
         return _declined("signed-not-bound", "The held opening does not name the held channel.")
 
     if ns == "mpp":
-        return await _session_within(binding, doc, hold, h, signer, refund)
+        return await _session_within(binding, doc, hold, h, signer, refund, approver)
     read = _guarded(lambda: binding.read(doc))
     if isinstance(read, Refusal):
         return _declined("offer-unreadable", read.code)
@@ -380,6 +394,10 @@ async def within(
     if not _same_channel(would_be, hold):
         return _declined("no-payable-option", "The challenge asks for a payment in a channel this hold did not open.")
     request = _gate.json_form({"kind": "batch", "requests": list(unsigned.requests)})
+    expected = "close" if refund is not None and refund_amount is None else "within"
+    unshown = await _shown_unless_voucher(binding.id, request, hold, signer, approver, expected)
+    if unshown is not None:
+        return unshown
 
     try:
         answer = await signer.sign(request)
@@ -396,7 +414,6 @@ async def within(
     if isinstance(signed, Refusal):
         return _declined("signed-not-bound", signed.code)
 
-    expected = "close" if refund is not None and refund_amount is None else "within"
     if _guarded(lambda: binding.channel_kind(signed)) != expected:
         return _declined("signed-not-bound", f"The signed payment is not a {expected} payment.")
     inside = _guarded(lambda: binding.bound_within(signed))
@@ -413,7 +430,13 @@ async def within(
 
 
 async def _session_within(
-    binding: Any, doc: object, hold: ChannelHold, h: str, signer: Signer, refund: Mapping[str, Any] | None
+    binding: Any,
+    doc: object,
+    hold: ChannelHold,
+    h: str,
+    signer: Signer,
+    refund: Mapping[str, Any] | None,
+    approver: Approver | None,
 ) -> Within | Declined:
     """One voucher, or the close, in a held MPP session. The within challenge is the first of the document that either
     offers the pairing on the held network, or names a channel of the pairing on the held network, as session_resume
@@ -421,7 +444,8 @@ async def _session_within(
     must be MPP's flat string-to-string map, and a legal context in it must name the held hash; each is checked before
     the signer is called. The voucher's cumulative amount is the recorded charge plus the challenge's amount, and the
     close's is the recorded charge. Every channel value comes from the held opening, through the binding's
-    build_within."""
+    build_within. A build that is not a voucher of the held channel is shown to approver first
+    (_shown_unless_voucher)."""
     if refund is not None and "amount" in refund:
         return _declined("pairing-not-supported", "mpp/within-action-not-built")
     challenge: Any = None
@@ -462,8 +486,13 @@ async def _session_within(
         return _declined(code, unsigned.code)
     if not isinstance(unsigned, BatchUnsigned):
         return _declined("offer-unreadable", "mpp/build-failed")
+    request = _gate.json_form({"kind": "batch", "requests": list(unsigned.requests)})
+    expected = "close" if action == "close" else "within"
+    unshown = await _shown_unless_voucher(binding.id, request, hold, signer, approver, expected)
+    if unshown is not None:
+        return unshown
     try:
-        answer = await signer.sign(_gate.json_form({"kind": "batch", "requests": list(unsigned.requests)}))
+        answer = await signer.sign(request)
     except Exception:
         return _declined("signer-failed", "The signer did not sign.")
     if not isinstance(answer, list) or len(answer) != len(unsigned.requests) or not all(isinstance(s, str) for s in answer):
@@ -474,7 +503,6 @@ async def _session_within(
     if not isinstance(signed, dict):
         return _declined("signed-not-bound", "The signer's answer did not complete the payment.")
 
-    expected = "close" if action == "close" else "within"
     if _guarded(lambda: binding.channel_kind(signed)) != expected:
         return _declined("signed-not-bound", f"The signed payment is not a {expected} payment.")
     inside = _guarded(lambda: binding.bound_within(signed))
@@ -488,6 +516,173 @@ async def _session_within(
         return _declined("signed-not-bound", "The signed voucher does not name the held channel.")
     signed_max = hold["signedMax"] if int(hold["signedMax"]) > cumulative else str(cumulative)
     return Within(signed=signed, hold={**hold, "signedMax": signed_max})
+
+
+# An EIP-712 voucher's form, as a pairing's in-channel build writes it: its domain's name, its amount member, and that
+# member's type.
+_VoucherForm = tuple[str, str, str]
+
+# The EIP-712 vouchers within signs with no approver, by pairing: Voucher(bytes32 channelId, <width> <amount>) under
+# the domain {name, version "1", chainId, verifyingContract}, as the protocol package's in-channel build of each
+# pairing writes one.
+_EIP712_VOUCHERS: dict[str, tuple[_VoucherForm, ...]] = {
+    "mpp/session/evm": (("EVM Payment Channel", "cumulativeAmount", "uint128"),),
+    "mpp/session/tempo": (
+        ("TIP20 Channel Reserve", "cumulativeAmount", "uint96"),
+        ("Tempo Stream Channel", "cumulativeAmount", "uint128"),
+    ),
+    "x402/batch-settlement/eip155": (("x402 Batch Settlement", "maxClaimableAmount", "uint128"),),
+}
+_HASH32 = re.compile(r"0x[0-9a-fA-F]{64}")
+_HEX64 = re.compile(r"[0-9a-fA-F]{64}")
+
+
+def _members_are(v: object, members: list[tuple[str, str]]) -> bool:
+    """Whether v is a list of {name, type} members, exactly members in order."""
+    return (
+        isinstance(v, list)
+        and len(v) == len(members)
+        and all(isinstance(m, Mapping) and len(m) == 2 and (m.get("name"), m.get("type")) == want for m, want in zip(v, members))
+    )
+
+
+def _amount_below(v: object, bits: int) -> int | None:
+    """A non-negative integer below 2**bits: an int (a bool is none) or a decimal string; else None."""
+    n = v if isinstance(v, int) and not isinstance(v, bool) else int(v) if isinstance(v, str) and _DECIMAL.fullmatch(v) else None
+    return n if n is not None and 0 <= n < 2**bits else None
+
+
+def _eip712_voucher(r: Mapping[str, Any], hold: ChannelHold, forms: tuple[_VoucherForm, ...]) -> bool:
+    """Whether r is an eip712 voucher of the held channel, in one of forms: primaryType "Voucher", its type the form's
+    two members and no other type but EIP712Domain, the domain the form's name and version "1" on the held network's
+    chain, and the message exactly the channel id, the held channel's, and the amount, below 2**width."""
+    td = r.get("typedData")
+    if r.get("kind") != "eip712" or not isinstance(td, Mapping) or td.get("primaryType") != "Voucher":
+        return False
+    types, d, m = td.get("types"), td.get("domain"), td.get("message")
+    if not isinstance(types, Mapping) or not isinstance(d, Mapping) or not isinstance(m, Mapping):
+        return False
+    if any(k not in ("Voucher", "EIP712Domain") for k in types):
+        return False
+    form = next((f for f in forms if d.get("name") == f[0]), None)
+    if form is None or d.get("version") != "1":
+        return False
+    parts = hold["network"].split(":")
+    chain = _amount_below(d.get("chainId"), 256)
+    if len(parts) != 2 or parts[0] != "eip155" or chain is None or str(chain) != parts[1]:
+        return False
+    _, amount, width = form
+    if not _members_are(types.get("Voucher"), [("channelId", "bytes32"), (amount, width)]):
+        return False
+    if len(m) != 2 or "channelId" not in m or amount not in m:
+        return False
+    if _amount_below(m[amount], 96 if width == "uint96" else 128) is None:
+        return False
+    id_ = m["channelId"]
+    return isinstance(id_, str) and _HASH32.fullmatch(id_) is not None and id_.lower() == hold["channel"].lower()
+
+
+def _svm_voucher(r: Mapping[str, Any], hold: ChannelHold) -> bool:
+    """Whether r is an x402/batch-settlement/solana voucher of the held channel: ed25519-raw, for the held opening's
+    authorized signer (its channelConfig.payerAuthorizer), over the 50 bytes x402's scheme signs
+    (scheme_batch_settlement_svm.md): 56 01, the held channel's id, the amount as a u64 and the expiry, 0, as an i64,
+    little-endian."""
+    payload = hold["opening"].get("payload")
+    config = payload.get("channelConfig") if isinstance(payload, Mapping) else None
+    signer = config.get("payerAuthorizer") if isinstance(config, Mapping) else None
+    m = hex_bytes(r.get("message"))
+    if r.get("kind") != "ed25519-raw" or not isinstance(signer, str) or r.get("signer") != signer or m is None:
+        return False
+    if len(m) != 50 or m[:2] != b"\x56\x01" or any(m[42:]):
+        return False
+    return bool(b58_encode(m[2:34]) == hold["channel"])
+
+
+def _xrpl_claim(r: Mapping[str, Any], hold: ChannelHold) -> bool:
+    """Whether r is an mpp/session/xrpl claim of the held channel: xrpl-claim whose channelId is the held channel's, and
+    whose bytes, the bytes signed, are the XRPL claim of that channel and drops (CLM\\0, the channel id, the drops as a
+    big-endian u64)."""
+    channel, drops, data = r.get("channelId"), r.get("drops"), hex_bytes(r.get("bytes"))
+    if r.get("kind") != "xrpl-claim" or not isinstance(channel, str) or _HEX64.fullmatch(channel) is None:
+        return False
+    if not isinstance(drops, int) or isinstance(drops, bool) or not 0 <= drops < _U64_LIMIT or data is None:
+        return False
+    if channel.upper() != hold["channel"].upper():
+        return False
+    return data == b"CLM\x00" + bytes.fromhex(channel) + drops.to_bytes(8, "big")
+
+
+def _eip712_of(forms: tuple[_VoucherForm, ...]) -> Callable[[Mapping[str, Any], ChannelHold], bool]:
+    return lambda r, hold: _eip712_voucher(r, hold, forms)
+
+
+# The one-request vouchers within signs with no approver, by pairing: the list of the known kind. A pairing not here has
+# none, and every request its in-channel build hands the signer is shown first.
+_VOUCHERS: dict[str, Callable[[Mapping[str, Any], ChannelHold], bool]] = {
+    **{pairing: _eip712_of(forms) for pairing, forms in _EIP712_VOUCHERS.items()},
+    _SOLANA_BATCH: _svm_voucher,
+    "mpp/session/xrpl": _xrpl_claim,
+}
+
+
+def _is_held_voucher(pairing: str, request: Mapping[str, Any], hold: ChannelHold) -> bool:
+    """Whether a build, the batch the signer would be handed, is a voucher of the held channel, which within signs with
+    no approver: one request, which the pairing's entry in _VOUCHERS recognises as its voucher of the held channel."""
+    known = _VOUCHERS.get(pairing)
+    requests = request.get("requests")
+    return (
+        known is not None
+        and isinstance(requests, list)
+        and len(requests) == 1
+        and isinstance(requests[0], Mapping)
+        and known(requests[0], hold)
+    )
+
+
+def _held_opened(pairing: str, hold: ChannelHold) -> Opened | None:
+    """The held opening, read as the step that opened the channel, for a pairing whose later steps a summary row reads
+    with it: a Tempo session's (held_tempo_opening) and an x402/batch-settlement/solana channel's
+    (held_solana_batch_opening). None for any other."""
+    if pairing == "mpp/session/tempo":
+        return held_tempo_opening(hold.get("opening"))
+    if pairing == _SOLANA_BATCH:
+        return held_solana_batch_opening(hold.get("opening"), hold["network"])
+    return None
+
+
+async def _shown_unless_voucher(
+    pairing: str, request: dict[str, Any], hold: ChannelHold, signer: Signer, approver: Approver | None, expected: str
+) -> Declined | None:
+    """Nothing of a new kind is signed unshown. A build that is a voucher of the held channel (_is_held_voucher) is
+    signed with no approver: None. Any other build, a Tempo v2 close's close authorization and a Solana refund's
+    request_close among them, is shown first: the summary of request, the batch the signer will be handed, read with
+    the held opening as the step that opened the channel (_held_opened) and the signer's account as the payer, is given
+    to approver with the act "close" where the payment is the channel's close, else "payment", and the one signing,
+    SigningStep(0, 1). None once the approver answers True; else the decline: summary-missing where the batch has no
+    summary, not-approved where no approver is given or it answers anything but True, raises or fails. No ceiling is
+    applied: such a build signs no deadline of its own, and pays from the deposit the opening moved."""
+    if _is_held_voucher(pairing, request, hold):
+        return None
+    atr_bytes = _atr_of(hold)
+    account = signer.account
+    summary = (
+        None
+        if atr_bytes is None
+        else summary_of(pairing, request, atr_bytes, network_of(account), _held_opened(pairing, hold), account)
+    )
+    if summary is None:
+        return _declined("summary-missing", f"The gate has no summary of the in-channel payment of {pairing}.")
+    if approver is None:
+        return _declined("not-approved", "No approver was given for the in-channel payment.")
+    act: Literal["close", "payment"] = "close" if expected == "close" else "payment"
+    to_sign = ToSign(act=act, pairing=pairing, request=copy.deepcopy(request), summary=summary, step=SigningStep(0, 1))
+    try:
+        answer: object = approver(to_sign)
+        if inspect.isawaitable(answer):
+            answer = await answer
+    except Exception:
+        answer = None
+    return None if answer is True else _declined("not-approved", "The approver did not approve the in-channel payment.")
 
 
 _NONE = ChannelRef("", "")

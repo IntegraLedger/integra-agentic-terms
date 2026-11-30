@@ -240,8 +240,12 @@ export interface Summary {
 
 /** What the approver is asked about, once for each signing, before the signer is called for it. */
 export interface ToSign {
-  /** `"payment"`, the payment for the resource, or `"agreement"`, the agreement payment. */
-  readonly act: "payment" | "agreement";
+  /**
+   * `"payment"`, the payment for the resource; `"agreement"`, the agreement payment; or `"close"`, the close of a held
+   * channel `within` signs, which moves no new money from the payer: it ends the channel at no more than the amount
+   * its summary shows as `maximum`.
+   */
+  readonly act: "payment" | "agreement" | "close";
   /** The id of the pairing whose build made the request. */
   readonly pairing: string;
   /** The request the signer will be handed, as the signer is handed it. */
