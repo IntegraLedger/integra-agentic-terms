@@ -13,6 +13,9 @@ and after.
 - `pairings_of` refuses a Tempo `subscription` challenge whose `subscriptionExpires` falls in Unix second 0 or before
   (a fraction of a second dropped), `mpp/request-malformed`: a key authorization expiry of 0 is no expiry on Tempo, and
   draft-tempo-subscription-00 requires an explicit one. A date in Unix second 1 or later is placed.
+- `parse_challenges` reads several challenges joined into one `WWW-Authenticate` value, as fetch's `Headers.get`
+  returns a 402's lines: at most 8,192 UTF-16 code units per `Payment` challenge, from its scheme to its last
+  character, and 65,536 per value, so ten challenges of about 900 characters joined are read.
 
 ## [0.5.3] - 2026-11-20
 
