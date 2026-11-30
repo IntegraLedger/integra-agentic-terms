@@ -29,7 +29,7 @@ from ._mpp import (
     request_address,
     same_bytes,
 )
-from ._tempo import TRANSFER_WITH_MEMO_SELECTOR, decode_tempo_tx, expiring_nonce_hash, tempo_sender
+from ._tempo import TRANSFER_WITH_MEMO_SELECTOR, authorization_signatures, decode_tempo_tx, expiring_nonce_hash, tempo_sender
 
 PULL = "mpp/charge/tempo/split-memo"
 PUSH = "mpp/charge/tempo/split-memo/push"
@@ -47,10 +47,13 @@ def _memo_of(data: bytes) -> bytes | None:
 
 def _signed_split(wire: bytes, chain_id: int, currency: str, h: str) -> str | Refusal:
     """The sender of the signed transaction wire, read for H: at most 65,536 bytes of a 0x76 or 0x78 envelope
-    (tempo/tx-too-large, tempo/tx-malformed), signed for chain_id (else tempo/tx-malformed), whose sender Tempo recovers
-    from the 0x76 form, a 0x78 envelope naming that sender in item 11; and exactly one transferWithMemo call to currency
-    whose memo is h: none is tempo/memo-not-bound, several tempo/ambiguous. Nothing it pays is compared with the
-    request."""
+    (tempo/tx-too-large, tempo/tx-malformed), signed for chain_id (else tempo/tx-malformed), whose sender is read from
+    its signature over the 0x76 form (tempo_sender), a 0x78 envelope naming that sender in item 11; whose
+    aa_authorization_list holds no entry that is not a list of four items ending in a signature, and none signed with
+    a keychain signature of type 0x03 or a configurable account signature of type 0x05, each of which Tempo's node
+    refuses there (authorization_signatures; else tempo/tx-malformed); and exactly one transferWithMemo call to
+    currency whose memo is h: none is tempo/memo-not-bound, several tempo/ambiguous. Nothing it pays is compared with
+    the request."""
     tx = decode_tempo_tx(wire)
     if isinstance(tx, Refusal):
         return tx
@@ -59,6 +62,9 @@ def _signed_split(wire: bytes, chain_id: int, currency: str, h: str) -> str | Re
     sender = tempo_sender(wire)
     if isinstance(sender, Refusal):
         return sender
+    authorizations = authorization_signatures(wire)
+    if isinstance(authorizations, Refusal):
+        return authorizations
     memo = bytes.fromhex(h[2:])
     calls = [c for c in tx.calls if c.to is not None and same_bytes(c.to, currency) and _memo_of(c.input) == memo]
     if not calls:

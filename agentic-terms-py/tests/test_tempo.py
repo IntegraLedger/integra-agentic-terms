@@ -17,15 +17,20 @@ deposit)."""
 import base64
 import copy
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 from breadth import ABC, Pairing, confirms_only, never
+from eth_account import Account
+from eth_utils.crypto import keccak
 from support import load
 
 from integraledger_terms import MPP_CHARGE_TEMPO_SPLIT_MEMO, MPP_CHARGE_TEMPO_SPLIT_MEMO_PUSH, Checked, Declined, check
 from integraledger_terms._summary import Opened, summary_of
-from integraledger_terms._types import Payee, Summary, Validity
+from integraledger_terms._types import Payee, Refusal, Summary, Validity
+from integraledger_terms.bindings._mpp import Held
+from integraledger_terms.bindings._rlp import rlp_bytes, rlp_decode, rlp_list, rlp_uint_bytes
 from integraledger_terms.bindings._tempo import TempoTx, decode_tempo_tx
 
 A = b'{"atr":"A"}'
@@ -205,3 +210,74 @@ def test_the_voucher_on_ts5s_channel_shows_the_v1_openings_payee_token_and_netwo
     voucher = _voucher("Tempo Stream Channel", "uint128", f["escrowV1"], T["TS5"]["expectChannelId"])
     assert summary_of("mpp/session/tempo", voucher, A, None, opened, f"eip155:42431:{f['payer']}") == _shown_for(opened)
     assert opened.summary.payees[0].account == f["recipient"].lower()
+
+
+# Tempo's node validates each aa_authorization_list entry's signature as it validates the sender's: it refuses a keychain
+# signature of type 0x03 there once T1C is active (tempoxyz/tempo 7d4fd03, crates/revm/src/handler.rs, validate_version),
+# and Tempo's T14 upgrade notes state that the configurable account signature, 0x05 ‖ rlp([account, config, approvals]),
+# "isn't valid as a fee payer signature, in subblock transactions, or in authorization lists". Each form's stock client
+# transaction is re-signed by its own payer's key with one entry in its list: a 65-byte secp256k1 signature (read), the
+# 0x05 sender signature a T14 node included (tempo_t14_configurable.json, k1/transaction), byte for byte, a 0x03 keychain
+# signature, and an entry of three items, which holds no signature.
+T14: dict[str, Any] = json.loads((Path(__file__).parent / "tempo_t14_configurable.json").read_text())
+PAYER_KEY = load("mpp-session-tempo.json")["fixed"]["payerKey"]
+
+
+def _sig65(digest: bytes) -> bytes:
+    s = Account.unsafe_sign_hash(digest, PAYER_KEY)
+    return int(s.r).to_bytes(32, "big") + int(s.s).to_bytes(32, "big") + bytes([int(s.v)])
+
+
+def _items(raw: bytes) -> list[Any]:
+    top = rlp_decode(raw[1:], 8)
+    assert top is not None and top.items is not None
+    return top.items
+
+
+def _carrying(wire: bytes, listed: list[bytes]) -> bytes:
+    """wire, a stock client's 0x76 or 0x78 transaction, with listed as its aa_authorization_list (item 12), re-signed by
+    the payer over what the sender signs: 0x76 ‖ rlp(the fields), with fee_token empty and item 11 0x00 in a 0x78
+    envelope (ox 0.14.54 tempo/TxEnvelopeTempo.js, encodeForSigning)."""
+    fields = [i.raw for i in _items(wire)[:12]] + [rlp_list(listed)]
+    signing = fields if wire[0] == 0x76 else [*fields[:10], b"\x80", b"\x00", fields[12]]
+    signature = _sig65(keccak(b"\x76" + rlp_list(signing)))
+    return bytes(wire[:1]) + rlp_list([*fields, rlp_bytes(signature)])
+
+
+@pytest.mark.parametrize(("name", "binding"), FORMS, ids=[n for n, _ in FORMS])
+def test_an_authorization_list_entry_signed_0x05_or_0x03_is_malformed(name: str, binding: Any) -> None:
+    v = V[name]
+    credential = credential_of(v["authorization"])
+    fetched = v.get("fetched")
+    wire = bytes.fromhex((fetched["raw"] if fetched is not None else credential["payload"]["signature"])[2:])
+    assert len(_items(wire)) == 14 and not _items(wire)[12].items
+    k1 = next(e for e in T14["entries"] if e["id"] == "k1/transaction")
+    five = _items(bytes.fromhex(k1["hex"][2:]))[-1].data
+    assert k1["node"] == "included" and five[:1] == b"\x05" and len(five) != 65
+    entry = [rlp_uint_bytes(42431), rlp_bytes(bytes(20)), rlp_uint_bytes(0)]
+    entry_signature = _sig65(keccak(b"\x05" + rlp_list(entry)))
+    keychain_v1 = b"\x03" + bytes(19) + b"\x01" + entry_signature
+
+    def presented(listed: list[bytes]) -> tuple[Any, Any]:
+        carried = "0x" + _carrying(wire, listed).hex()
+        c = copy.deepcopy(credential)
+        if fetched is None:
+            c["payload"]["signature"] = carried
+            return c, None
+        return c, {**fetched, "raw": carried}
+
+    control, landed = presented([rlp_list([*entry, rlp_bytes(entry_signature)])])
+    assert binding.bound(control if landed is None else Held(control, landed)) == v["expect"]["bound"]
+    assert check(ABC, control, binding, landed) == Checked(h=v["expect"]["bound"])
+    answers: list[Any] = []
+    expected: list[Any] = []
+    for form, listed in (
+        ("the node's 0x05 signature", rlp_list([*entry, rlp_bytes(five)])),
+        ("a keychain signature of type 0x03", rlp_list([*entry, rlp_bytes(keychain_v1)])),
+        ("three items", rlp_list(entry)),
+    ):
+        c, landed = presented([listed])
+        out = check(ABC, c, binding, landed)
+        answers.append((form, binding.bound(c if landed is None else Held(c, landed)), out.code if isinstance(out, Declined) else out))
+        expected.append((form, Refusal("tempo/tx-malformed"), "signed-not-bound"))
+    assert answers == expected

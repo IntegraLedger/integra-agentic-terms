@@ -21,6 +21,10 @@ and after.
   transaction's `aa_authorization_list` holds an entry signed `0x05` is `tempo/tx-malformed`, as is one whose entry is
   a keychain signature of type `0x03`: Tempo's T14 upgrade notes state that the `0x05` signature is not valid in
   authorization lists.
+- `mpp/charge/tempo/split-memo` and its push form refuse, `tempo/tx-malformed`, a signed transaction whose
+  `aa_authorization_list` holds an entry that is not a list of four items ending in a signature, or one signed with a
+  keychain signature of type `0x03` or a configurable account signature (`0x05`), as the `mpp/session/tempo` opening
+  does: Tempo's node refuses each such entry.
 
 ### Fixed
 
