@@ -190,9 +190,9 @@ def erc20_transfer(request: Mapping[str, Any], network: str | None = None, opene
 
 
 def key_authorization(request: Mapping[str, Any], network: str | None = None, opened: "Opened | None" = None) -> Summary | None:
-    """mpp/subscription/tempo: the root key signs digest, the keccak-256 of the RLP of authorization, which lets the
-    key keyId spend under its limits and call only its allowed calls until its expiry; a digest that is not that hash
-    gives no summary. Read only where the key may spend one token and call only that token's transferWithMemo to named
+    """mpp/subscription/tempo: the payer's account signs digest, by its own key or, for a configurable account (0x05),
+    by its owners' approvals; digest is the keccak-256 of the RLP of authorization, which lets the key keyId spend
+    under its limits and call only its allowed calls until its expiry; a digest that is not that hash gives no summary. Read only where the key may spend one token and call only that token's transferWithMemo to named
     recipients: the limit is the limit per period and each payee's part, its period the period, the payees every
     recipient of the selector rules, the asset the limit's token, the network eip155: and chainId, and the end and the
     validity's end the expiry, an expiry of 0 signing none; the grant is {keyId, limits, allowedCalls}."""

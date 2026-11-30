@@ -1,9 +1,10 @@
 /**
- * `tempo-key-authorization` requests (profile `buyer-gate.md`, rule 13): the account's root key signs `digest`, the
- * keccak-256 of the RLP of `authorization`, which lets the key `keyId` spend under its limits and call only its allowed
- * calls until its expiry. The summary is read from `authorization` only where `digest` is that hash, recomputed with the
- * protocol package's `keyAuthorizationDigest`, and the key may spend one token and may call only that token's
- * `transferWithMemo` to named recipients, the authorization lcp's build writes; any other has no summary.
+ * `tempo-key-authorization` requests (profile `buyer-gate.md`, rule 13): the payer's account signs `digest`, by its own
+ * key or, for a configurable account (`0x05`), by its owners' approvals; `digest` is the keccak-256 of the RLP of
+ * `authorization`, which lets the key `keyId` spend under its limits and call only its allowed calls until its expiry.
+ * The summary is read from `authorization` only where `digest` is that hash, recomputed with the protocol package's
+ * `keyAuthorizationDigest`, and the key may spend one token and may call only that token's `transferWithMemo` to named
+ * recipients, the authorization lcp's build writes; any other has no summary.
  */
 import { keyAuthorizationDigest, TRANSFER_WITH_MEMO_SELECTOR, type TempoKeyAuthorization } from "@integraledger/lcp/tempo";
 import type { Json } from "@integraledger/lcp/core";

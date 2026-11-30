@@ -942,12 +942,12 @@ SUB_DOC = placed_doc(issued("tempo", "subscription", SF["request"]), H, LINK)
 SUB_ACCOUNT = f"eip155:42431:{SF['payer']}"
 
 
-def root_signature(request: Any) -> str:
+def account_signature(request: Any) -> str:
     assert request["kind"] == "tempo-key-authorization", request
     return sig65(bytes.fromhex(request["digest"][2:]), SF["payerKey"])
 
 
-SUB_P = Pairing(binding=MPP_SUBSCRIPTION_TEMPO, doc=SUB_DOC, account=SUB_ACCOUNT, answer=root_signature)
+SUB_P = Pairing(binding=MPP_SUBSCRIPTION_TEMPO, doc=SUB_DOC, account=SUB_ACCOUNT, answer=account_signature)
 
 def test_mpp_subscription_tempo_b6_sub1_digest_with_witness_h() -> None:
     def inspect(request: Any) -> None:

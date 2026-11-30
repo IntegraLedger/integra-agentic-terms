@@ -1,6 +1,7 @@
 """The buyer pieces for MPP's channel pairings. A session is signed in two steps: the funding (a token authorization,
 an open call the signer broadcasts, or a signed Tempo transaction), then the first voucher, whose channel id depends on
-the funding. A subscription is one step: the root key signs the key authorization's digest."""
+the funding. A subscription is one step: the payer's account signs the key authorization's digest, by its own key or,
+for a configurable account (0x05), by its owners' approvals."""
 
 import re
 from collections.abc import Mapping

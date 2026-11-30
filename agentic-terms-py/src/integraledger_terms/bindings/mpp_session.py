@@ -1,5 +1,6 @@
 """The buyer half of MPP's session on EVM and Tempo, and subscription on Tempo. On the sessions the payer-signed
-channel salt is H; on the subscription the payer's root key signs a key authorization whose witness is H. A later
+channel salt is H; on the subscription the payer's account signs a key authorization whose witness is H, by its own
+key or, for a configurable account (0x05), by its owners' approvals. A later
 request is classified by the channel's kind, and on Tempo v2 bound_within reads its descriptor's salt."""
 
 import re
@@ -994,16 +995,16 @@ def _subscription_build(choice: Any, h: AtrHash) -> MppUnsigned | Refusal:
     challenge = dict(o.challenge)
     source = f"did:pkh:eip155:{chain_id}:{choice['from']}"
 
-    def complete(root_signature: Any) -> dict[str, Any] | Refusal:
+    def complete(account_signature: Any) -> dict[str, Any] | Refusal:
         """The credential carrying the signed key authorization, measured (measured) before the key authorization's
         bound, as bound reads them: the credential carries the same RLP list, rlp([authorization, signature]), that
         encode_key_authorization writes within its bound, so one over the credential size bound is
         mpp/credential-malformed whatever the key authorization's own size."""
-        if not is_hex_bytes(root_signature, 1, MAX_SIGNATURE):
+        if not is_hex_bytes(account_signature, 1, MAX_SIGNATURE):
             return Refusal("mpp/credential-malformed")
-        signed = encode_key_authorization(authorization, root_signature)
-        root = hex_bytes(root_signature) or b""
-        carried = signed if isinstance(signed, bytes) else rlp_list([unsigned, rlp_bytes(root)])
+        signed = encode_key_authorization(authorization, account_signature)
+        signature = hex_bytes(account_signature) or b""
+        carried = signed if isinstance(signed, bytes) else rlp_list([unsigned, rlp_bytes(signature)])
         payload = {"type": "keyAuthorization", "signature": to_hex(carried)}
         credential = measured({"challenge": challenge, "source": source, "payload": payload})
         if isinstance(credential, Refusal):
@@ -1131,7 +1132,7 @@ class MppSubscriptionTempo(_Held):
         return _subscription_bound(presented)
 
     def broadcaster(self, presented: Any) -> Broadcaster | Refusal:
-        """The payee broadcasts a credential of type keyAuthorization, the one channel_kind takes: the payer's root key
+        """The payee broadcasts a credential of type keyAuthorization, the one channel_kind takes: the payer's account
         signs a key authorization, and the seller's server sends the activation transaction that registers its access
         key, and each later transfer under that key. A credential of any other type gets mpp/not-an-opening, as bound
         refuses it."""

@@ -2,7 +2,8 @@
  * The buyer pieces for MPP's channel pairings. A session is signed in two steps: the funding (a token authorization or a
  * signed Tempo transaction), then the first voucher, whose channel id depends on the funding. An EVM session opening
  * funded by a transaction the buyer's client broadcasts (`hash`) is no part of `mpp/session/evm`, and none is offered. A
- * subscription is one step: the root key signs the key authorization's digest.
+ * subscription is one step: the payer's account signs the key authorization's digest, by its own key or, for a
+ * configurable account (`0x05`), by its owners' approvals.
  */
 import type { Refusal } from "@integraledger/lcp/core";
 import type { Hex } from "@integraledger/lcp/evm";
@@ -67,7 +68,10 @@ export function mppSessionPiece(pairing: string): BuyerPiece {
   });
 }
 
-/** The buyer piece for `mpp/subscription/tempo`: the root key signs the key authorization's digest. */
+/**
+ * The buyer piece for `mpp/subscription/tempo`: the payer's account signs the key authorization's digest, by its own key
+ * or, for a configurable account (`0x05`), by its owners' approvals.
+ */
 export const mppSubscriptionPiece: BuyerPiece = Object.freeze({
   choose: mppChoose("mpp/subscription/tempo", {}),
   choice: mppChoice,
