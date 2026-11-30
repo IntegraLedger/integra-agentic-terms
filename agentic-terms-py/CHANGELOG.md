@@ -37,6 +37,12 @@ and after.
 - `parse_challenges` reads several challenges joined into one `WWW-Authenticate` value, as fetch's `Headers.get`
   returns a 402's lines: at most 8,192 UTF-16 code units per `Payment` challenge, from its scheme to its last
   character, and 65,536 per value, so ten challenges of about 900 characters joined are read.
+- `x402/exact/eip155/eip3009`'s `build` writes the authorization's `from` and `to`, and the typed data's addresses, as
+  given when lower case and EIP-55 checksummed otherwise, as the stock client writes them: viem refuses an all-capitals
+  address, so an option naming its `payTo` or asset in capitals is otherwise a payment the stock facilitator refuses.
+  The shared EIP-3009 builders (x402's and MPP's) and the shared Permit2 builder write every address the same way: the
+  token, `from`, `to`, the `spender`, the domain's `verifyingContract` and each witness member of type `address`, so
+  every EVM pairing built through them writes those addresses in that form.
 - `x402/exact/tvm`'s `build` signs the W5 request's `valid_until` as the stock client (`@x402/tvm` 2.30.0 and 2.31.0)
   does: `now` plus `maxTimeoutSeconds` less 5 seconds, or plus half of a `maxTimeoutSeconds` of 10 or less rounded up.
   The stock facilitator refuses a `valid_until` past its own clock plus `maxTimeoutSeconds`

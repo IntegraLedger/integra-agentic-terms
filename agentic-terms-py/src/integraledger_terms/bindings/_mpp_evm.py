@@ -5,7 +5,7 @@ import re
 from typing import Any
 
 from .._types import Refusal
-from ._evm import ZERO_ADDRESS
+from ._evm import ZERO_ADDRESS, signable_address
 from ._lcp import is_address, normal_hash, uint256_of
 
 UINT256_LIMIT = 2**256
@@ -45,7 +45,7 @@ def eip3009_typed_data(
     nonce: str,
 ) -> dict[str, Any] | Refusal:
     """EIP-712 typed data for TransferWithAuthorization, with the field lists in ERC-3009's order. The domain's
-    verifyingContract is the token."""
+    verifyingContract is the token. The token, from and to are written as signable_address gives them."""
     match = _EIP155.fullmatch(network) if isinstance(network, str) else None
     chain_id = int(match.group(1)) if match is not None else None
     if chain_id is None or chain_id > MAX_SAFE_INTEGER:
@@ -61,7 +61,7 @@ def eip3009_typed_data(
     if n is None:
         return Refusal("evm/field-malformed")
     return {
-        "domain": {"name": name, "version": version, "chainId": chain_id, "verifyingContract": asset},
+        "domain": {"name": name, "version": version, "chainId": chain_id, "verifyingContract": signable_address(asset)},
         "types": {
             "EIP712Domain": [
                 {"name": "name", "type": "string"},
@@ -80,8 +80,8 @@ def eip3009_typed_data(
         },
         "primaryType": "TransferWithAuthorization",
         "message": {
-            "from": from_,
-            "to": to,
+            "from": signable_address(from_),
+            "to": signable_address(to),
             "value": amount,
             "validAfter": valid_after,
             "validBefore": valid_before,

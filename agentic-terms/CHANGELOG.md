@@ -14,6 +14,17 @@ call before and after.
   `payload.cumulativeAmount`, as both `charged` and `signedMax`, so the first `within` voucher adds the next request's
   amount to the opening's.
 
+### Fixed
+
+- `integraledger-terms` (Python): `x402/exact/algorand`'s `build` writes the fee payer's fee as no more than 5,000
+  microAlgos for each transaction of the group, the stock x402 facilitator's cap; `pairings_of` refuses a Tempo `subscription` challenge whose `subscriptionExpires`
+  falls in Unix second 0 or before; `parse_challenges` reads several challenges joined into one `WWW-Authenticate`
+  value; the EVM builders, the MPP session voucher's escrow and the `x402/exact/eip155/gateway-batched` addresses among
+  them, write an address given in capitals in its EIP-55 form; and `x402/exact/tvm`'s `build` signs `valid_until` with
+  the stock client's margin below `maxTimeoutSeconds`. The TypeScript gate takes these pairings from
+  `@integraledger/lcp`, which this package pins at 0.6.3, and 0.6.3 has none of these five, so the two gates differ on
+  these inputs. See the Python package's changelog.
+
 ## [0.5.3] - 2026-11-20
 
 ### Changed

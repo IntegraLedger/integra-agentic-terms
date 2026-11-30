@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 from .._core import AtrHash, is_hash
 from .._types import Act, Advertised, AgreementData, Broadcaster, Coverage, Json, Refusal
+from ._evm import signable_address
 from ._lcp import chain_id_of, is_address, safe_int, uint256_of
 from ._x402 import (
     MAX_SIGNATURE_BYTES,
@@ -134,14 +135,15 @@ _READ = read_for(_filter)
 
 
 def _typed_data(option: Mapping[str, Any], message: dict[str, Any]) -> dict[str, Any]:
-    """The typed data for an option the filter serves: its domain by extra.version, the message as given."""
+    """The typed data for an option the filter serves: its domain by extra.version, the message as given. The domain's
+    verifyingContract and the message's from and to are written as signable_address gives them."""
     extra = option["extra"]
     version = _version_of(extra)
     domain: dict[str, Any] = {
         "name": BATCHED_NAME,
         "version": version,
         "chainId": chain_id_of(option["network"]),
-        "verifyingContract": extra["verifyingContract"],
+        "verifyingContract": signable_address(extra["verifyingContract"]),
     }
     fields = [dict(f) for f in _DOMAIN_FIELDS]
     if version == "2":
@@ -151,7 +153,7 @@ def _typed_data(option: Mapping[str, Any], message: dict[str, Any]) -> dict[str,
         "domain": domain,
         "types": {"EIP712Domain": fields, "TransferWithAuthorization": [dict(f) for f in _AUTHORIZATION_FIELDS]},
         "primaryType": "TransferWithAuthorization",
-        "message": message,
+        "message": {**message, "from": signable_address(message["from"]), "to": signable_address(message["to"])},
     }
 
 
@@ -210,7 +212,10 @@ class X402ExactEip155GatewayBatched:
         seconds before now, and validBefore now plus the greater of the option's maxTimeoutSeconds and
         minValiditySeconds, the minimum validity Circle Gateway's /supported serves for the network, plus 100. H is
         checked first, then the choice's from, now (at least 600) and minValiditySeconds (a positive safe integer), then
-        its document and option. The payment is never an agreement, so the act changes nothing."""
+        its document and option. The authorization's from and to, and the typed data's addresses, are written as
+        signable_address gives them: as given when lower case, else EIP-55 checksummed, so a viem wallet signs an
+        option that names its payTo or verifyingContract in capitals. The payment is never an agreement, so the act
+        changes nothing."""
         if not is_hash(h):
             return Refusal("x402/payload-malformed")
         if not isinstance(choice, Mapping):
@@ -234,8 +239,8 @@ class X402ExactEip155GatewayBatched:
         nonce = h.lower()
         message = {"from": payer, "to": accepted["payTo"], "value": value, "validAfter": valid_after, "validBefore": valid_before, "nonce": nonce}
         authorization = {
-            "from": payer,
-            "to": accepted["payTo"],
+            "from": signable_address(payer),
+            "to": signable_address(accepted["payTo"]),
             "value": accepted["amount"],
             "validAfter": str(valid_after),
             "validBefore": str(valid_before),

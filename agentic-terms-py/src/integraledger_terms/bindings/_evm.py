@@ -86,6 +86,18 @@ def keccak_hex(data: bytes) -> str:
     return hex_of(keccak256(data))
 
 
+def signable_address(address: str) -> str:
+    """An address in a spelling every EIP-712 signer and verifier takes, as the protocol package's signableAddress
+    writes it: as given when it is all lower case, else its EIP-55 checksummed form, the form the stock x402 client
+    writes. viem refuses an address that is neither lower case nor correctly checksummed. The caller has checked it is
+    an address."""
+    if address == address.lower():
+        return address
+    lower = address[2:].lower()
+    digest = keccak256(lower.encode("ascii")).hex()
+    return "0x" + "".join(c.upper() if c in "abcdef" and int(digest[i], 16) >= 8 else c for i, c in enumerate(lower))
+
+
 def is_uint256(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 0 <= value < UINT256_LIMIT
 
@@ -142,7 +154,8 @@ def eip3009_typed_data(
     nonce: object,
 ) -> dict[str, Any] | Refusal:
     """The EIP-712 typed data of an EIP-3009 authorization (TransferWithAuthorization or ReceiveWithAuthorization),
-    with the fields in ERC-3009's order and the token as the domain's verifyingContract."""
+    with the fields in ERC-3009's order and the token as the domain's verifyingContract. The token, from and to are
+    written as signable_address gives them."""
     chain_id = chain_id_of(network)
     if chain_id is None:
         return Refusal("evm/network-malformed")
@@ -157,15 +170,15 @@ def eip3009_typed_data(
     if h is None:
         return Refusal("evm/field-malformed")
     return {
-        "domain": {"name": name, "version": version, "chainId": chain_id, "verifyingContract": asset},
+        "domain": {"name": name, "version": version, "chainId": chain_id, "verifyingContract": signable_address(asset)},
         "types": {
             "EIP712Domain": [dict(f) for f in _EIP712_DOMAIN],
             primary_type: [dict(f) for f in _AUTHORIZATION_FIELDS],
         },
         "primaryType": primary_type,
         "message": {
-            "from": from_,
-            "to": to,
+            "from": signable_address(from_),
+            "to": signable_address(to),
             "value": amount,
             "validAfter": valid_after,
             "validBefore": valid_before,
@@ -205,6 +218,17 @@ def _witness_of(w: object) -> Witness | None:
     return Witness(kind, read, dict(value))
 
 
+def _signable_witness(fields: Sequence[Field], value: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of a witness's value with each member whose field type is address, where it is one, as signable_address
+    gives it."""
+    out = dict(value)
+    for f in fields:
+        v = out.get(f["name"])
+        if f["type"] == "address" and is_address(v):
+            out[f["name"]] = signable_address(v)
+    return out
+
+
 def permit2_typed_data(
     chain_id: int,
     permitted: Mapping[str, Any] | list[Mapping[str, Any]],
@@ -220,7 +244,8 @@ def permit2_typed_data(
     evm/field-malformed. So is a witness that is not a Witness, None included; whose type is not a str of an upper-case
     letter followed by up to 63 letters and digits, or is TokenPermissions or starts with Permit; whose fields is not a
     list or tuple of mappings with a str name and type; or whose value is not a mapping. The witness is read once, and
-    the typed data is built from that one read."""
+    the typed data is built from that one read. Every address it writes, the domain's verifyingContract, each token,
+    the spender and each witness member whose field type is address, is written as signable_address gives it."""
     if isinstance(chain_id, bool) or not isinstance(chain_id, int) or not 0 < chain_id <= 2**53 - 1:
         return Refusal("evm/network-malformed")
     if not is_address(verifying_contract) or not is_address(spender):
@@ -239,13 +264,14 @@ def permit2_typed_data(
         if not is_uint256(entry.get("amount")):
             return Refusal("evm/amount-malformed")
     token_permissions: list[Field] = [{"name": "token", "type": "address"}, {"name": "amount", "type": "uint256"}]
-    domain = {"name": "Permit2", "chainId": chain_id, "verifyingContract": verifying_contract}
+    domain = {"name": "Permit2", "chainId": chain_id, "verifyingContract": signable_address(verifying_contract)}
+    spender = signable_address(spender)
     eip712_domain: list[Field] = [
         {"name": "name", "type": "string"},
         {"name": "chainId", "type": "uint256"},
         {"name": "verifyingContract", "type": "address"},
     ]
-    copied = [{"token": e["token"], "amount": e["amount"]} for e in entries]
+    copied = [{"token": signable_address(e["token"]), "amount": e["amount"]} for e in entries]
     message_permitted: Any = copied if batch else copied[0]
     if witness is _NO_WITNESS:
         if batch:
@@ -291,7 +317,7 @@ def permit2_typed_data(
             "spender": spender,
             "nonce": nonce,
             "deadline": deadline,
-            "witness": w.value,
+            "witness": _signable_witness(w.fields, w.value),
         },
     }
 

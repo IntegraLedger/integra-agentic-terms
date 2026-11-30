@@ -4,7 +4,7 @@
 import { createHash, createPrivateKey, sign as edSign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { concat, hashTypedData, keccak256, toBytes, toHex, toRlp, type Hex, type TypedDataDefinition } from "viem";
+import { concat, getAddress, hashTypedData, keccak256, toBytes, toHex, toRlp, type Hex, type TypedDataDefinition } from "viem";
 import { privateKeyToAccount, sign } from "viem/accounts";
 import { Transaction as TempoTransaction } from "viem/tempo";
 import { sessionEvm, sessionTempo, subscriptionTempo, type MppChallenge } from "@integraledger/lcp/mpp";
@@ -600,7 +600,8 @@ describe("mpp/session/tempo", () => {
       const voucher = seen[1];
       if (voucher?.kind !== "eip712") throw new Error("no voucher request");
       const td = typedDataOf(voucher.typedData) as TypedDataDefinition & { domain: { verifyingContract: Hex } };
-      expect(td.domain.verifyingContract).toBe(f.escrowV2);
+      // The escrow as the protocol package writes a signed address: viem's getAddress, EIP-55.
+      expect(td.domain.verifyingContract).toBe(getAddress(f.escrowV2));
       const lower = { ...td, domain: { ...td.domain, verifyingContract: td.domain.verifyingContract.toLowerCase() as Hex } };
       expect(hashTypedData(lower as TypedDataDefinition)).toBe(T.TS4.expectVoucher0);
       const payload = (signed as unknown as { payload: Record<string, unknown> }).payload;

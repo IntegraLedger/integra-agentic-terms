@@ -13,7 +13,7 @@ from .._keccak import keccak256
 from .._types import Act, Advertised, AgreementData, Broadcaster, Coverage, Refusal
 from ._channel import BatchUnsigned, ChannelRef
 from ._codec import hex_bytes, to_hex
-from ._evm import PERMIT2, ZERO_ADDRESS, Witness, address_of_word, permit2_typed_data
+from ._evm import PERMIT2, ZERO_ADDRESS, Witness, address_of_word, permit2_typed_data, signable_address
 from ._lcp import is_address, is_object, normal_hash, safe_int
 from ._mpp import (
     Echoed,
@@ -148,8 +148,10 @@ def _payload_of(presented: object) -> Mapping[str, Any] | Refusal:
 
 
 def _voucher_data(name: str, width: str, chain_id: int, escrow: str, channel_id: str, cumulative: int = 0) -> dict[str, Any]:
+    """A session voucher's typed data: the escrow, the domain's verifyingContract, written as signable_address gives
+    it, so a viem wallet signs a voucher for a challenge that names its escrowContract in capitals."""
     return {
-        "domain": {"name": name, "version": "1", "chainId": chain_id, "verifyingContract": escrow},
+        "domain": {"name": name, "version": "1", "chainId": chain_id, "verifyingContract": signable_address(escrow)},
         "primaryType": "Voucher",
         "types": {"Voucher": [{"name": "channelId", "type": "bytes32"}, {"name": "cumulativeAmount", "type": width}]},
         "message": {"channelId": channel_id, "cumulativeAmount": cumulative},
