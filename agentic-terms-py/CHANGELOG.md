@@ -10,6 +10,9 @@ and after.
 
 ### Fixed
 
+- `x402/exact/algorand`'s `build` writes the fee payer's fee as the sum the suggested parameters give, but no more than
+  5,000 microAlgos for each transaction of the group, the stock x402 facilitator's cap, above which it refuses the
+  group `invalid_exact_avm_fee_too_high`. At 18 microAlgos a byte the suggested sum is 10,386.
 - `pairings_of` refuses a Tempo `subscription` challenge whose `subscriptionExpires` falls in Unix second 0 or before
   (a fraction of a second dropped), `mpp/request-malformed`: a key authorization expiry of 0 is no expiry on Tempo, and
   draft-tempo-subscription-00 requires an explicit one. A date in Unix second 1 or later is placed.

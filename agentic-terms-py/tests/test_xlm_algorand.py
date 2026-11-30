@@ -631,6 +631,19 @@ def test_x402_exact_algorand_build_refuses_a_payment_entry_carrier_does_not_read
     assert X402_EXACT_ALGORAND.build(choice, H) == Refusal("avm/option-malformed")
 
 
+# build under a congested fee per byte, the node's suggested parameters with min-fee 1000 and a fee of 16 or 18
+# microAlgos a byte. Expected values are lcp's exactAvm.build for the same option and parameters: at 18 the suggested sum
+# is 10,386, above the stock x402 facilitator's cap of 5,000 for each of the group's two transactions, which refuses it
+# invalid_exact_avm_fee_too_high, so the fee payer's fee is 10,000; at 16 the sum, 9,232, is under the cap and written.
+@pytest.mark.parametrize(("fee_per_byte", "expected"), [pytest.param(18, 10000, id="18 a byte: capped"), pytest.param(16, 9232, id="16 a byte: the suggested sum")])
+def test_x402_exact_algorand_build_caps_the_fee_payer_fee(fee_per_byte: int, expected: int) -> None:
+    params = {**F["params"], **{k: int(F["params"][k]) for k in ("firstValid", "minFee")}, "feePerByte": fee_per_byte}
+    choice = {"required": x402_doc(F["O"], F["resource"]), "accepted": F["O"], "payer": F["payer"], "params": params}
+    unsigned = X402_EXACT_ALGORAND.build(choice, H)
+    assert isinstance(unsigned, AvmUnsigned), unsigned
+    assert [t.fee for t in unsigned._group] == [expected, 0]
+
+
 def test_x402_exact_algorand_build_rows() -> None:
     """build.rows: build of fixed.O for the file's payer and parameters with each row's genesis id, and its genesis hash
     where it names one. A refused row gives its code; a built row's group id, payment transaction id and bound are the

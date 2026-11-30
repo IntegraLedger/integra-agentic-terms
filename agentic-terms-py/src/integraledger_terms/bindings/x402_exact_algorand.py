@@ -1,7 +1,9 @@
 """The buyer half of the pairing x402/exact/algorand: read, build with complete, and bound.
 
 The payer signs an asset transfer whose note is the ATR hash's LCP string; with the option's fee payer, it is grouped
-after that fee payer's zero payment, which carries both fees. Nothing here fetches or signs.
+after that fee payer's zero payment, which carries both fees: the sum the suggested parameters give them, but no more
+than 5,000 microAlgos for each transaction of the group, the stock x402 facilitator's cap. Nothing here fetches or
+signs.
 """
 
 import re
@@ -28,6 +30,10 @@ MAX_NOTE = 4096
 # as any complete writes.
 FULL_SIGNATURE = bytes([1]) * 64
 MAX_TXN_LIFE = 1000
+# The most a fee payer's zero payment carries for each transaction of its group, in microAlgos: the stock x402
+# facilitator's cap (MAX_REASONABLE_FEE_PER_TXN in @x402/avm), above which, times the group's size, it refuses the group
+# invalid_exact_avm_fee_too_high. The scheme asks only for a reasonable fee.
+MAX_FEE_PER_TXN = 5000
 
 
 def _uint64(value: object) -> int | None:
@@ -228,7 +234,7 @@ class X402ExactAlgorand:
             if fee_payer is None:
                 group, index = (transfer(base),), 0
             else:
-                fee = _algorand.zero_pay(fee_payer, base).fee + transfer(base).fee
+                fee = min(_algorand.zero_pay(fee_payer, base).fee + transfer(base).fee, 2 * MAX_FEE_PER_TXN)
                 group = (_algorand.zero_pay(fee_payer, replace(base, fee=fee, flat=True)), transfer(replace(base, fee=0, flat=True)))
                 grp = _algorand.group_id(group)
                 for txn in group:
