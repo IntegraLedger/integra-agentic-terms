@@ -6,6 +6,14 @@ The packages are at 0.x: a minor release may change the public API. A change a c
 **Breaking**; [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md) shows each
 call before and after.
 
+## [Unreleased]
+
+### Changed
+
+- `openChannel` starts the hold of an MPP session's opening at the cumulative amount the opening's own voucher signs,
+  `payload.cumulativeAmount`, as both `charged` and `signedMax`, so the first `within` voucher adds the next request's
+  amount to the opening's.
+
 ## [0.5.3] - 2026-11-20
 
 ### Changed

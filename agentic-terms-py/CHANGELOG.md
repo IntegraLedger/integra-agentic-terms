@@ -8,6 +8,11 @@ and after.
 
 ## [Unreleased]
 
+### Changed
+
+- `open_channel` starts the hold of an MPP session's opening at the cumulative amount its voucher signs, as `charged`
+  and `signedMax`, so the first `within` voucher adds the next request's amount to the opening's.
+
 ### Fixed
 
 - `x402/exact/algorand`'s `build` writes the fee payer's fee as the sum the suggested parameters give, but no more than

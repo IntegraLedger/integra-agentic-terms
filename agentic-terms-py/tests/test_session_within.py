@@ -94,6 +94,20 @@ def test_tempo_v2_build_within_at_0_and_250_are_ts4s_vouchers() -> None:
     assert credential["payload"]["descriptor"] == opening["payload"]["descriptor"]
 
 
+# mppx's client writes source, the payer's DID, on every session credential (0.17.6 and 0.21.1,
+# tempo/session/client/ChannelOps.js serializeCredential); its server reads the payer from it, refuses a voucher or close
+# without it ("credential source does not match channel"), and 0.21.1 one naming the authorized signer.
+def test_tempo_every_voucher_and_close_carries_source_the_payers_did() -> None:
+    opening = tempo_opened().signed
+    assert opening is not None
+    for action in ("voucher", "close"):
+        unsigned = build(MPP_SESSION_TEMPO, opening, 250, action)
+        credential = unsigned.complete([sign_typed(r["typedData"]) for r in unsigned.requests])
+        assert isinstance(credential, dict), credential
+        assert credential["source"] == f"did:pkh:eip155:42431:{TF['payer'].lower()}"
+        assert list(credential) == ["challenge", "source", "payload"]
+
+
 XRPL_OPENING = {
     "challenge": HS["SS1"]["xrpl"]["placed"],
     "payload": {"action": "open", "transaction": HS["XS2"]["blob"], "amount": "100", "signature": "00"},
