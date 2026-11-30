@@ -37,7 +37,7 @@ from integraledger_terms._keccak import keccak256
 from integraledger_terms._summary import Opened, summary_of
 from integraledger_terms._types import Payee, Summary, Validity
 from integraledger_terms.bindings._mpp import pairings_of
-from integraledger_terms.bindings._rlp import rlp_bytes, rlp_list, rlp_uint_bytes
+from integraledger_terms.bindings._rlp import rlp_bytes, rlp_decode, rlp_list, rlp_uint_bytes
 from integraledger_terms.bindings._tempo import encode_key_authorization, expiring_nonce_hash, tempo_channel_id
 from integraledger_terms.bindings.mpp_session import evm_channel_id
 
@@ -847,6 +847,36 @@ def test_mpp_session_tempo_an_authorization_list_entry_is_read_for_its_signature
         assert unsigned.voucher(wire) == malformed, name
         assert unsigned.complete(wire, VOUCHER_SIGNATURE) == malformed, name
         assert MPP_SESSION_TEMPO.bound(opened_carrying(own, wire, signing)) == malformed, name
+
+
+# The 0x05 sender signature a T14 node included (tempo_t14_configurable.json, k1/transaction), byte for byte.
+T14: dict[str, Any] = json.loads((Path(__file__).parent / "tempo_t14_configurable.json").read_text())
+T14_K1 = next(e for e in T14["entries"] if e["id"] == "k1/transaction")
+_t14_top = rlp_decode(bytes.fromhex(T14_K1["hex"][4:]), 8)
+assert _t14_top is not None and _t14_top.items is not None
+NODE_0X05_SIGNATURE = _t14_top.items[-1].data
+
+
+def test_mpp_session_tempo_an_authorization_list_entry_signed_0x05_is_malformed() -> None:
+    # Tempo's T14 upgrade notes: the configurable account signature, 0x05 ‖ rlp([account, config, approvals]), "isn't
+    # valid as a fee payer signature, in subblock transactions, or in authorization lists". The entry's signature here is
+    # the 0x05 sender signature a T14 node included; the same entry with a 65-byte signature is the control.
+    assert T14_K1["node"] == "included" and NODE_0X05_SIGNATURE[:1] == b"\x05" and len(NODE_0X05_SIGNATURE) != 65
+    unsigned = tempo_built(TF["requestV2"])
+    own = unsigned.complete(open_wire(unsigned.funding), VOUCHER_SIGNATURE)
+    call = (unsigned.funding["call"]["to"], unsigned.funding["call"]["data"])
+    entry = {"chainId": TF["chainId"], "address": "0x" + "00" * 20, "nonce": 0}
+    entry_signature = bytes.fromhex(sig65(entry_hash(entry), TF["payerKey"])[2:])
+    control, control_signing = tempo_signed([call], TF["chainId"], TS2_VALID_BEFORE, None, [rlp_list([*entry_tuple(entry), rlp_bytes(entry_signature)])])
+    assert unsigned.complete(control, VOUCHER_SIGNATURE) == opened_carrying(own, control, control_signing)
+    assert not isinstance(unsigned.voucher(control), Refusal)
+    assert MPP_SESSION_TEMPO.bound(opened_carrying(own, control, control_signing)) == H
+    wire, signing = tempo_signed([call], TF["chainId"], TS2_VALID_BEFORE, None, [rlp_list([*entry_tuple(entry), rlp_bytes(NODE_0X05_SIGNATURE)])])
+    malformed = Refusal("tempo/tx-malformed")
+    assert unsigned.voucher(wire) == malformed
+    assert unsigned.complete(wire, VOUCHER_SIGNATURE) == malformed
+    assert MPP_SESSION_TEMPO.bound(opened_carrying(own, wire, signing)) == malformed
+    assert voucher_within(opened_carrying(own, wire, signing)) == malformed
 
 
 def tempo_pairing(answer: Any, doc: Any = None) -> Pairing:

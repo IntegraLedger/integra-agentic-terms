@@ -163,7 +163,8 @@ class MppChargeTempoSplitMemo:
 
     def bound(self, presented: Json, given: Mapping[str, Any] | None = None) -> AtrHash | Refusal:
         """H from the echoed challenge, once the transaction the credential carries holds exactly one transferWithMemo
-        call to the request's currency whose memo is H. No signature is verified here but the sender's recovery."""
+        call to the request's currency whose memo is H. The sender is read from its signature (tempo_sender): a
+        secp256k1 signature's signer is recovered, and no other form is verified offline."""
         return _pull_bound(presented)
 
     def broadcaster(self, presented: Json) -> Broadcaster | Refusal:

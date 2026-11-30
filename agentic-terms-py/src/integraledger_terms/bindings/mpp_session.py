@@ -605,7 +605,8 @@ def _tempo_opened(presented: Mapping[str, Any]) -> Echoed | Refusal:
     0, 1, 2 and 5 of open(payee, operator, token, deposit, salt, authorizedSigner)), the signature gives the sender
     (tempo_sender), the payer the draft recovers from the transaction, and each entry of its aa_authorization_list is a
     list of four items ending in a signature that is not a keychain signature of type 0x03, which Tempo's node refuses
-    there as in the sender's signature (authorization_signatures); else tempo/tx-malformed.
+    there as in the sender's signature, nor a configurable account signature of type 0x05, which Tempo's T14 upgrade
+    notes state is not valid in authorization lists (authorization_signatures); else tempo/tx-malformed.
 
     Then the payload's channelId is read, where the draft compares the channel id: one that is not a 32-byte hash is
     mpp/credential-malformed. On v1, it is the channel this transaction opens: evm_channel_id over the sender, the
@@ -738,8 +739,8 @@ def _tempo_build(choice: Any, h: AtrHash) -> SessionUnsigned | Refusal:
     one that does not decode, an empty one among them, gives decode_tempo_tx's refusal, tempo/tx-malformed; and one
     signed for a chain other than the challenge's, methodDetails.chainId, one whose signature gives no sender
     (tempo_sender: a keychain signature of type 0x03 among them), and one whose aa_authorization_list holds an entry that
-    is not a list of four items ending in a signature or one signed with a keychain signature of type 0x03
-    (authorization_signatures) are tempo/tx-malformed. The sender is not compared with the buyer's from, nor the
+    is not a list of four items ending in a signature, or one signed with a keychain signature of type 0x03 or a
+    configurable account signature of type 0x05 (authorization_signatures), are tempo/tx-malformed. The sender is not compared with the buyer's from, nor the
     transaction's calls with the open call: bound reads those.
 
     The opening's voucher is signed at the challenge's amount, the price of the request the opening pays, as the

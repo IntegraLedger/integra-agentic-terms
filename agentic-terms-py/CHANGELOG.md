@@ -12,6 +12,15 @@ and after.
 
 - `open_channel` starts the hold of an MPP session's opening at the cumulative amount its voucher signs, as `charged`
   and `signedMax`, so the first `within` voucher adds the next request's amount to the opening's.
+- An `mpp/session/tempo` opening, and an `mpp/charge/tempo/split-memo` charge, whose transaction a Tempo T14
+  configurable account signed (type `0x05`) is read as from the account the signature names, its owners' approvals not
+  verified, which a node with T14 active includes (Moderato from 2026-11-24, mainnet from 2026-12-08). The sender of
+  a Tempo transaction is a secp256k1 signature's signer, recovered; the address of the key a P256 or WebAuthn signature
+  carries; or the account a keychain (`0x04`) or configurable account (`0x05`) signature names. A P256, WebAuthn,
+  keychain or configurable account signature is not verified offline. An `mpp/session/tempo` opening whose
+  transaction's `aa_authorization_list` holds an entry signed `0x05` is `tempo/tx-malformed`, as is one whose entry is
+  a keychain signature of type `0x03`: Tempo's T14 upgrade notes state that the `0x05` signature is not valid in
+  authorization lists.
 
 ### Fixed
 
