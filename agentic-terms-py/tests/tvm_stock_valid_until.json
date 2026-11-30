@@ -1,0 +1,63 @@
+{
+ "about": "The valid_until the stock x402 TON client signs, by maxTimeoutSeconds: @x402/tvm 2.30.0's and 2.31.0's exact client (src/exact/client/scheme.ts createPaymentPayload), which gave the same value on every row, run offline with its clock at now, writing a payment for option with only maxTimeoutSeconds changed, signed by the W5R1 wallet toClientTvmSigner derives from the Ed25519 seed 01x32 at subwallet 0. Its TON Center v3 provider's three reads were answered by a constructed index, as the protocol package's x402-exact-tvm.json V6 answers them (V6.ton). Each row's validUntil is read from the client's settlementBoc: the request's third 32-bit field, after its op and wallet id. The stock facilitator refuses a valid_until past its own clock plus maxTimeoutSeconds (invalid_exact_tvm_payload_valid_until_too_far).",
+ "now": 1790000005,
+ "option": {
+  "scheme": "exact",
+  "network": "tvm:-239",
+  "amount": "10000",
+  "asset": "0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe",
+  "payTo": "0:92433a576cbe56c4dcc86d94b497a2cf18a9baa9c8283fea28ea43eb3c25cfed",
+  "maxTimeoutSeconds": 60,
+  "extra": {
+   "areFeesSponsored": true,
+   "forwardPayload": "te6cckEBAQEAUwAAogAAAABsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZLfLPfg=",
+   "forwardTonAmount": "0"
+  }
+ },
+ "rows": [
+  {
+   "maxTimeoutSeconds": 3600,
+   "validUntil": 1790003600
+  },
+  {
+   "maxTimeoutSeconds": 300,
+   "validUntil": 1790000300
+  },
+  {
+   "maxTimeoutSeconds": 60,
+   "validUntil": 1790000060
+  },
+  {
+   "maxTimeoutSeconds": 16,
+   "validUntil": 1790000016
+  },
+  {
+   "maxTimeoutSeconds": 15,
+   "validUntil": 1790000015
+  },
+  {
+   "maxTimeoutSeconds": 11,
+   "validUntil": 1790000011
+  },
+  {
+   "maxTimeoutSeconds": 10,
+   "validUntil": 1790000010
+  },
+  {
+   "maxTimeoutSeconds": 9,
+   "validUntil": 1790000010
+  },
+  {
+   "maxTimeoutSeconds": 3,
+   "validUntil": 1790000007
+  },
+  {
+   "maxTimeoutSeconds": 2,
+   "validUntil": 1790000006
+  },
+  {
+   "maxTimeoutSeconds": 1,
+   "validUntil": 1790000006
+  }
+ ]
+}

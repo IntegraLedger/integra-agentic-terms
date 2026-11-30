@@ -223,6 +223,42 @@ def test_x402_exact_tvm_v2_the_request_carries_its_w5_request_and_tvm_request_re
     assert (r.amount, r.pay_to, r.h) == (F["placed"]["amount"], F["placed"]["payTo"], V["V3"]["expectBound"])
 
 
+STOCK_VALID_UNTIL = json.loads((Path(__file__).parent / "tvm_stock_valid_until.json").read_text())
+
+
+@pytest.mark.parametrize("row", STOCK_VALID_UNTIL["rows"], ids=lambda r: f"maxTimeoutSeconds={r['maxTimeoutSeconds']}")
+def test_x402_exact_tvm_build_signs_valid_until_as_the_stock_client_does(row: dict[str, Any]) -> None:
+    """build signs the valid_until the stock client signs for the same option at the same clock: now plus
+    maxTimeoutSeconds less 5 above 10 seconds, else plus half of it rounded up. The stock facilitator refuses one past
+    its own clock plus maxTimeoutSeconds, so a buyer whose clock runs ahead of it is still taken. The expected value is
+    the stock client's output (tvm_stock_valid_until.json)."""
+    from integraledger_terms.bindings.x402_exact_tvm import tvm_request
+
+    now = STOCK_VALID_UNTIL["now"]
+    option = {**STOCK_VALID_UNTIL["option"], "maxTimeoutSeconds": row["maxTimeoutSeconds"]}
+    unsigned = BINDING.build(tvm_choice(option, now=now), F["H"])
+    assert not isinstance(unsigned, Refusal), unsigned
+    r = tvm_request(unsigned.request["signedBoc"], option["network"])
+    assert not isinstance(r, Refusal), r
+    assert r.valid_until == row["validUntil"]
+    assert now < r.valid_until <= now + row["maxTimeoutSeconds"]
+
+
+def test_x402_exact_tvm_build_refuses_a_valid_until_past_uint32_after_the_margin() -> None:
+    """valid_until is a uint32: build refuses an option whose now plus the signed span reaches 2^32
+    (x402/option-malformed), and takes one that ends at 2^32 - 1. With the margin, a now and maxTimeoutSeconds whose
+    plain sum reaches 2^32 can still be signed."""
+    from integraledger_terms.bindings.x402_exact_tvm import tvm_request
+
+    option = {**F["placed"], "maxTimeoutSeconds": 60}
+    last = 2**32 - 1
+    at_last = BINDING.build(tvm_choice(option, now=last - 55), F["H"])
+    assert not isinstance(at_last, Refusal), at_last
+    r = tvm_request(at_last.request["signedBoc"], option["network"])
+    assert not isinstance(r, Refusal) and r.valid_until == last
+    assert BINDING.build(tvm_choice(option, now=last - 54), F["H"]) == Refusal("x402/option-malformed")
+
+
 def test_x402_exact_tvm_v3_a_comment_that_begins_with_a_byte_order_mark_holds_no_lcp_string() -> None:
     # The V3 refusals whose comment, which the option's forwardPayload holds too, is the 32-bit zero op and then a
     # byte-order mark (EF BB BF). lcp reads a comment as strict UTF-8 with the mark kept as a character, so it holds no

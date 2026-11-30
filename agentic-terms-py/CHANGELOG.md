@@ -19,6 +19,11 @@ and after.
 - `parse_challenges` reads several challenges joined into one `WWW-Authenticate` value, as fetch's `Headers.get`
   returns a 402's lines: at most 8,192 UTF-16 code units per `Payment` challenge, from its scheme to its last
   character, and 65,536 per value, so ten challenges of about 900 characters joined are read.
+- `x402/exact/tvm`'s `build` signs the W5 request's `valid_until` as the stock client (`@x402/tvm` 2.30.0 and 2.31.0)
+  does: `now` plus `maxTimeoutSeconds` less 5 seconds, or plus half of a `maxTimeoutSeconds` of 10 or less rounded up.
+  The stock facilitator refuses a `valid_until` past its own clock plus `maxTimeoutSeconds`
+  (`invalid_exact_tvm_payload_valid_until_too_far`), so a buyer whose clock runs ahead of the facilitator's by
+  less than that margin is not refused. The signed request, and so its hash, is that of the shorter span for every option.
 
 ## [0.5.3] - 2026-11-20
 

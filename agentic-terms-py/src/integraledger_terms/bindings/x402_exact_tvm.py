@@ -55,6 +55,16 @@ SCHEME_SEND_MODES = frozenset({1, 3})
 # DEFAULT_JETTON_WALLET_MESSAGE_AMOUNT in src/constants.ts:14).
 MAX_ATTACHED_ABOVE_FORWARD = 30_000_000
 
+
+def _valid_for(max_timeout_seconds: int) -> int:
+    """The seconds from the buyer's now to the valid_until it signs, as the stock client sets them (@x402/tvm 2.30.0's
+    exact client, dist/esm/chunk-RL5VVTCS.mjs:632-633; 2.31.0's is the same): maxTimeoutSeconds less 5 above 10
+    seconds, else half of it rounded up. The stock facilitator refuses a valid_until past its own clock plus
+    maxTimeoutSeconds (invalid_exact_tvm_payload_valid_until_too_far), so with no margin a buyer whose clock runs one
+    second ahead is refused. The protocol package's build takes the same span; x402/exact/ccd takes the same 5 seconds
+    (EXPIRY_MARGIN)."""
+    return max_timeout_seconds - 5 if max_timeout_seconds > 10 else -(-max_timeout_seconds // 2)
+
 # The two networks the pairing serves, as x402's TON scheme names them, each with the configuration its messages are
 # read at: tvm:-239 (mainnet) and tvm:-3 (testnet).
 _CONFIGURATIONS: Mapping[str, TonConfiguration] = {"tvm:-239": MAINNET, "tvm:-3": TESTNET}
@@ -380,7 +390,8 @@ def check(o: Mapping[str, Any]) -> Literal[True] | Refusal | None:
     below 2^120, "0" among them (the agreement's floor is zero: the scheme asks the transfer to equal the amount with no
     floor, and the stock settler and the standard Jetton wallet take a zero), a forward TON amount below 2^120 - 1 (build attaches more TON than it, and
     the attached value is a Grams, below 2^120), and maxTimeoutSeconds a positive integer below 2^32, which build writes
-    into the request (the wallet message's valid_until, a uint32, is now plus maxTimeoutSeconds). The network is one of
+    into the request (the wallet message's valid_until, a uint32, is now plus maxTimeoutSeconds less 5 seconds, or plus
+    half of a maxTimeoutSeconds of 10 or less rounded up, as the stock client writes it). The network is one of
     the two the pairing serves (_CONFIGURATIONS), whose configuration the messages are read at; any other tvm: network
     is tvm/network-malformed. read and build apply it, and bound holds the option a presented payment echoes to it."""
     if not is_object(o) or o.get("scheme") != "exact":
@@ -508,7 +519,7 @@ class X402ExactTvm:
             return Refusal("x402/option-malformed")
         timeout = safe_int(accepted.get("maxTimeoutSeconds"))
         assert timeout is not None
-        valid_until = _uint32(now + timeout)
+        valid_until = _uint32(now + _valid_for(timeout))
         if valid_until is None:
             return Refusal("x402/option-malformed")
         forward_ton = int(extra["forwardTonAmount"]) if "forwardTonAmount" in extra else 0
