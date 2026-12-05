@@ -1,6 +1,6 @@
 {
   "name": "@integraledger/terms-mcp",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "description": "The buyer gate's operations as MCP tools, with a skill for the agent that uses them.",
   "keywords": [
     "mcp",
@@ -55,10 +55,10 @@
     "zod": "4.6.7"
   },
   "peerDependencies": {
-    "@integraledger/lcp": "~0.6.3"
+    "@integraledger/lcp": "~0.7.0"
   },
   "devDependencies": {
-    "@integraledger/lcp": "0.6.3",
+    "@integraledger/lcp": "0.7.0",
     "esbuild": "0.28.2"
   }
 }

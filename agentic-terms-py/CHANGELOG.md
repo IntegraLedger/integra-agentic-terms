@@ -6,7 +6,7 @@ change the public API, so pin the exact version. A change a caller must make is 
 [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md) shows each call before
 and after.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-05
 
 ### Added
 
@@ -17,6 +17,7 @@ and after.
 
 ### Changed
 
+- The package builds and reads the forms of `@integraledger/lcp` 0.7.0, and runs that release's vectors.
 - `within` signs with no approver only a voucher of the held channel: a build of one request of the form the pairing's
   in-channel build writes for a voucher, naming the held channel, which the profile `buyer-gate.md` (rule 13) lists by
   pairing. Every other build is shown first, on the x402 channels as on the MPP sessions, with the same payload the

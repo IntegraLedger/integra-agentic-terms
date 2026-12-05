@@ -6,7 +6,7 @@ The packages are at 0.x: a minor release may change the public API. A change a c
 **Breaking**; [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md) shows each
 call before and after.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-05
 
 ### Added
 
@@ -17,6 +17,8 @@ call before and after.
 
 ### Changed
 
+- **Breaking:** the peer dependency `@integraledger/lcp` is `~0.7.0`, 0.7.0 or a later 0.7.x release; the package is
+  built and tested against 0.7.0. Install `@integraledger/lcp@0.7.0` beside it.
 - `within` signs with no approver only a voucher of the held channel: a build of one request of the form the pairing's
   in-channel build writes for a voucher, naming the held channel, which the profile `buyer-gate.md` (rule 13) lists by
   pairing. Every other build is shown first, on the x402 channels as on the MPP sessions: the approver is asked once,
@@ -45,8 +47,8 @@ call before and after.
   account signed (type `0x05`) is read as from the account the signature names, its owners' approvals not verified;
   both refuse, `tempo/tx-malformed`, a transaction whose `aa_authorization_list` holds an entry signed `0x05` or with
   a keychain signature of type `0x03`. The TypeScript gate builds and reads these pairings through
-  `@integraledger/lcp`, which this package pins at 0.6.3; 0.6.3 does none of these but refuse a session opening's
-  `0x03` entry, so the two gates differ on these inputs. See the Python package's changelog.
+  `@integraledger/lcp`, which does each of these from 0.7.0, so the two gates agree on these inputs. See the Python
+  package's changelog.
 
 ### Fixed
 
@@ -56,8 +58,8 @@ call before and after.
   value; the EVM builders, the MPP session voucher's escrow and the `x402/exact/eip155/gateway-batched` addresses among
   them, write an address given in capitals in its EIP-55 form; and `x402/exact/tvm`'s `build` signs `valid_until` with
   the stock client's margin below `maxTimeoutSeconds`. The TypeScript gate takes these pairings from
-  `@integraledger/lcp`, which this package pins at 0.6.3, and 0.6.3 has none of these five, so the two gates differ on
-  these inputs. See the Python package's changelog.
+  `@integraledger/lcp`, which has each of these five from 0.7.0, so the two gates agree on these inputs. See the Python
+  package's changelog.
 
 ## [0.5.3] - 2026-11-20
 

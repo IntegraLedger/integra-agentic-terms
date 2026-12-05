@@ -162,7 +162,7 @@ def agreed(prefix: str) -> str:
 
 def test_xrpl_build_within_at_100_is_xs3s_claim_on_xs2s_channel() -> None:
     # The credential names the channel's payer, XS2's account, the opening's Account, by source, as the opening's
-    # credential does, on the within challenge's network, testnet (xrpl:1), as @integraledger/lcp 0.6.3's buildWithin
+    # credential does, on the within challenge's network, testnet (xrpl:1), as @integraledger/lcp 0.7.0's buildWithin
     # writes it; the stock xrpl-mpp-sdk 0.1.0-beta.4 channel server refuses a voucher or a close without it ("credential
     # source is required").
     unsigned = build(MPP_SESSION_XRPL, XRPL_OPENING, int(HS["XS3"]["drops"]))

@@ -6,7 +6,7 @@ release may change the tools, their arguments and their results, so pin the exac
 is marked **Breaking**; [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md)
 shows each call before and after.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-05
 
 ### Added
 
@@ -14,6 +14,8 @@ shows each call before and after.
 
 ### Changed
 
+- **Breaking:** the peer dependency `@integraledger/lcp` is `~0.7.0`, 0.7.0 or a later 0.7.x release, for a caller of
+  `createBuyerServer`; the package is built and tested against 0.7.0.
 - `atr_channel_within` signs with no approval only a voucher of the held channel. Any other build, a Tempo v2 close's
   `CloseAuthorization` and the `request_close` of a Solana refund taken again among them, is not signed at first: the
   call signs nothing and returns `approve`, whose `signings` hold the signing, with `act` `"close"` for a channel's

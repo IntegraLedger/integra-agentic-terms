@@ -905,8 +905,9 @@ def test_mpp_session_tempo_b6_ts1_open_ts2_wire_then_ts4_voucher_over_ts3() -> N
     voucher = answer.seen[1]
     assert voucher["kind"] == "eip712"
     # The opening's voucher is at the request's amount, 100, as mppx's client signs it (the stock server refuses one
-    # below it); the same voucher at 0 is TS4's expectVoucher0.
+    # below it): its digest is TS4's expectVoucherOpen, and the same voucher at 0 is TS4's expectVoucher0.
     assert voucher["typedData"]["message"]["cumulativeAmount"] == int(json.loads(TF["requestV2"])["amount"]) == 100
+    assert digest(voucher["typedData"]) == TEMPO["TS4"]["expectVoucherOpen"]
     assert signed["payload"]["cumulativeAmount"] == "100"
     zero = {**voucher["typedData"], "message": {**voucher["typedData"]["message"], "cumulativeAmount": 0}}
     assert digest(zero) == TEMPO["TS4"]["expectVoucher0"]

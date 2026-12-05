@@ -11,20 +11,44 @@ change of the release.
 
 ## Versions
 
-- The three packages are released together, under one version number. This documentation is 0.5.3's.
-- At 0.x, a minor release may change the public API, as 0.5.0 changed 0.4.x's. Pin the exact version, as every install
+- The three packages are released together, under one version number. This documentation is 0.6.0's.
+- At 0.x, a minor release may change the public API, as 0.5.0 changed 0.4.x's and 0.6.0 changes `within`. Pin the exact version, as every install
   line here does, and read this page before you move to a new minor release.
-- `@integraledger/terms` and `@integraledger/terms-mcp` 0.5.x take `@integraledger/lcp` `~0.6.3`, 0.6.3 or a later 0.6.x release, as
-  a peer dependency (0.5.0 and 0.5.1: `~0.6.0`; 0.5.2: `~0.6.2`); 0.4.x took `~0.5.1`. Install it beside them, so your application and the gate share one copy, and
+- `@integraledger/terms` and `@integraledger/terms-mcp` 0.6.x take `@integraledger/lcp` `~0.7.0`, 0.7.0 or a later 0.7.x release, as
+  a peer dependency (0.5.0 and 0.5.1: `~0.6.0`; 0.5.2: `~0.6.2`; 0.5.3: `~0.6.3`); 0.4.x took `~0.5.1`. Install it beside them, so your application and the gate share one copy, and
   import the bindings you pass in from it. The Python package carries its own bindings and needs no protocol package.
 - Node.js `>=24.22.1` for both TypeScript packages (0.4.x: `>=24`). Python `>=3.11`, as before.
 - Security fixes are released for the latest published version of each package only.
 
 ```sh
-npm install @integraledger/terms@0.5.3 @integraledger/lcp@0.6.3
-npx -y @integraledger/terms-mcp@0.5.3
-pip install integraledger-terms==0.5.3
+npm install @integraledger/terms@0.6.0 @integraledger/lcp@0.7.0
+npx -y @integraledger/terms-mcp@0.6.0
+pip install integraledger-terms==0.6.0
 ```
+
+## From 0.5.x to 0.6.0
+
+0.6.0 takes `@integraledger/lcp` 0.7.0 and changes what `within` signs without asking. A caller that only pays through
+`transact`, or that uses `within` for vouchers alone, changes its install line and nothing else.
+
+- **The protocol package is 0.7.0.** `@integraledger/terms` and `@integraledger/terms-mcp` take `@integraledger/lcp`
+  `~0.7.0` as their peer: install `@integraledger/lcp@0.7.0` beside them, and read that package's own upgrading page
+  for what 0.7.0 changes in the bindings you pass in. The Python package builds and reads 0.7.0's forms.
+- **`within` asks before anything that is not a voucher.** With no approver it signs only a voucher of the held
+  channel. Every other build in a held channel, a Tempo v2 close and the `x402/batch-settlement/solana` refund taken
+  again among them, is shown first to the approver you give `within`: the seventh argument in TypeScript,
+  `approver=` in Python. A channel's close is shown with `act` `"close"`, so a policy that switches on `ToSign.act`
+  handles a third value. Without an approver, or with any answer but true, the build is declined `not-approved`, and
+  one with no summary `summary-missing`. 0.5.x signed these with no question.
+- **`atr_channel_within` returns `approve` for such a build.** The MCP tool signs nothing at first and returns
+  `approve`; call it again with the same arguments and `approved` set to that `approve`, unchanged, to sign.
+- **An MPP session's hold starts at the opening's amount.** `openChannel` (`open_channel` in Python) records the
+  cumulative amount the opening's own voucher signs as `charged` and `signedMax`, so the first `within` voucher adds
+  the next request's amount to it. On `mpp/session/tempo` the opening's voucher is signed at the challenge's `amount`,
+  where 0.5.x signed it at 0.
+
+Each package's changelog lists the rest: the Tempo session as the stock mppx server takes it, and the fixes to the
+Python builds.
 
 ## From 0.4.x to 0.5.0
 

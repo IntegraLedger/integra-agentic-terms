@@ -541,7 +541,7 @@ describe("mpp/session/tempo", () => {
     TS1: { expectLength: number; expectSelector: string };
     TS2: { expectSha256: string };
     TS3: { expectChannelId: string };
-    TS4: { expectVoucher0: string };
+    TS4: { expectVoucherOpen: string };
     agreedRefusals: { rows: TempoRow[] };
   }>("mpp-session-tempo.json");
   const f = T.fixed;
@@ -603,7 +603,7 @@ describe("mpp/session/tempo", () => {
       // The escrow as the protocol package writes a signed address: viem's getAddress, EIP-55.
       expect(td.domain.verifyingContract).toBe(getAddress(f.escrowV2));
       const lower = { ...td, domain: { ...td.domain, verifyingContract: td.domain.verifyingContract.toLowerCase() as Hex } };
-      expect(hashTypedData(lower as TypedDataDefinition)).toBe(T.TS4.expectVoucher0);
+      expect(hashTypedData(lower as TypedDataDefinition)).toBe(T.TS4.expectVoucherOpen);
       const payload = (signed as unknown as { payload: Record<string, unknown> }).payload;
       expect(payload["channelId"]).toBe(T.TS3.expectChannelId);
       expect(sessionTempo.channel.kind(signed as never)).toBe("open");

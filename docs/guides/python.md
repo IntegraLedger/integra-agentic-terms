@@ -11,7 +11,7 @@ This guide is for a developer who pays from Python. By its end you know where th
 TypeScript one, how to write a signer, and which call runs each flow.
 
 ```sh
-pip install integraledger-terms==0.5.3
+pip install integraledger-terms==0.6.0
 ```
 
 Python `>=3.11`. It depends on `httpx` (`>=0.28.1,<0.29`) and `cryptography` (`==50.0.2`, an exact pin: install it in an
@@ -117,7 +117,7 @@ uv run --locked --python 3.14 mypy --strict src tests
 ## Versions and upgrading
 
 `integraledger-terms` is at 0.x: a minor release may change the public API. Pin the exact version, as the install line
-above does. 0.5.x builds and reads the forms of `@integraledger/lcp` 0.6.3 (0.5.0 and 0.5.1: 0.6.0; 0.5.2: 0.6.2) and needs
+above does. 0.6.x builds and reads the forms of `@integraledger/lcp` 0.7.0 (0.5.0 and 0.5.1: 0.6.0; 0.5.2: 0.6.2; 0.5.3: 0.6.3) and needs
 Python `>=3.11`.
 
 From 0.4.x, `confirm` takes `resource_request=` (required) and `inputs=` as keywords, and `transact` requires

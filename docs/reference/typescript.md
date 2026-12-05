@@ -13,13 +13,13 @@ nothing the approver answers makes it throw. The checks, their order and their d
 
 ## Versions and compatibility
 
-This page documents `@integraledger/terms` 0.5.3:
+This page documents `@integraledger/terms` 0.6.0:
 
 ```sh
-npm install @integraledger/terms@0.5.3 @integraledger/lcp@0.6.3
+npm install @integraledger/terms@0.6.0 @integraledger/lcp@0.7.0
 ```
 
-- `@integraledger/lcp` is a peer dependency, `~0.6.3`: 0.6.3 or a later 0.6.x release. Import the bindings you pass in from that one
+- `@integraledger/lcp` is a peer dependency, `~0.7.0`: 0.7.0 or a later 0.7.x release. Import the bindings you pass in from that one
   installed copy, the one the gate itself imports.
 - Node.js `>=24.22.1`.
 - At 0.x a minor release may change a public call, so pin the exact version. [Upgrading](../upgrading.md) lists each
