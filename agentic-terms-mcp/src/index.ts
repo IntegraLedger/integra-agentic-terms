@@ -34,8 +34,8 @@ import {
   type Summary,
   type ToSign,
 } from "@integraledger/terms";
-import { BINDINGS as LCP_BINDINGS, hashEquals, LEGAL_CONTEXT_META, type Json } from "@integraledger/lcp";
-import { canonicalJson, fromBase64, hash, toBase64 } from "@integraledger/lcp/core";
+import { BINDINGS as LCP_BINDINGS, LEGAL_CONTEXT_META } from "@integraledger/lcp";
+import { canonicalJson, fromBase64, hash, hashEquals, toBase64, type Json } from "@integraledger/lcp/core";
 import { macOf, seal, unseal, verifies, type HoldJson } from "./hold.js";
 import { VERSION } from "./version.js";
 

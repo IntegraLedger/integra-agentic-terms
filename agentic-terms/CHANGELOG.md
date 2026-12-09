@@ -28,6 +28,9 @@ call before and after.
   protocol group's offer, and the values the build takes beside them (was `Json`). Code that reads it needs no check
   that it is an object. Code that writes a `Chosen` gives `choice` an object, which `finish` and `transact` already
   required of a `chosen` passed back.
+- The package imports from `@integraledger/lcp`'s root only what 0.7.0 exports there alone: `BINDINGS`, `servesOf`,
+  `fromLegalContextHeader`, `toLegalContextHeader`, `MAX_JSON_DEPTH`, and the types `Act`, `Binding`, `Presented` and
+  `LegalContextReturn`. It imports every other name from `@integraledger/lcp/core`, the entry point that exports it.
 
 ## [0.6.0] - 2026-12-05
 

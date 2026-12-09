@@ -1,4 +1,5 @@
-import type { Act, AtrHash, Binding as LcpBinding, Json, Presented as LcpPresented, Refusal } from "@integraledger/lcp";
+import type { Act, Binding as LcpBinding, Presented as LcpPresented } from "@integraledger/lcp";
+import type { AtrHash, Json, Refusal } from "@integraledger/lcp/core";
 import type { AptosUnsigned } from "@integraledger/lcp/aptos";
 import type { AvmUnsigned } from "@integraledger/lcp/avm";
 import type { TapUnsigned, VicUnsigned, ViCheckoutUnsigned, ViUnsigned } from "@integraledger/lcp/card";

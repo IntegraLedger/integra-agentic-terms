@@ -15,6 +15,11 @@ shows each call before and after.
   `summary-missing`: the `summary` names `asset` `CUR:issuer`, the currency code and its issuer, and `amount` the value
   as a decimal.
 
+### Changed
+
+- The server imports from `@integraledger/lcp`'s root only `BINDINGS` and `LEGAL_CONTEXT_META`, which 0.7.0 exports
+  there alone, and `hashEquals` and the type `Json` from `@integraledger/lcp/core`.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added

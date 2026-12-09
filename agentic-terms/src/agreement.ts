@@ -12,8 +12,8 @@
  * whole exchange by the paid option's `maxTimeoutSeconds` + 180 seconds; no second agreement payment is signed, and
  * every decline after it was sent carries it as `moved`. A caller's `signal` ends the exchange at its next step.
  */
+import { BINDINGS, servesOf } from "@integraledger/lcp";
 import {
-  BINDINGS,
   canonicalJson,
   fromBase64,
   hash,
@@ -21,11 +21,10 @@ import {
   isHttpsLink,
   isOtherSchemeLink,
   parseJson,
-  servesOf,
   toBase64,
   type AtrHash,
   type Refusal,
-} from "@integraledger/lcp";
+} from "@integraledger/lcp/core";
 import { network as mppNetwork, parseChallenges, read as mppRead, type MppChallenge } from "@integraledger/lcp/mpp";
 import type { PaymentRequired, PaymentRequirements } from "@integraledger/lcp/x402";
 import type { Approval } from "./checks.js";
