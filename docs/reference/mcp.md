@@ -3,7 +3,7 @@ title: MCP tools and skill
 description: Every tool of @integraledger/terms-mcp, with its arguments, results and annotations, and the skill that ships with it.
 ---
 
-`@integraledger/terms-mcp` exports `createBuyerServer`, `BINDINGS` and the type `Floors`, and ships the binary
+`@integraledger/terms-mcp` exports `createBuyerServer` and the type `Floors`, and ships the binary
 `terms-mcp` and the skill `confirming-the-atr-hash-before-paying`.
 
 ## `createBuyerServer(options)`
@@ -19,7 +19,8 @@ version being the package's.
 | `ceilings` | no | The raised ceilings, of `@integraledger/terms`'s `Ceilings` form: a pairing id mapped to seconds, or to `"no-end"`. The server passes them to the gate on every call. No tool input raises a ceiling. |
 | `floors` | no | `Floors`, `(pairing, network) => inputs \| undefined`, or a promise of either: the floor inputs a rail's payment service serves for the pairing on the account's CAIP-2 network, read by the host from that service. The server sets them in the `inputs` it passes `atr_confirm`'s and `atr_transact`'s gate, over the tool's own. A `floors` that throws or rejects gives no floor. The server drops from a tool's `inputs` every floor input the gate's `FLOOR_INPUTS` names for the pairing (`minValiditySeconds` for `x402/exact/eip155/gateway-batched`; `sourceNetwork`, `burnIntentExpirationHeight` and `withdrawalDelay` for `mpp/charge/usdc/gateway`), so without `floors` the gate declines `floor-missing`. |
 
-`BINDINGS` is every pairing the tools accept: the bindings of `@integraledger/lcp`.
+The tools accept every pairing of `@integraledger/lcp`, by its id: the server holds each binding itself. It pays an
+agreement with lcp's x402 pairings, in that package's order.
 
 The binary `terms-mcp` serves `createBuyerServer` over stdio with no signer, and with a `fetch` of its own over
 `node:https` that connects only to public addresses:
@@ -260,10 +261,11 @@ word alone: the gate made no agreement payment and read none, and marks it `unpa
 
 Once the agreement payment is sent, every decline of `atr_transact` or `atr_agree` carries it as `moved`:
 `agreement-pending` where it may settle yet, and `agreement-failed` where the agreement URL answered otherwise. Either
-way it has left the wallet. To collect the receipt, call the same tool again without `approved`: the
-gate asks the agreement URL unpaid and goes on once it answers `200` with the receipt, or declines `agreement-pending`
-again while it answers `202`, signing nothing. Never call again with `approved` for the same agreement: every call with
-`approved` signs and sends a new agreement payment.
+way it has left the wallet. The exchange's time bound ends that one call, and nothing else. To collect the receipt,
+call the same tool again without `approved`, at any time and as often as needed, with no clock of your own: while the
+agreement URL answers the unpaid request `202`, the gate signs nothing and declines `agreement-pending`, and once it
+answers `200` with the receipt, the call goes on. Never call again with `approved` for the same agreement: every call
+with `approved` signs and sends a new agreement payment.
 
 A client's `notifications/cancelled` for an `atr_transact` or `atr_agree` call ends its agreement exchange, as the
 library's `signal` does.

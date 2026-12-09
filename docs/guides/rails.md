@@ -208,7 +208,8 @@ agreement payment are done, and the protocol's own flow completes the payment.
 
 With `transact`, every pairing at coverage `none` pays the seller's agreement URL first, once the buyer's agent and
 your approver have approved that payment, on any network or on the payment's own network as the pairing's
-`agreementOn` says. `confirm` and `finish` neither pay nor check the agreement; only
+`agreementOn` says, with one of the x402 pairings you give it in `agreementPairings` (in Python
+`agreement_pairings=`). `confirm` and `finish` neither pay nor check the agreement; only
 `transact` and `agree` do (see [driving the steps yourself](./agreement-payments.md#driving-the-steps-yourself)). The
 [pairings reference](../reference/pairings.md) marks these pairings, and the
 [agreement payments guide](./agreement-payments.md) describes the exchange. The agreement payment's build reads the

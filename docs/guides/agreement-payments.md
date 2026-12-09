@@ -65,8 +65,14 @@ sequenceDiagram
      of them there, and a later call finds the agreement recorded (the `200` above) and pays the charge.
    - anything else: `agreement-failed`.
 3. **Choose the option.** The gate reads the request's options in document order and takes the first one your signer
-   can pay with an x402 pairing at coverage `full` whose registry data holds an agreement form (`agreement`), and that
-   the payment's pairing admits by its `agreementOn`: any network, or only the payment's own. The gate pays an
+   can pay with one of the agreement pairings you give, at coverage `full` and with an agreement form in its registry
+   data (`agreement`), and that the payment's pairing admits by its `agreementOn`: any network, or only the payment's
+   own. The agreement pairings are `agreementPairings` in the options of `transact` and `agree` (in Python
+   `agreement_pairings=`): the bindings of the x402 pairings the agreement may be paid with, which you import from the
+   protocol package's entry points, such as `exactEip3009` from `@integraledger/lcp/x402`. An option's pairing is the
+   first of them, in the order given, whose read accepts the request holding only that option. The gate does not read
+   the protocol package's `BINDINGS`, so your bundle holds only the pairings you import. `agree` requires them;
+   `transact` without them pays no x402 agreement option, and declines `no-payable-option` here. The gate pays an
    agreement only through an x402 pairing, those marked `yes` or `only` under "Pays an agreement" in the
    [pairings reference](../reference/pairings.md); an MPP pairing whose registry data holds an agreement form reads
    `no` there, and is paid as an agreement only by your own MPP client (below). An
@@ -102,10 +108,11 @@ sequenceDiagram
    spaces, tabs, CRs and LFs aside, at least 1; 2 when absent or in any other form, an HTTP-date included) and sends
    **the same payment** again. After a `5xx` or a timeout it does the same after 2 seconds.
    Each paid request has a deadline of the option's `maxTimeoutSeconds` (at most 120) plus 70 seconds; the whole
-   exchange ends at `maxTimeoutSeconds` plus 180 seconds, with `agreement-pending`. Any other answer, a redirect
-   included, is `agreement-failed`. Within one call the gate never signs a second agreement payment; every call with
-   `approved` signs a new one (see [Once the agreement payment is sent](#once-the-agreement-payment-is-sent)). A
-   `200` is the receipt:
+   exchange ends at `maxTimeoutSeconds` plus 180 seconds, with `agreement-pending`. That bound ends this one attempt
+   and nothing else: the payment may settle yet, and a later call without `approved` collects its receipt. Any other
+   answer, a redirect included, is `agreement-failed`. Within one call the gate never signs a second agreement
+   payment; every call with `approved` signs a new one (see
+   [Once the agreement payment is sent](#once-the-agreement-payment-is-sent)). A `200` is the receipt:
 
 ```json
 {
@@ -144,14 +151,15 @@ usual.
 ## Once the agreement payment is sent
 
 Once the agreement payment is sent, every decline carries it as `moved`. A decline `agreement-pending` means the
-agreement URL has not recorded the payment in time (a `202`, a `5xx` or a timeout until the exchange's bound), or your
-`signal` ended the wait, and it may settle yet. A decline `agreement-failed` means the agreement URL answered the paid
-request with a redirect, another status, or a `200` that is not a receipt for H; the payment has left your wallet all
-the same. Either way, to collect the receipt, call again without `approved`: the gate asks the agreement URL unpaid and
-goes on once it answers `200` with the receipt, or declines `agreement-pending` again while it answers `202`, signing
-nothing. A `402` returns the agreement payment for approval again, and whether to pay a second time is your agent's
-decision. Never call again with `approved` for the same agreement: every call with `approved` signs and sends a new
-agreement payment.
+agreement URL has not recorded the payment within this call (a `202`, a `5xx` or a timeout until the exchange's bound),
+or your `signal` ended the wait, and it may settle yet: the bound ends that one attempt, and nothing else. A decline
+`agreement-failed` means the agreement URL answered the paid request with a redirect, another status, or a `200` that
+is not a receipt for H; the payment has left your wallet all the same. Either way, to collect the receipt, call again
+without `approved`, at any time and as often as needed, with no clock of your own: while the agreement URL answers the
+unpaid request `202`, the gate signs nothing and declines `agreement-pending`, and once it answers `200` with the
+receipt, the call goes on. A `402` returns the agreement payment for approval again, and whether to pay a second time
+is your agent's decision. Never call again with `approved` for the same agreement: every call with `approved` signs and
+sends a new agreement payment.
 
 ## Paid after its agreement
 
@@ -177,8 +185,9 @@ name for each binding slot that holds charge options, `x402/<i>` (`accepts`), `m
    pairing pays for your account, a CAIP-10 account: on `card` the option of the pairing's `scheme`, on `acp` its
    handler option, on `ap2` and `ucp` a checkout (on a booking pairing a booking), on `ack` a payment option on your
    account's network; checks 9 to 11 are left to the call that pays it;
-3. pays that agreement option as soon as your approver approves it with `act` `"agreement"`, without returning it to
-   your agent first, and waits for its receipt as above. On
+3. pays that agreement option, through the first of your `agreementPairings` whose read accepts it, as soon as your
+   approver approves it with `act` `"agreement"`, without returning it to your agent first, and waits for its receipt
+   as above. On
    MPP, it follows the agreement URL the agreement challenges carry and reads that resource's one `402`, its
    `PAYMENT-REQUIRED` and every `WWW-Authenticate: Payment` challenge, in the seller's order, and pays an x402
    agreement option there exactly as on x402; where it offers only MPP agreement challenges, it signs nothing and
@@ -212,11 +221,12 @@ charge.
 The seller offers an ERC-7710 payment, whose signed form does not carry H, and names an agreement URL beside the link.
 The seller builds the agreement URL from a random token, as it builds the link, not from H: unpaid, the agreement URL
 answers with a challenge that advertises the link. A delegation signs no end, so the caller raises that pairing's
-ceiling to `"no-end"`. A local stand-in plays the seller and the agreement URL:
+ceiling to `"no-end"`. The caller pays the agreement with `x402/exact/eip155/eip3009`, the one agreement pairing it
+imports. A local stand-in plays the seller and the agreement URL:
 
 ```ts
 import { transact, type Fetch, type Signature, type Signer, type SigningRequest, type ToSign } from "@integraledger/terms";
-import { exactErc7710 } from "@integraledger/lcp/x402";
+import { exactEip3009, exactErc7710 } from "@integraledger/lcp/x402";
 import { privateKeyToAccount } from "viem/accounts";
 
 const atr = new TextEncoder().encode(
@@ -290,6 +300,8 @@ const options = {
   },
   // A delegation signs no end: admit it for this pairing.
   ceilings: { "x402/exact/eip155/erc7710": "no-end" },
+  // The x402 pairings the agreement may be paid with, tried in this order.
+  agreementPairings: [exactEip3009],
 } as const;
 
 // The first call returns the agreement payment for approval, and signs nothing.
@@ -326,20 +338,24 @@ and asked about and requested the ERC-7710 delegation only after the receipt.
 
 ## Driving the steps yourself
 
-`agree(bytes, url, signer, fetch, { approved, inputs, ceilings, signal, chosen })` runs steps 2 to 6 without step 5's
-approval, for an agent that confirms with `confirm` and finishes with `finish`. It holds the agreement payment to its
-own pairing's ceiling, `ceilings` raising it, and hands a wallet that picks its expiry the latest deadline it may sign,
-as step 5 does, and calls no approver: showing the agreement payment before it is approved is then your step. Use
-`transact` where you want the gate to ask your approver too. `confirm` and `finish` neither pay nor check the agreement; only `transact` and `agree` do.
-When `chosen.agreement` is set, the pairing's payment is not itself a public proof of H: do not sign yet. Call
-`agree(bytes, chosen.agreement, signer, fetch, { chosen })`, have your agent approve the `approve` it returns, call
-`agree` again with `{ approved, chosen }`, and sign `request` only with its `receipt` in hand. Given `chosen`, the
-charge the agreement is for, exactly as `confirm` returned it, `agree` pays only an agreement option that charge's
-pairing admits by its `agreementOn`:
+`agree(bytes, url, signer, fetch, { agreementPairings, approved, inputs, ceilings, signal, chosen, charge })` runs
+steps 2 to 6 without step 5's approval, for an agent that confirms with `confirm` and finishes with `finish`.
+`agreementPairings` is required: the x402 pairings the agreement may be paid with, as in step 3. It holds the
+agreement payment to its own pairing's ceiling, `ceilings` raising it, and hands a wallet that picks its expiry the
+latest deadline it may sign, as step 5 does, and calls no approver: showing the agreement payment before it is approved
+is then your step. Use `transact` where you want the gate to ask your approver too. `confirm` and `finish` neither pay
+nor check the agreement; only `transact` and `agree` do. When `chosen.agreement` is set, the pairing's payment is not
+itself a public proof of H: do not sign yet. Call
+`agree(bytes, chosen.agreement, signer, fetch, { agreementPairings, chosen, charge: binding })`, have your agent
+approve the `approve` it returns, call `agree` again with `{ agreementPairings, approved, chosen, charge: binding }`,
+and sign `request` only with its `receipt` in hand. Given `chosen`, the charge the agreement is for, exactly as
+`confirm` returned it, and `charge`, the binding you passed `confirm`, which is given with `chosen` and only with it,
+`agree` pays only an agreement option that charge's pairing admits by its `agreementOn`:
 
 1. `confirm` returns `chosen.agreement`, the URL, beside the request. Do not sign the request yet.
-2. Call `agree` with `confirmed.bytes`, that URL and your signer. It returns `{ approve, bytes, h }` and signs nothing,
-   or `{ receipt }`, its `unpaid` `true`, where the agreement URL answers the unpaid request with a receipt, or, where the agreement URL offers only MPP agreement
+2. Call `agree` with `confirmed.bytes`, that URL, your signer, your agreement pairings, and `chosen` with its binding
+   as `charge`. It returns `{ approve, bytes, h }` and signs nothing, or `{ receipt }`, its `unpaid` `true`, where the
+   agreement URL answers the unpaid request with a receipt, or, where the agreement URL offers only MPP agreement
    challenges, `{ agreementChallenges, bytes, h }`, signing nothing, for your own MPP client to pay there.
 3. Once your agent approves it, call `agree` again with `approved: approve`. It returns `{ receipt }`.
 4. Only with the receipt in hand, sign `confirmed.request` and call `finish`. `finish` takes no receipt: it completes

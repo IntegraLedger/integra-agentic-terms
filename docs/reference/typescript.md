@@ -66,10 +66,15 @@ payment for the agent to approve, with nothing signed. With `options.approved`, 
 unchanged, that payment is signed and paid as `agree` pays it, and the payment for the resource is signed only with the
 agreement's receipt in hand. On a decline before the signer, the signer is never called. `signed` is `null` when the
 pairing gives the buyer nothing to sign. `agreement` is the agreement's receipt, where the pairing needs one; `landed`
-where `finish` gives one. `options.signal` ends the agreement exchange. `options.chosen`, the payment `confirm` chose,
-unchanged, makes `transact` build that exact request rather than choose anew. Options that are not an object holding a
-function `approver` and an object `resourceRequest`, or that hold a member other than `inputs`, `ceilings`,
-`legalContext`, `agreementSigner`, `approved`, `signal` and `chosen`, or one of the wrong kind, and a `signer` or
+where `finish` gives one. `options.agreementPairings` are the x402 pairings an agreement payment may be paid with, as
+`agree` takes them: the bindings the caller imports from the protocol package's entry points, tried in the order
+given. They are read where the pairing paid is paid after its agreement, or the first response offers the agreement
+first; absent, no x402 agreement option is payable, and such a payment is declined: `no-payable-option` where the
+agreement URL offers x402 options.
+`options.signal` ends the agreement exchange. `options.chosen`, the payment `confirm` chose, unchanged, makes
+`transact` build that exact request rather than choose anew. Options that are not an object holding a function
+`approver` and an object `resourceRequest`, or that hold a member other than `inputs`, `ceilings`, `legalContext`,
+`agreementSigner`, `agreementPairings`, `approved`, `signal` and `chosen`, or one of the wrong kind, and a `signer` or
 `agreementSigner` whose `account` is not a string, are declined `no-payable-option` with `<namespace>/input-malformed`
 before any fetch.
 
@@ -121,8 +126,9 @@ charge's options and commits to the charge's request. Options that are not an ob
 
 `confirm` and `finish` neither pay nor check the agreement; only `transact` and `agree` do. When `chosen.agreement` is
 set, the pairing's payment is not itself a public proof of H: do not sign yet. Call
-`agree(bytes, chosen.agreement, signer, fetch, { chosen })`, have your agent approve the `approve` it returns, call
-`agree` again with `{ approved, chosen }`, and sign `request` only with its `receipt` in hand.
+`agree(bytes, chosen.agreement, signer, fetch, { agreementPairings, chosen, charge: binding })`, have your agent approve
+the `approve` it returns, call `agree` again with `{ agreementPairings, approved, chosen, charge: binding }`, and sign
+`request` only with its `receipt` in hand.
 
 ### `finish`
 
@@ -193,7 +199,7 @@ declare function agree(
   url: string,
   signer: Signer,
   fetch: Fetch,
-  options?: AgreeOptions,
+  options: AgreeOptions,
 ): Promise<ToApprove | AgreementChallenges | { receipt: AgreementReceipt } | Declined>;
 ```
 
@@ -206,16 +212,22 @@ returns the receipt once recorded. Before anything is fetched or signed, an appr
 whose `required` the protocol package's read refuses for its version, its legal context or agreement URL, or an
 `accepts` that is not a list of at most 32 entries holding an option is declined `offer-unreadable` with the read's
 code, as the unpaid request is, and one whose `option` is not one of `required.accepts`, compared by RFC 8785 form, is
-declined `offer-unreadable` with `x402/option-not-in-document`. The option paid is the first, in document order, that
-`signer` can pay with an x402 pairing whose registry data lets its payment be an agreement (`agreement`; the
-[pairings reference](./pairings.md) marks these `yes` or `only`) and, given `options.chosen`, the charge the agreement is
-for, exactly as `confirm` returned it, that the charge's pairing admits by its `agreementOn`. `options.inputs` are the
-buyer's own chain values; `options.signal` ends the exchange. `agree` takes no approver: a request it has no summary
-for is declined `summary-missing`, and one payable past the ceiling `past-ceiling` or `no-end`, before it is signed,
-and a wallet that picks its expiry is handed the latest deadline it may sign.
-Options holding anything but `approved`, `inputs`, `ceilings`, `signal` and `chosen`, or a member of the wrong kind,
-and a `signer` whose `account` is not a string, are declined before any fetch.
-See [agreement payments](../guides/agreement-payments.md).
+declined `offer-unreadable` with `x402/option-not-in-document`. `options.agreementPairings`, required, are the x402
+pairings the agreement may be paid with: the bindings the caller imports from the protocol package's entry points, such
+as `exactEip3009` from `@integraledger/lcp/x402`, so that a buyer's bundle holds only these. An option's pairing is the
+first of them, in the order given, whose read accepts the payment request holding only that option. The option paid is
+the first, in document order, that `signer` can pay with such a pairing whose registry data lets its payment be an
+agreement (`agreement`; the [pairings reference](./pairings.md) marks these `yes` or `only`) and, given
+`options.chosen`, the charge the agreement is for, exactly as `confirm` returned it, with `options.charge`, the binding
+it was chosen through, that the charge's pairing admits by its `agreementOn`. `options.inputs` are the buyer's own
+chain values; `options.signal` ends the exchange. `agree` takes no approver: a request it has no summary for is
+declined `summary-missing`, and one payable past the ceiling `past-ceiling` or `no-end`, before it is signed, and a
+wallet that picks its expiry is handed the latest deadline it may sign. Options holding anything but
+`agreementPairings`, `approved`, `inputs`, `ceilings`, `signal`, `chosen` and `charge`, options without
+`agreementPairings` or whose `agreementPairings` is not a list of bindings of x402 pairings the gate has a buyer piece
+for, a `chosen` without a `charge` that is the binding of the pairing it names, a `charge` without `chosen`, or a member
+of the wrong kind, and a `signer` whose `account` is not a string, are declined `no-payable-option` with
+`x402/input-malformed` before any fetch. See [agreement payments](../guides/agreement-payments.md).
 
 The receipt is the agreement URL's statement: the gate checks its form and that its `atrHash` is H, and does not look
 up the transaction it names. `AgreementReceipt` is `{ atrHash, agreed, network, transaction, unpaid? }`: `unpaid` is
@@ -223,12 +235,14 @@ up the transaction it names. `AgreementReceipt` is `{ atrHash, agreed, network, 
 read none; a receipt answered to the paid request has no `unpaid`.
 
 Once the agreement payment is sent, every decline carries it as `moved`. The code is `agreement-pending` where it may
-settle yet: a `202`, a `5xx` or a timeout until the exchange's bound, or your `signal`. It is `agreement-failed` where
+settle yet: a `202`, a `5xx` or a timeout until the exchange's bound, or your `signal`. The bound on the exchange is
+one attempt, and ends nothing: the agreement payment, kept as `moved`, may settle yet. It is `agreement-failed` where
 the agreement URL answered with a redirect, another status, or a `200` that is not a receipt for H. Either way, keep
-`moved`, and call again without `approved` to learn whether it is recorded: the gate asks the agreement URL unpaid and
-goes on once it answers `200` with the receipt, or declines `agreement-pending` again while it answers `202`, signing
-nothing. Never call again with `approved` for the same agreement: every call with `approved` signs and sends a new
-agreement payment.
+`moved`, and call again without `approved` to learn whether it is recorded, at any time and as often as needed, with no
+clock of your own: while the agreement URL answers the unpaid request `202`, an agreement payment for this ATR
+settling, the call declines `agreement-pending` and signs nothing, and once it answers `200` it returns the receipt.
+Never call again with `approved` for the same agreement: every call with `approved` signs and sends a new agreement
+payment.
 
 ### `openChannel`
 
@@ -311,10 +325,10 @@ amount signed in the channel.
 | `SigningRequest` | What a signer is handed: the union of every request kind. See [signers](../guides/signers.md). |
 | `Signature` | The signer's answer, as JSON, in the form [signers](../guides/signers.md) names for its kind; a list, in order, for `batch`. |
 | `Inputs` | `{ readonly [k: string]: Json }`: the buyer's own values a build needs. |
-| `TransactOptions` | `{ approver: Approver; resourceRequest: ResourceRequest; inputs?: Inputs; ceilings?: Ceilings; legalContext?: string; agreementSigner?: Signer; approved?: AgreementPayment; signal?: AbortSignal; chosen?: Chosen }`. |
+| `TransactOptions` | `{ approver: Approver; resourceRequest: ResourceRequest; inputs?: Inputs; ceilings?: Ceilings; legalContext?: string; agreementSigner?: Signer; agreementPairings?: readonly Binding[]; approved?: AgreementPayment; signal?: AbortSignal; chosen?: Chosen }`. |
 | `ConfirmOptions` | `{ resourceRequest: ResourceRequest; inputs?: Inputs; ceilings?: Ceilings }`. |
 | `FinishOptions` | `{ ceilings?: Ceilings }`. |
-| `AgreeOptions` | `{ approved?: AgreementPayment; inputs?: Inputs; signal?: AbortSignal; chosen?: Chosen }`. |
+| `AgreeOptions` | `{ agreementPairings: readonly Binding[]; approved?: AgreementPayment; inputs?: Inputs; ceilings?: Ceilings; signal?: AbortSignal; chosen?: Chosen; charge?: Binding }`: `charge`, the binding `chosen` was chosen through, is given with `chosen` and only with it. |
 | `Approver` | `(toSign: ToSign) => boolean \| Promise<boolean>`: approves only by answering `true`. |
 | `ToSign` | `{ act: "payment" \| "agreement" \| "close"; pairing: string; request: SigningRequest; summary: Summary; step: SigningStep }`: `"close"` only from `within`, for a channel's close. |
 | `SigningStep` | `{ index: number; count: number }`: which signing of the payment, from 0, of the number the pairing's payment takes. |
@@ -350,7 +364,7 @@ amount signed in the channel.
 | `FLOOR_INPUTS` | `ReadonlyMap<string, readonly string[]>`: each pairing whose rail has a served floor, with the names of its floor inputs |
 | Agreement URL, unpaid request | 10 seconds |
 | Agreement URL, each paid request | `min(maxTimeoutSeconds, 120) + 70` seconds |
-| Agreement exchange, whole | `maxTimeoutSeconds + 180` seconds, of the option paid |
+| Agreement exchange, whole | `maxTimeoutSeconds + 180` seconds, of the option paid: one attempt, after which a call without `approved` asks again |
 | Agreement option's `maxTimeoutSeconds` | a JSON number with an integral value, from 1 to 2<sup>53</sup> − 1 |
 | Agreement receipt | at most 64 KiB |
 | Agreement retry after `202` | `Retry-After` seconds, one to nine digits, at least 1; 2 when absent or in any other form, an HTTP-date included |

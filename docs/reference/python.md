@@ -11,11 +11,11 @@ raise.
 
 | Function | Signature | Returns |
 | --- | --- | --- |
-| `transact` | `async transact(doc, binding, signer, fetch, *, approver, resource_request, inputs=None, ceilings=None, legal_context=None, agreement_signer=None, approved=None, signal=None, chosen=None)` | `Transacted \| ToApprove \| AgreementChallenges \| ToReturn \| Declined` |
+| `transact` | `async transact(doc, binding, signer, fetch, *, approver, resource_request, inputs=None, ceilings=None, legal_context=None, agreement_signer=None, agreement_pairings=None, approved=None, signal=None, chosen=None)` | `Transacted \| ToApprove \| AgreementChallenges \| ToReturn \| Declined` |
 | `confirm` | `async confirm(doc, binding, account, fetch, *, resource_request, inputs=None, ceilings=None, act="payment")` | `Confirmed \| Declined` |
 | `finish` | `finish(atr_bytes, chosen, signature, binding, *, ceilings=None, act="payment")` | `Finished \| Next \| Declined` |
 | `check` | `check(atr_bytes, presented, binding, landed=None, act="payment")` | `Checked \| Declined` |
-| `agree` | `async agree(atr_bytes, url, signer, fetch, *, approved=None, inputs=None, ceilings=None, signal=None, chosen=None)` | `ToApprove \| AgreementChallenges \| Agreed \| Declined` |
+| `agree` | `async agree(atr_bytes, url, signer, fetch, *, agreement_pairings, approved=None, inputs=None, ceilings=None, signal=None, chosen=None, charge=None)` | `ToApprove \| AgreementChallenges \| Agreed \| Declined` |
 | `open_channel` | `open_channel(atr_bytes, opened, binding, landed=None)` | `ChannelHold \| Declined` |
 | `within` | `async within(doc, hold, binding, signer, refund=None, inputs=None, approver=None)` | `Within \| Declined` |
 | `record_charge` | `record_charge(hold, charged_cumulative_amount)` | `ChannelHold \| Declined` |
@@ -34,7 +34,11 @@ full. `approved` is the `AgreementPayment` a previous call returned in `ToApprov
 `approver` is `Callable[[ToSign], bool | Awaitable[bool]]`, and approves only by answering `True`; `resource_request`
 is an `HttpRequest` (`{"method", "target", "body", "headers"?}`, `target` in origin form, the path and query starting
 with `/`, and `body` as `bytes`) or a `ToolCall` (`{"name", "arguments"?}`); `ceilings` maps a pairing id to an `int`
-of seconds, never a `bool`, or to `"no-end"`; `chosen` is `Confirmed.chosen`, unchanged; the `act` of `confirm`,
+of seconds, never a `bool`, or to `"no-end"`; `agreement_pairings` is a list or tuple of this package's x402 bindings
+the agreement may be paid with, such as `X402_EXACT_EIP155_EIP3009`, tried in the order given, required by `agree`, and
+in `transact` read where the pairing is paid after its agreement or the first response offers the agreement first, no
+x402 agreement option being payable without it; `chosen` is `Confirmed.chosen`, unchanged, and `agree`'s `charge` the
+binding it was chosen through, given with `chosen` and only with it; the `act` of `confirm`,
 `finish` and `check` is `"agreement"` for an agreement payment and `"payment"`, the default, for any other: `confirm`
 given `act="agreement"` builds the agreement payment an agreement URL's payment request asks for, as `agree` does, and
 returns it with `chosen.act` `"agreement"`, which `finish` rebuilds as the agreement payment; a pairing whose payment
@@ -42,7 +46,8 @@ cannot be an agreement is declined `no-payable-option`.
 
 `signal` is an `asyncio.Event`: setting it ends the agreement exchange as aborting the `AbortSignal` does in
 TypeScript. Before the agreement payment is sent, the call declines `agreement-failed` and nothing was signed or sent;
-after, it declines `agreement-pending` with the payment as `moved`. Cancelling the task instead raises
+after, it declines `agreement-pending` with the payment as `moved`, and a call without `approved`, at any time and as
+often as needed, collects its receipt once the agreement URL answers `200`. Cancelling the task instead raises
 `asyncio.CancelledError`, as asyncio does, and a payment already sent is then not returned; the signal keeps it.
 
 ## Results

@@ -79,11 +79,14 @@ A signer that raises is a `Declined("signer-failed", …)`.
 ## The flows
 
 - **One call:** `await transact(doc, binding, signer, client, approver=…, resource_request=…, inputs=…)`. Each signing
-  is asked of `approver` first. Where the pairing needs an agreement payment, the call returns `ToApprove` and signs
-  nothing; once your agent approves `result.approve`, call again with `approved=result.approve`. Where the seller offers
-  the agreement alone, it returns `ToReturn` once the agreement is paid. Where the agreement URL offers only MPP
-  agreement challenges, it returns `AgreementChallenges` and signs nothing. Given `chosen=confirmed.chosen`, it builds
-  the exact request `confirm` returned.
+  is asked of `approver` first. Where the pairing needs an agreement payment, give `agreement_pairings=…`, a list or
+  tuple of this package's x402 bindings the agreement may be paid with, such as `X402_EXACT_EIP155_EIP3009`, tried in
+  the order given; without it, no x402 agreement option is payable, and the call declines `no-payable-option` where
+  the agreement URL offers x402 options. The call returns `ToApprove` and signs nothing; once your agent approves
+  `result.approve`, call again with `approved=result.approve`. Where the seller offers the agreement alone, it returns
+  `ToReturn` once the agreement is paid. Where the agreement URL offers only MPP agreement challenges, it returns
+  `AgreementChallenges` and signs nothing. Given `chosen=confirmed.chosen`, it builds the exact request `confirm`
+  returned.
 - **Two calls:** `await confirm(doc, binding, account, client, resource_request=…, inputs=…)`, which returns the request
   with its `summary` and calls no approver, then your signer, then `finish(atr_bytes, chosen, signature, binding)`,
   which returns `Finished` with the payment to send, or, for a payment signed in steps, `Next(next, summary, h)` for
@@ -92,10 +95,12 @@ A signer that raises is a `Declined("signer-failed", …)`.
 - **Later:** `check(atr_bytes, presented, binding, landed=…, act=…)`, `act` being `"agreement"` for an agreement
   payment. The caller passes as `landed` only the receipt its own
   reader read for the payment, as `finish` or `transact` returned it, never a value another party sent.
-- **Agreement:** `await agree(atr_bytes, url, signer, client, chosen=…)` returns `ToApprove` (or `AgreementChallenges`,
-  where the agreement URL offers only MPP agreement challenges), signing nothing; once your
-  agent approves it, `await agree(atr_bytes, url, signer, client, approved=…, chosen=…)` holds it to its summary and
-  its pairing's ceiling (`ceilings=` raises it), pays it and returns `Agreed`.
+- **Agreement:** `await agree(atr_bytes, url, signer, client, agreement_pairings=…, chosen=…, charge=…)` returns
+  `ToApprove` (or `AgreementChallenges`, where the agreement URL offers only MPP agreement challenges), signing
+  nothing; once your agent approves it, `await agree(atr_bytes, url, signer, client, agreement_pairings=…,
+  approved=…, chosen=…, charge=…)` holds it to its summary and its pairing's ceiling (`ceilings=` raises it), pays it
+  and returns `Agreed`. `agreement_pairings` is required, as in `transact`; `charge` is the binding `chosen` was chosen
+  through, given with `chosen` and only with it.
 - **Channels:** `open_channel(atr_bytes, opened, binding, landed=…)`, `await within(doc, hold, binding, signer)`,
   `record_charge(hold, charged)`. The caller passes as `landed` only the receipt its own reader read for the opening,
   as `transact` returned it, never a value another party sent.

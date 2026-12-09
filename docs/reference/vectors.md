@@ -52,7 +52,7 @@ document `D` advertising `hash(A)`, the published Anvil development key as the p
 | B22 | A link of 2,049 UTF-16 code units and 2,048 code points: `offer-unreadable` (`x402/legal-context-malformed`), before any fetch. The bound counts UTF-16 code units. |
 | BA1 | A pairing whose payment is not a public proof: the gate returns the agreement payment for approval (its `amount`, `asset`, `payTo` and `network`); once approved, the agreement is paid first (one signature), then the payment (one signature). |
 | BA2 | An agreement URL that advertises another hash: `hash-mismatch`, nothing signed, before any approval is asked. |
-| BA3 | An approved agreement that stays `202`: the same payment is re-sent every 2 seconds until `maxTimeoutSeconds` plus 180 seconds, then `agreement-pending`; the main payment is never signed. |
+| BA3 | An approved agreement that stays `202`: the same payment is re-sent every 2 seconds until `maxTimeoutSeconds` plus 180 seconds, then `agreement-pending`, which ends that attempt alone; the main payment is never signed. |
 | BA4 | An approved agreement answered by a receipt for another hash: `agreement-failed`; the main payment is never signed. |
 | BA5 | An `http://` agreement URL: `link-not-https`, with no fetch. |
 | BA6 | A pairing whose payment is itself a public proof ignores an agreement URL in the offer. |

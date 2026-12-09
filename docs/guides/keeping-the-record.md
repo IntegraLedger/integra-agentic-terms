@@ -112,8 +112,8 @@ agreement payment and then declined. `moved` holds the payment as signed, the AT
 
 - Keep all three, as you would keep a payment that succeeded.
 - For the payment for the resource, present `moved.signed` to the seller again rather than signing a new payment.
-- For an agreement payment, call again without `approved` to collect its receipt, never with `approved`: every call
-  with `approved` signs and sends a new agreement payment. See
+- For an agreement payment, call again without `approved` to collect its receipt, at any time and as often as needed,
+  never with `approved`: every call with `approved` signs and sends a new agreement payment. See
   [agreement payments](./agreement-payments.md#once-the-agreement-payment-is-sent).
 - Whether to deal with the seller another way is your principal's decision.
 

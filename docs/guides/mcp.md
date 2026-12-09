@@ -160,10 +160,11 @@ receipt is the agreement URL's statement: the tool checks its form (`agreed: tru
 
 Once the agreement payment is sent, every decline from `atr_agree` or `atr_transact` carries it as `moved`:
 `agreement-pending` where it may settle yet, and `agreement-failed` where the agreement URL answered otherwise. Either
-way it has left the wallet. To collect the receipt, call the same tool again without `approved`: the gate asks the
-agreement URL unpaid and goes on once it answers `200` with the receipt, or declines `agreement-pending` again while it
-answers `202`, signing nothing. Never call again with `approved` for the same agreement: every call with `approved`
-signs and sends a new agreement payment. See [agreement payments](./agreement-payments.md).
+way it has left the wallet. The exchange's time bound ends that one call, and nothing else. To collect the receipt,
+call the same tool again without `approved`, at any time and as often as needed, with no clock of your own: while the
+agreement URL answers the unpaid request `202`, the gate signs nothing and declines `agreement-pending`, and once it
+answers `200` with the receipt, the call goes on. Never call again with `approved` for the same agreement: every call
+with `approved` signs and sends a new agreement payment. See [agreement payments](./agreement-payments.md).
 
 ### Channels and sessions
 

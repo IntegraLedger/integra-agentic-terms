@@ -142,6 +142,7 @@ import { BINDINGS, isRefusal, pairingOf } from "@integraledger/lcp";
 import {
   decodePaymentRequired,
   encodeHeader,
+  exactEip3009,
   PAYMENT_REQUIRED,
   PAYMENT_SIGNATURE,
   type PaymentPayload,
@@ -170,6 +171,8 @@ const { pathname, search } = new URL(url);
 const result = await transact(offer, binding, signer, globalThis.fetch, {
   approver: yourPolicy,
   resourceRequest: { method: "GET", target: pathname + search, body: new Uint8Array() },
+  // The x402 pairings an agreement may be paid with, where the offer's pairing is paid after its agreement.
+  agreementPairings: [exactEip3009],
 });
 if ("decline" in result) throw new Error(`${result.decline.code}: ${result.decline.detail}`);
 if ("approve" in result || "charge" in result || "agreementChallenges" in result) {

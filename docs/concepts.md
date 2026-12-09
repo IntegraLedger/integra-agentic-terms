@@ -119,7 +119,8 @@ which agreement it can follow: one on any network, or one on its own network.
 
 Some payments are not a public proof of H: a card payment, a Stripe charge, a Lightning invoice, a checkout in which the
 buyer signs nothing. For these pairings, at coverage `none`, the seller's offer also names an **agreement URL**: an x402
-resource for the same H, paid with an x402 pairing at coverage `full`, usually for a nominal amount. The agreement
+resource for the same H, paid with an x402 pairing at coverage `full`, one of those the buyer gives the gate as its
+agreement pairings, usually for a nominal amount. The agreement
 payment is a payment like any other: `transact` returns it for the buyer's agent to approve, asks the approver about it
 as the act `agreement`, pays it once approved, waits for its receipt, and only then signs the main payment. Where the
 seller's first response offers the agreement alone (below), `transact` pays it as soon as the approver approves it,

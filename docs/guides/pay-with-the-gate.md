@@ -55,6 +55,8 @@ declare function yourPolicy(toSign: ToSign): Promise<boolean>; // your agent's d
 const result = await transact(offer, exactEip3009, signer, globalThis.fetch, {
   approver: (toSign) => yourPolicy(toSign),
   resourceRequest: request,
+  // The x402 pairings an agreement may be paid with, read only where the pairing is paid after its agreement.
+  agreementPairings: [exactEip3009],
 });
 if ("decline" in result) {
   console.error(result.decline.code, result.decline.detail);
@@ -91,6 +93,7 @@ called.
 | `ceilings` | The raised ceilings. |
 | `legalContext` | The first response's `Legal-Context` value as received (over MCP, its `_meta["com.integraledger.lcp/legal-context"]`), where it carried one. See [agreement payments](./agreement-payments.md#paid-after-its-agreement). |
 | `agreementSigner` | The signer that pays the agreement, where it differs from the one that pays the resource (for example a card payment whose agreement is paid from an EVM wallet). Without it, `signer` pays both. |
+| `agreementPairings` | The x402 pairings the agreement may be paid with: the bindings you import from the protocol package's entry points, such as `exactEip3009` from `@integraledger/lcp/x402`, tried in the order given. Read where the pairing is paid after its agreement, or the first response offers the agreement first. Without it, no x402 agreement option is payable, and such a payment is declined: `no-payable-option` where the agreement URL offers x402 options. See [agreement payments](./agreement-payments.md). |
 | `approved` | The agreement payment your agent approved, exactly as a previous call returned it in `approve`. See [agreement payments](./agreement-payments.md). |
 | `signal` | An `AbortSignal` that ends the agreement exchange. |
 | `chosen` | The payment `confirm` chose, unchanged: `transact` builds that exact request, the one your approver saw from `confirm`, rather than choosing anew with its clock and a new reference. |
@@ -350,11 +353,12 @@ never a value another party sent.
   present it again rather than signing a new one. See [keeping the record](./keeping-the-record.md).
 - **The agreement payment may settle yet.** Once the agreement payment is sent, every decline carries it as `moved`.
   The code is `agreement-pending` where it may settle yet: a `202`, a `5xx` or a timeout until the exchange's bound, or
-  your `signal`. It is `agreement-failed` where the agreement URL answered with a redirect, another status, or a `200`
-  that is not a receipt for H. Either way, keep `moved`, and call again without `approved` to learn whether it is
-  recorded: the gate asks the agreement URL unpaid and goes on once it answers `200` with the receipt, or declines
-  `agreement-pending` again while it answers `202`, signing nothing. Never call again with `approved` for the same
-  agreement: every call with `approved` signs and sends a new agreement payment.
+  your `signal`. The bound ends that one attempt, and nothing else. It is `agreement-failed` where the agreement URL
+  answered with a redirect, another status, or a `200` that is not a receipt for H. Either way, keep `moved`, and call
+  again without `approved` to learn whether it is recorded, at any time and as often as needed, with no clock of your
+  own: while the agreement URL answers the unpaid request `202`, the gate signs nothing and declines
+  `agreement-pending`, and once it answers `200` with the receipt, the call goes on. Never call again with `approved`
+  for the same agreement: every call with `approved` signs and sends a new agreement payment.
 - **Any other decline.** Nothing was sent, and nothing should be. The [declines reference](../reference/declines.md)
   says what each code means. Whether to deal with the seller another way is your principal's decision.
 
@@ -378,7 +382,8 @@ The Python gate has the same functions, with Python names and dataclass results:
 
 | TypeScript | Python |
 | --- | --- |
-| `transact(doc, binding, signer, fetch, { approver, resourceRequest, inputs, ceilings, legalContext, agreementSigner, approved, signal, chosen })` | `await transact(doc, binding, signer, client, approver=…, resource_request=…, inputs=…, ceilings=…, legal_context=…, agreement_signer=…, approved=…, signal=…, chosen=…)` |
+| `transact(doc, binding, signer, fetch, { approver, resourceRequest, inputs, ceilings, legalContext, agreementSigner, agreementPairings, approved, signal, chosen })` | `await transact(doc, binding, signer, client, approver=…, resource_request=…, inputs=…, ceilings=…, legal_context=…, agreement_signer=…, agreement_pairings=…, approved=…, signal=…, chosen=…)` |
+| `agree(bytes, url, signer, fetch, { agreementPairings, approved, inputs, ceilings, signal, chosen, charge })` | `await agree(atr_bytes, url, signer, client, agreement_pairings=…, approved=…, inputs=…, ceilings=…, signal=…, chosen=…, charge=…)` |
 | `confirm(doc, binding, account, fetch, { resourceRequest, inputs, ceilings })` | `await confirm(doc, binding, account, client, resource_request=…, inputs=…, ceilings=…)` |
 | `finish(bytes, chosen, signature, binding, { ceilings })` | `finish(atr_bytes, chosen, signature, binding, ceilings=…)` |
 | `check(bytes, presented, binding, landed?, act?)` | `check(atr_bytes, presented, binding, landed=None, act="payment")` |
