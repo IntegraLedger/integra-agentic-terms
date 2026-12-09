@@ -259,9 +259,9 @@ seller's option, so a request that grants more than the offer is shown granting 
 
 | Member | What it holds |
 | --- | --- |
-| `amount` or `maximum` | What the payee is paid, or the most the payee may charge (`upto`), in the asset's base units. |
+| `amount` or `maximum` | What the payee is paid, or the most the payee may charge (`upto`), in the asset's base units; an XRP Ledger issued currency's, which has none, is its value as a decimal. |
 | `payees` | Every payee, `{ account, amount }`. On an authorization and capture, the fee's payee too, with the most it may take of the maximum. |
-| `asset` | The asset, as the form names it. |
+| `asset` | The asset, as the form names it: on the XRP Ledger, `XRP`, or an issued currency as `CUR:issuer`, its code and its issuer. |
 | `network` | The CAIP-2 network, or `null` where the payment moves on no ledger (a card network, a fiat checkout). |
 | `validity` | `{ notBefore, notAfter, unit }`: from and until when the signed payment is payable, in Unix seconds or the chain's unit. |
 | `period`, `limitPerPeriod`, `end` | A recurring grant: a subscription's key authorization or a Spend Permission. |

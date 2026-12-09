@@ -399,6 +399,16 @@ def solana_batch(request: Mapping[str, Any], network: str | None = None, opened:
 
 # XRP in drops, as a Payment's Amount writes it: a decimal string.
 _DROPS = re.compile(r"0|[1-9][0-9]{0,18}")
+# A classic address: r, then base58 in the XRP Ledger's alphabet.
+_CLASSIC = re.compile(r"r[1-9A-HJ-NP-Za-km-z]{24,34}")
+# A standard currency code: three of the characters the XRP Ledger admits in one (xrpl.org, Currency Formats).
+_STANDARD = re.compile(r"[A-Za-z0-9?!@#$%^&*<>(){}\[\]|]{3}")
+# A nonstandard currency code: 160 bits, as 40 hex digits.
+_NONSTANDARD = re.compile(r"[0-9A-Fa-f]{40}")
+# A standard code's 160 bits, in upper-case hex: 12 zero bytes, the code's three characters, then 5 zero bytes.
+_STANDARD_BITS = re.compile(r"0{24}[0-9A-F]{6}0{10}")
+# An issued currency's value as a plain decimal: no sign, exponent or leading zero, and a fraction of digits.
+_VALUE = re.compile(r"(0|[1-9][0-9]*)(?:\.([0-9]+))?")
 # The members every transaction carries that grant nothing beyond what the summary states: identity, fee, memo.
 _COMMON = frozenset(
     {"TransactionType", "Flags", "Account", "Fee", "Sequence", "LastLedgerSequence", "NetworkID", "Memos", "SourceTag"}
@@ -430,23 +440,97 @@ def _xrpl_frame(tx: Mapping[str, Any], network: str | None, allowed: frozenset[s
     return net, Validity(not_before=None, not_after=str(tx["LastLedgerSequence"]), unit="ledger")
 
 
-_PAYMENT = frozenset({"Destination", "Amount", "DestinationTag", "InvoiceID", "TicketSequence"})
+_PAYMENT = frozenset({"Destination", "Amount", "SendMax", "DestinationTag", "InvoiceID", "TicketSequence"})
 _CHANNEL_CREATE = frozenset({"Destination", "Amount", "SettleDelay", "PublicKey", "CancelAfter"})
 
 
+def _currency_code(v: object) -> str | None:
+    """A currency code as the XRP Ledger names it (xrpl.org, Currency Formats; rippled's to_string): a standard code,
+    three of the characters it admits, other than XRP, as given; or a nonstandard code, 160 bits as 40 hex digits whose
+    first byte is not 0, in upper case. Hex digits whose first byte is 0 are a standard code's bits, named by that code,
+    or no code: XRP's 160 zero bits among them. None for anything else."""
+    if not isinstance(v, str):
+        return None
+    if _STANDARD.fullmatch(v) is not None:
+        return None if v == "XRP" else v
+    if _NONSTANDARD.fullmatch(v) is None:
+        return None
+    bits = v.upper()
+    if not bits.startswith("00"):
+        return bits
+    if _STANDARD_BITS.fullmatch(bits) is None:
+        return None
+    code = "".join(chr(int(bits[i : i + 2], 16)) for i in (24, 26, 28))
+    return code if _STANDARD.fullmatch(code) is not None and code != "XRP" else None
+
+
+def _issued_value(v: object) -> str | None:
+    """An issued currency's value, a plain decimal, as the XRP Ledger holds it: rippled's amount is a mantissa of 10^15
+    to 10^16 - 1 at an exponent of -96 to 80, so a positive value from 10^-81 to below 10^96 of at most 16 significant
+    digits is held exactly, and ripple-binary-codec refuses to encode any other. Written in canonical form: no fraction
+    that ends in 0, and no point without a fraction. None for zero, for a value the ledger cannot hold exactly, and for
+    a value in another form, such as with a sign or an exponent."""
+    m = _VALUE.fullmatch(v) if isinstance(v, str) else None
+    if m is None:
+        return None
+    whole = m.group(1)
+    fraction = (m.group(2) or "").rstrip("0")
+    if whole != "0":
+        top = len(whole) - 1
+        significant = len(whole.rstrip("0")) if fraction == "" else len(whole) + len(fraction)
+    else:
+        lead = len(fraction) - len(fraction.lstrip("0"))
+        if lead == len(fraction):
+            return None
+        top = -lead - 1
+        significant = len(fraction) - lead
+    if significant > 16 or top < -81 or top > 95:
+        return None
+    return whole if fraction == "" else f"{whole}.{fraction}"
+
+
+def _issued(v: object) -> tuple[str, str] | None:
+    """An issued currency's amount, an object of currency, issuer and value and no other member, as the XRP Ledger reads
+    it: the asset, CUR:issuer, the currency code as the ledger names it (_currency_code) and the issuer's classic
+    address, and the value (_issued_value). None for anything else."""
+    if not isinstance(v, Mapping) or len(v) != 3:
+        return None
+    code = _currency_code(v.get("currency"))
+    issuer = v.get("issuer")
+    value = _issued_value(v.get("value"))
+    if code is None or not isinstance(issuer, str) or _CLASSIC.fullmatch(issuer) is None or value is None:
+        return None
+    return f"{code}:{issuer}", value
+
+
+def _moved(tx: Mapping[str, Any]) -> tuple[str, str] | None:
+    """What a Payment moves to its Destination, as (amount, asset): XRP, an Amount in drops with no SendMax; or an
+    issued currency, an Amount with a SendMax equal to it, of the same asset and value, the most the payer is debited,
+    so that the payer pays the amount and no more, in that asset. None for anything else."""
+    amount = tx.get("Amount")
+    if isinstance(amount, str):
+        return (amount, "XRP") if "SendMax" not in tx and _DROPS.fullmatch(amount) is not None else None
+    paid, most = _issued(amount), _issued(tx.get("SendMax"))
+    if paid is None or most is None or paid != most:
+        return None
+    return paid[1], paid[0]
+
+
 def xrpl_payment(request: Mapping[str, Any], network: str | None = None, opened: object = None) -> Summary | None:
-    """xrpl-tx, a Payment of XRP: the amount and the one payee's part are Amount, in drops, the payee Destination;
-    InvoiceID and DestinationTag grant nothing more. An issued currency's Amount is a decimal value with no base unit,
-    and is not summarised. A transaction names its network only by NetworkID, which a network whose id is at most 1024
-    refuses, so without one its network is the signer's account's."""
+    """xrpl-tx, a Payment: the amount and the one payee's part are what it moves to Destination, the payee (_moved):
+    XRP in drops, or an issued currency's value, a decimal, the asset CUR:issuer, which names the issuer, so that one
+    issuer's currency is not shown as another's. InvoiceID and DestinationTag grant nothing more. A transaction names
+    its network only by NetworkID, which a network whose id is at most 1024 refuses, so without one its network is the
+    signer's account's."""
     tx = request.get("txJson")
     if request.get("kind") != "xrpl-tx" or not isinstance(tx, Mapping) or tx.get("TransactionType") != "Payment":
         return None
     frame = _xrpl_frame(tx, network, _PAYMENT)
-    amount, to = tx.get("Amount"), tx.get("Destination")
-    if frame is None or not isinstance(amount, str) or _DROPS.fullmatch(amount) is None or not isinstance(to, str):
+    paid, to = _moved(tx), tx.get("Destination")
+    if frame is None or paid is None or not isinstance(to, str):
         return None
-    return Summary(amount=amount, payees=(Payee(account=to, amount=amount),), asset="XRP", network=frame[0], validity=frame[1], atr=b"")
+    amount, asset = paid
+    return Summary(amount=amount, payees=(Payee(account=to, amount=amount),), asset=asset, network=frame[0], validity=frame[1], atr=b"")
 
 
 def xrpl_session_open(request: Mapping[str, Any], network: str | None = None, opened: object = None) -> Summary | None:

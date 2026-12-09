@@ -214,8 +214,9 @@ export interface Validity {
 
 /**
  * Every authority the signature grants, read from the request handed to the signer. Each integer is a decimal string,
- * each amount in the asset's base units, each time in Unix seconds but a `validity` whose `unit` names another. A
- * member the form does not have is absent; `payees`, `asset`, `network`, `validity` and `atr` are always present.
+ * each amount in the asset's base units, but an XRP Ledger issued currency's, which has none, its value as a decimal,
+ * and each time in Unix seconds but a `validity` whose `unit` names another. A member the form does not have is
+ * absent; `payees`, `asset`, `network`, `validity` and `atr` are always present.
  */
 export interface Summary {
   readonly amount?: string;

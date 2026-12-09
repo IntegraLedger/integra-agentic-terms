@@ -56,6 +56,31 @@ const claimBytes = (channel: string, drops: bigint) => {
 const bindingOf = (id: string): Binding => BINDINGS.find((b) => b.id === id) as unknown as Binding;
 /** The B2 row of `file` for `pairing`: the offer, account and inputs the pairing's build takes. */
 const b2 = (file: V, pairing: string) => file.buyer.rows.find((r: V) => r.name === "B2" && r.pairing === pairing).input;
+/** The x402 document for `option` on x402-exact-xrpl.json's resource, as the pairing's `advertise` places H and the link. */
+const xrplDoc = (option: V): unknown =>
+  (bindingOf("x402/exact/xrpl") as unknown as { advertise(d: unknown, h: string, l: string, o: unknown): unknown }).advertise(
+    { x402Version: 2, resource: xrpl.fixed.resource, accepts: [option] },
+    H,
+    LINK,
+    option,
+  );
+/**
+ * The issued-currency option of scheme_exact_xrpl.md, with x402-exact-xrpl.json's destination as payTo: the example's
+ * payTo, rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9, fails the classic address checksum.
+ */
+const IOU = {
+  scheme: "exact",
+  network: "xrpl:0",
+  asset: "524C555344000000000000000000000000000000",
+  payTo: xrpl.fixed.destination as string,
+  amount: "10.5",
+  maxTimeoutSeconds: 600,
+  extra: { areFeesSponsored: false, assetTransferMethod: "ticketSequence", issuer: "rMwjYedjc7qqtKYVLiAccJSmCwih4LnE2q" },
+};
+/** The IOU option's build inputs: V2.build's fee and LastLedgerSequence, and its sequence as the ticket the option names. */
+const IOU_INPUTS = { fee: xrpl.V2.build.fee, ticketSequence: xrpl.V2.build.sequence, lastLedgerSequence: xrpl.V2.build.lastLedgerSequence };
+/** build.issuedJson's currency, the JSON text of an issued currency `{currency, issuer}`. */
+const ISSUED_JSON = JSON.parse(xrplCharge.build.issuedJson.request.currency) as { currency: string; issuer: string };
 
 const DEVNET = solana.fixed.option.network;
 const BLOCKS = { notBefore: null, notAfter: null, unit: "block" };
@@ -180,11 +205,45 @@ const ROWS: Row[] = [
   },
   {
     pairing: "mpp/charge/xrpl",
-    source: "mpp-charge-xrpl.json build.issued.expectTxJson (the stock xrpl-mpp-sdk client's Payment of an issued currency): an amount with no base unit, not summarised",
+    source: "mpp-charge-xrpl.json build.issued.expectTxJson (the stock xrpl-mpp-sdk client's Payment of an issued currency, SendMax equal to Amount); amount, recipient, and currency in the form CUR:issuer: build.issued.request; LastLedgerSequence: build",
     show: xrplPayment,
     request: async () => ({ kind: "xrpl-tx", txJson: xrplCharge.build.issued.expectTxJson }),
     network: xrpl.fixed.option.network,
-    expect: undefined,
+    expect: {
+      amount: xrplCharge.build.issued.request.amount,
+      payees: [{ account: xrplCharge.build.issued.request.recipient, amount: xrplCharge.build.issued.request.amount }],
+      asset: xrplCharge.build.issued.request.currency,
+      network: xrpl.fixed.option.network,
+      validity: { notBefore: null, notAfter: String(xrplCharge.build.lastLedgerSequence), unit: "ledger" },
+    },
+  },
+  {
+    pairing: "mpp/charge/xrpl",
+    source: "mpp-charge-xrpl.json build.issuedJson.expectTxJson (the stock client's Payment of an issued currency given as the JSON text {currency, issuer}, with Memos); amount, recipient, currency: build.issuedJson.request; LastLedgerSequence: build",
+    show: xrplPayment,
+    request: async () => ({ kind: "xrpl-tx", txJson: xrplCharge.build.issuedJson.expectTxJson }),
+    network: xrpl.fixed.option.network,
+    expect: {
+      amount: xrplCharge.build.issuedJson.request.amount,
+      payees: [{ account: xrplCharge.build.issuedJson.request.recipient, amount: xrplCharge.build.issuedJson.request.amount }],
+      asset: `${ISSUED_JSON.currency}:${ISSUED_JSON.issuer}`,
+      network: xrpl.fixed.option.network,
+      validity: { notBefore: null, notAfter: String(xrplCharge.build.lastLedgerSequence), unit: "ledger" },
+    },
+  },
+  {
+    pairing: "x402/exact/xrpl",
+    source: "the issued-currency option of scheme_exact_xrpl.md (IOU), x402-exact-xrpl.json's destination as payTo, through the pairing's build on V2.build's fee and LastLedgerSequence; amount, payTo, network: the option; asset: its 160-bit currency code and extra.issuer",
+    show: xrplPayment,
+    request: async () => (await built(bindingOf("x402/exact/xrpl"), xrplDoc(IOU), `${IOU.network}:${xrpl.fixed.payer}`, IOU_INPUTS)).request!,
+    network: IOU.network,
+    expect: {
+      amount: IOU.amount,
+      payees: [{ account: IOU.payTo, amount: IOU.amount }],
+      asset: `${IOU.asset}:${IOU.extra.issuer}`,
+      network: IOU.network,
+      validity: { notBefore: null, notAfter: String(IOU_INPUTS.lastLedgerSequence), unit: "ledger" },
+    },
   },
   {
     pairing: "mpp/session/xrpl",

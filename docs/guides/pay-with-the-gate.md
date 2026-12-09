@@ -117,8 +117,8 @@ and `1` among them, a throw or a rejection approves nothing: the gate declines `
 for that signing. What the approver does to the values it is handed changes nothing the signer is handed.
 
 The summary is computed from the request handed to the signer, never from the seller's option or the build's inputs,
-so a request that grants more than the offer is shown granting it. Every integer is a decimal string, every amount in
-the asset's base units:
+so a request that grants more than the offer is shown granting it. Every integer is a decimal string, and every amount
+is in the asset's base units, but an XRP Ledger issued currency's, which has none, is its value as a decimal:
 
 | Member | What it holds |
 | --- | --- |
@@ -129,7 +129,7 @@ the asset's base units:
 | `operator`, `authorizationExpiry`, `refundExpiry` | An authorization and capture: its operator, and when the authorization and the refund expire. |
 | `deposit`, `closableBy` | A session's or a channel's deposit, and the accounts that may close it. |
 | `grant` | What a delegation or a checkout grants, as JSON; for a session's opening, its escrow and the key that signs its vouchers; for a Circle Gateway burn intent, the network the payee is paid on and the most Gateway may take as its fee, paid beside the amount. |
-| `asset` | The asset, as the form names it. Always present. |
+| `asset` | The asset, as the form names it: on the XRP Ledger, `XRP`, or an issued currency as `CUR:issuer`, its code and its issuer. Always present. |
 | `network` | The CAIP-2 network, or `null` where the payment moves on no ledger (a card network, a fiat checkout). Where the request names none, the signer's account's. Always present. |
 | `validity` | `{ notBefore, notAfter, unit }`: from and until when the signed payment is payable, each `null` where the form signs none, in `"seconds"` (Unix seconds) or the chain's unit (`round`, `slot`, `block`, `ledger`, `epoch`). Always present. |
 | `atr` | The ATR's bytes the gate hashed, parsed and compared. Always present. |

@@ -6,6 +6,15 @@ release may change the tools, their arguments and their results, so pin the exac
 is marked **Breaking**; [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md)
 shows each call before and after.
 
+## [Unreleased]
+
+### Added
+
+- The tools take `@integraledger/terms` of the same version, whose gate summarises an XRP Ledger `Payment` of an issued
+  currency, such as USDC, through `x402/exact/xrpl` or `mpp/charge/xrpl`, where it declined every such payment
+  `summary-missing`: the `summary` names `asset` `CUR:issuer`, the currency code and its issuer, and `amount` the value
+  as a decimal.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added

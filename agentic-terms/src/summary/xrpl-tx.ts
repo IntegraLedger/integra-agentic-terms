@@ -12,6 +12,16 @@ import { hex, isRecord, networkIn } from "./encode.js";
 
 /** XRP in drops, as a `Payment`'s `Amount` writes it: a decimal string. */
 const DROPS = /^(0|[1-9][0-9]{0,18})$/;
+/** A classic address: `r`, then base58 in the XRP Ledger's alphabet. */
+const CLASSIC = /^r[1-9A-HJ-NP-Za-km-z]{24,34}$/;
+/** A standard currency code: three of the characters the XRP Ledger admits in one (xrpl.org, Currency Formats). */
+const STANDARD = /^[A-Za-z0-9?!@#$%^&*<>(){}[\]|]{3}$/;
+/** A nonstandard currency code: 160 bits, as 40 hex digits. */
+const NONSTANDARD = /^[0-9A-Fa-f]{40}$/;
+/** A standard code's 160 bits, in upper-case hex: 12 zero bytes, the code's three characters, then 5 zero bytes. */
+const STANDARD_BITS = /^0{24}[0-9A-F]{6}0{10}$/;
+/** An issued currency's value as a plain decimal: no sign, exponent or leading zero, and a fraction of digits. */
+const VALUE = /^(0|[1-9][0-9]*)(?:\.([0-9]+))?$/;
 /** The members every transaction carries that grant nothing beyond what the summary states: identity, fee, memo. */
 const COMMON = ["TransactionType", "Flags", "Account", "Fee", "Sequence", "LastLedgerSequence", "NetworkID", "Memos", "SourceTag"];
 /** Seconds from the Unix epoch to the XRP Ledger's, 2000-01-01T00:00:00Z, which `CancelAfter` counts from. */
@@ -36,21 +46,100 @@ function frame(tx: Record<string, unknown>, network: string | undefined, allowed
   return { network: net, validity: { notBefore: null, notAfter: String(tx["LastLedgerSequence"]), unit: "ledger" } };
 }
 
+/** The number of `"0"` characters that end `s`. */
+function trailingZeros(s: string): number {
+  let n = 0;
+  while (n < s.length && s[s.length - 1 - n] === "0") n++;
+  return n;
+}
+
 /**
- * `xrpl-tx`, a `Payment` of XRP: the amount and the one payee's part are `Amount`, in drops, the payee
- * `Destination`; `InvoiceID` and `DestinationTag` grant nothing more. An issued currency's `Amount` is a decimal value
- * with no base unit, and is not summarised.
+ * A currency code as the XRP Ledger names it (xrpl.org, Currency Formats; rippled's `to_string`): a standard code,
+ * three of the characters it admits, other than `XRP`, as given; or a nonstandard code, 160 bits as 40 hex digits whose
+ * first byte is not 0, in upper case. Hex digits whose first byte is 0 are a standard code's bits, named by that code,
+ * or no code: XRP's 160 zero bits among them. Undefined for anything else.
+ */
+function currencyCode(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  if (STANDARD.test(v)) return v === "XRP" ? undefined : v;
+  if (!NONSTANDARD.test(v)) return undefined;
+  const bits = v.toUpperCase();
+  if (!bits.startsWith("00")) return bits;
+  if (!STANDARD_BITS.test(bits)) return undefined;
+  const code = String.fromCharCode(...[24, 26, 28].map((i) => Number.parseInt(bits.slice(i, i + 2), 16)));
+  return STANDARD.test(code) && code !== "XRP" ? code : undefined;
+}
+
+/**
+ * An issued currency's value, a plain decimal, as the XRP Ledger holds it: rippled's amount is a mantissa of 10^15 to
+ * 10^16 - 1 at an exponent of -96 to 80, so a positive value from 10^-81 to below 10^96 of at most 16 significant
+ * digits is held exactly, and ripple-binary-codec refuses to encode any other. Written in canonical form: no fraction
+ * that ends in 0, and no point without a fraction. Undefined for zero, for a value the ledger cannot hold exactly, and
+ * for a value in another form, such as with a sign or an exponent.
+ */
+function issuedValue(v: unknown): string | undefined {
+  const m = typeof v === "string" ? VALUE.exec(v) : null;
+  if (m === null) return undefined;
+  const whole = m[1]!;
+  const given = m[2] ?? "";
+  const fraction = given.slice(0, given.length - trailingZeros(given));
+  let top: number;
+  let significant: number;
+  if (whole !== "0") {
+    top = whole.length - 1;
+    significant = fraction === "" ? whole.length - trailingZeros(whole) : whole.length + fraction.length;
+  } else {
+    const lead = fraction.length - fraction.replace(/^0+/, "").length;
+    if (lead === fraction.length) return undefined;
+    top = -lead - 1;
+    significant = fraction.length - lead;
+  }
+  if (significant > 16 || top < -81 || top > 95) return undefined;
+  return fraction === "" ? whole : `${whole}.${fraction}`;
+}
+
+/**
+ * An issued currency's amount, an object of `currency`, `issuer` and `value` and no other member, as the XRP Ledger
+ * reads it: the asset, `CUR:issuer`, the currency code as the ledger names it (`currencyCode`) and the issuer's classic
+ * address, and the value (`issuedValue`). Undefined for anything else.
+ */
+function issued(v: unknown): { asset: string; value: string } | undefined {
+  if (!isRecord(v) || Object.keys(v).length !== 3) return undefined;
+  const code = currencyCode(v["currency"]);
+  const issuer = v["issuer"];
+  const value = issuedValue(v["value"]);
+  if (code === undefined || typeof issuer !== "string" || !CLASSIC.test(issuer) || value === undefined) return undefined;
+  return { asset: `${code}:${issuer}`, value };
+}
+
+/**
+ * What a `Payment` moves to its `Destination`: XRP, an `Amount` in drops with no `SendMax`; or an issued currency, an
+ * `Amount` with a `SendMax` equal to it, of the same asset and value, the most the payer is debited, so that the payer
+ * pays the amount and no more, in that asset. Undefined for anything else.
+ */
+function moved(amount: unknown, sendMax: unknown): { amount: string; asset: string } | undefined {
+  if (typeof amount === "string") return sendMax === undefined && DROPS.test(amount) ? { amount, asset: "XRP" } : undefined;
+  const paid = issued(amount);
+  const most = issued(sendMax);
+  if (paid === undefined || most === undefined || paid.asset !== most.asset || paid.value !== most.value) return undefined;
+  return { amount: paid.value, asset: paid.asset };
+}
+
+/**
+ * `xrpl-tx`, a `Payment`: the amount and the one payee's part are what it moves to `Destination`, the payee (`moved`):
+ * XRP in drops, or an issued currency's value, a decimal, the asset `CUR:issuer`, which names the issuer, so that one
+ * issuer's currency is not shown as another's. `InvoiceID` and `DestinationTag` grant nothing more.
  */
 export function xrplPayment(request: SigningRequest, network?: string): Shown | undefined {
   const r = request as { kind?: unknown; txJson?: unknown };
   if (r.kind !== "xrpl-tx" || !isRecord(r.txJson)) return undefined;
   const tx = r.txJson;
   if (tx["TransactionType"] !== "Payment") return undefined;
-  const f = frame(tx, network, ["Destination", "Amount", "DestinationTag", "InvoiceID", "TicketSequence"]);
-  const amount = tx["Amount"];
+  const f = frame(tx, network, ["Destination", "Amount", "SendMax", "DestinationTag", "InvoiceID", "TicketSequence"]);
+  const paid = moved(tx["Amount"], tx["SendMax"]);
   const to = tx["Destination"];
-  if (f === undefined || typeof amount !== "string" || !DROPS.test(amount) || typeof to !== "string") return undefined;
-  return { amount, payees: [{ account: to, amount }], asset: "XRP", ...f };
+  if (f === undefined || paid === undefined || typeof to !== "string") return undefined;
+  return { amount: paid.amount, payees: [{ account: to, amount: paid.amount }], asset: paid.asset, ...f };
 }
 
 /**

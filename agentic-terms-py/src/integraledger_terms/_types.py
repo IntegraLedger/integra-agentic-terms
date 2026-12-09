@@ -392,8 +392,9 @@ class Validity:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Summary:
     """Every authority the signature grants, read from the request handed to the signer. Each integer is a decimal
-    string, each amount in the asset's base units, each time in Unix seconds but a validity whose unit names another. A
-    member the form does not have is None; payees, asset, network, validity and atr are always present."""
+    string, each amount in the asset's base units, but an XRP Ledger issued currency's, which has none, its value as a
+    decimal, and each time in Unix seconds but a validity whose unit names another. A member the form does not have is
+    None; payees, asset, network, validity and atr are always present."""
 
     amount: str | None = None
     maximum: str | None = None

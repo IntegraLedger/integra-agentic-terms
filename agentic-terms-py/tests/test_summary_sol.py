@@ -20,6 +20,7 @@ from integraledger_terms import (
     MPP_CHARGE_USDC_STACKS,
     MPP_SESSION_SOLANA_MEMO,
     X402_BATCH_SETTLEMENT_SOLANA,
+    X402_EXACT_XRPL,
     Confirmed,
     Refusal,
 )
@@ -95,6 +96,36 @@ def stacks_request() -> dict[str, Any]:
 
 def one(account: str, amount: str) -> tuple[Payee, ...]:
     return (Payee(account=account, amount=amount),)
+
+
+# The issued-currency option of scheme_exact_xrpl.md, with x402-exact-xrpl.json's destination as payTo: the example's
+# payTo, rN7n3473SaZBCG4dFL83w7a1RXtXtbk2D9, fails the classic address checksum.
+IOU: dict[str, Any] = {
+    "scheme": "exact",
+    "network": "xrpl:0",
+    "asset": "524C555344000000000000000000000000000000",
+    "payTo": XRPL["fixed"]["destination"],
+    "amount": "10.5",
+    "maxTimeoutSeconds": 600,
+    "extra": {"areFeesSponsored": False, "assetTransferMethod": "ticketSequence", "issuer": "rMwjYedjc7qqtKYVLiAccJSmCwih4LnE2q"},
+}
+# The IOU option's build inputs: V2.build's fee and LastLedgerSequence, and its sequence as the ticket the option names.
+IOU_INPUTS: dict[str, Any] = {
+    "fee": XRPL["V2"]["build"]["fee"],
+    "ticketSequence": XRPL["V2"]["build"]["sequence"],
+    "lastLedgerSequence": XRPL["V2"]["build"]["lastLedgerSequence"],
+}
+# build.issuedJson's currency, the JSON text of an issued currency {currency, issuer}.
+ISSUED_JSON: dict[str, str] = json.loads(XRPL_CHARGE["build"]["issuedJson"]["request"]["currency"])
+
+
+def iou_request() -> dict[str, Any]:
+    """The IOU option's Payment, through the pairing's build, its extra.invoiceId H's LCP string as advertise places it."""
+    option = {**IOU, "extra": {**IOU["extra"], "invoiceId": "lcp:sha256:" + H}}
+    doc = x402_doc(option, XRPL["fixed"]["resource"])
+    confirmed = piece_confirm(doc, X402_EXACT_XRPL, f"{IOU['network']}:{XRPL['fixed']['payer']}", IOU_INPUTS)
+    assert isinstance(confirmed, Confirmed) and confirmed.request is not None, confirmed
+    return confirmed.request
 
 
 @dataclass(frozen=True)
@@ -249,12 +280,56 @@ ROWS = [
     ),
     Row(
         "mpp/charge/xrpl",
-        "mpp-charge-xrpl.json build.issued.expectTxJson (the stock xrpl-mpp-sdk client's Payment of an issued currency): "
-        "an amount with no base unit, not summarised",
+        "mpp-charge-xrpl.json build.issued.expectTxJson (the stock xrpl-mpp-sdk client's Payment of an issued currency, "
+        "SendMax equal to Amount); amount, recipient, and currency in the form CUR:issuer: build.issued.request; "
+        "LastLedgerSequence: build",
         xrpl_payment,
         lambda: {"kind": "xrpl-tx", "txJson": XRPL_CHARGE["build"]["issued"]["expectTxJson"]},
         XRPL_NET,
-        None,
+        Summary(
+            amount=XRPL_CHARGE["build"]["issued"]["request"]["amount"],
+            payees=one(XRPL_CHARGE["build"]["issued"]["request"]["recipient"], XRPL_CHARGE["build"]["issued"]["request"]["amount"]),
+            asset=XRPL_CHARGE["build"]["issued"]["request"]["currency"],
+            network=XRPL_NET,
+            validity=Validity(not_before=None, not_after=str(XRPL_CHARGE["build"]["lastLedgerSequence"]), unit="ledger"),
+            atr=b"",
+        ),
+    ),
+    Row(
+        "mpp/charge/xrpl",
+        "mpp-charge-xrpl.json build.issuedJson.expectTxJson (the stock client's Payment of an issued currency given as the "
+        "JSON text {currency, issuer}, with Memos); amount, recipient, currency: build.issuedJson.request; "
+        "LastLedgerSequence: build",
+        xrpl_payment,
+        lambda: {"kind": "xrpl-tx", "txJson": XRPL_CHARGE["build"]["issuedJson"]["expectTxJson"]},
+        XRPL_NET,
+        Summary(
+            amount=XRPL_CHARGE["build"]["issuedJson"]["request"]["amount"],
+            payees=one(
+                XRPL_CHARGE["build"]["issuedJson"]["request"]["recipient"], XRPL_CHARGE["build"]["issuedJson"]["request"]["amount"]
+            ),
+            asset=f"{ISSUED_JSON['currency']}:{ISSUED_JSON['issuer']}",
+            network=XRPL_NET,
+            validity=Validity(not_before=None, not_after=str(XRPL_CHARGE["build"]["lastLedgerSequence"]), unit="ledger"),
+            atr=b"",
+        ),
+    ),
+    Row(
+        "x402/exact/xrpl",
+        "the issued-currency option of scheme_exact_xrpl.md (IOU), x402-exact-xrpl.json's destination as payTo, through "
+        "the pairing's build on V2.build's fee and LastLedgerSequence; amount, payTo, network: the option; asset: its "
+        "160-bit currency code and extra.issuer",
+        xrpl_payment,
+        iou_request,
+        IOU["network"],
+        Summary(
+            amount=IOU["amount"],
+            payees=one(IOU["payTo"], IOU["amount"]),
+            asset=f"{IOU['asset']}:{IOU['extra']['issuer']}",
+            network=IOU["network"],
+            validity=Validity(not_before=None, not_after=str(IOU_INPUTS["lastLedgerSequence"]), unit="ledger"),
+            atr=b"",
+        ),
     ),
     Row(
         "mpp/session/xrpl",

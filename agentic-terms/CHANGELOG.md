@@ -6,6 +6,21 @@ The packages are at 0.x: a minor release may change the public API. A change a c
 **Breaking**; [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md) shows each
 call before and after.
 
+## [Unreleased]
+
+### Added
+
+- `x402/exact/xrpl` and `mpp/charge/xrpl` pay an issued currency, such as USDC on the XRP Ledger, where every such
+  payment was declined `summary-missing`. The summary of an `xrpl-tx` `Payment` reads an issued currency's `Amount`,
+  `{currency, issuer, value}`, with a `SendMax` equal to it, the most the payer is debited, as the protocol package's
+  builds write them: `amount` and the payee's part are its `value`, a decimal, since an issued currency has no base
+  unit, written with no fraction that ends in 0; `asset` is `CUR:issuer`, the currency code as the XRP Ledger names it
+  (three characters, or for a nonstandard code 40 hex digits in upper case) and the issuer's classic address, so that
+  one issuer's currency is never shown as another's. A value the ledger cannot hold exactly (more than 16 significant
+  digits, or below 10^-81 or from 10^96), a value with a sign or an exponent, `XRP` as an issued currency's code, a
+  `SendMax` that differs from `Amount` or is absent, and an MPT amount give no summary, and are declined
+  `summary-missing`. The profile `buyer-gate.md` (rule 13) gives the row.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added
