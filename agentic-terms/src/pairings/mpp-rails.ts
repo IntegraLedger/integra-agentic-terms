@@ -104,5 +104,5 @@ export function completeWith(answer: (s: Signature) => unknown): MppRail["comple
 
 /** A session opening's choice as the build takes it, with `deposit` as a bigint where the choice carries one. */
 export function sessionRevive(c: Record<string, unknown>): unknown {
-  return mppChoice({ pairing: "", choice: c as Json, ref: "" });
+  return mppChoice({ pairing: "", choice: c as Chosen["choice"], ref: "" });
 }

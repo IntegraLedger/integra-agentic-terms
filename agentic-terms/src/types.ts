@@ -131,7 +131,13 @@ export type Inputs = { readonly [k: string]: Json };
  */
 export interface Chosen {
   pairing: string;
-  choice: Json;
+  /**
+   * The pairing's build input, as a JSON object whose members the pairing names: the option or challenge chosen (an
+   * x402 pairing's `accepted` and, where its build reads the document, `required`; an MPP pairing's `challenge`; a
+   * protocol group's offer or document), and the values its build takes beside it, such as the payer's address, the
+   * time of the choice and the buyer's own chain values.
+   */
+  choice: { readonly [member: string]: Json };
   ref: string;
   agreement?: string;
   /**

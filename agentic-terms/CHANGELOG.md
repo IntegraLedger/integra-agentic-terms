@@ -21,6 +21,14 @@ call before and after.
   `SendMax` that differs from `Amount` or is absent, and an MPT amount give no summary, and are declined
   `summary-missing`. The profile `buyer-gate.md` (rule 13) gives the row.
 
+### Changed
+
+- **Breaking:** `Chosen.choice` is typed `{ readonly [member: string]: Json }`, the JSON object every pairing's choice
+  is, its members named by the pairing: an x402 pairing's `accepted` and `required`, an MPP pairing's `challenge`, a
+  protocol group's offer, and the values the build takes beside them (was `Json`). Code that reads it needs no check
+  that it is an object. Code that writes a `Chosen` gives `choice` an object, which `finish` and `transact` already
+  required of a `chosen` passed back.
+
 ## [0.6.0] - 2026-12-05
 
 ### Added

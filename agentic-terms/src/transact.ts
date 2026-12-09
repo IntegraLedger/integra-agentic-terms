@@ -7,7 +7,7 @@
  * and then the resource.
  */
 import { fromLegalContextHeader, servesOf, toLegalContextHeader, type LegalContextReturn } from "@integraledger/lcp";
-import { hash, hashEquals, isHttpsLink, isOtherSchemeLink, type AtrHash, type Json } from "@integraledger/lcp/core";
+import { hash, hashEquals, isHttpsLink, isOtherSchemeLink, type AtrHash } from "@integraledger/lcp/core";
 import { pairingsOf, type MppChallenge } from "@integraledger/lcp/mpp";
 import { agreementOptions, exchange, mppAgreementOptions } from "./agreement.js";
 import { floorMissing, isCeilings, LISTING, parseAtr, requestHeld, servedBy, type Approval } from "./checks.js";
@@ -278,7 +278,7 @@ async function choice(
   o: ReturnArgs,
 ): Promise<Chosen | Declined | undefined> {
   if (slot !== "x402" && slot !== "mpp") {
-    return servedBy(binding, charge, o.account) ? { pairing: String(binding.id), choice: charge as Json, ref: newRef() } : undefined;
+    return servedBy(binding, charge, o.account) ? { pairing: String(binding.id), choice: charge as Chosen["choice"], ref: newRef() } : undefined;
   }
   const piece = pieceOf(binding) as BuyerPiece;
   const inputs: Inputs = o.approval.inputs;
