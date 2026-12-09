@@ -12,7 +12,7 @@ import type { AtrHash } from "@integraledger/lcp";
 import { exactEip3009, type Eip3009TypedData, type PaymentRequired } from "@integraledger/lcp/x402";
 import { agree, confirm, transact, type Declined, type Fetch, type Signer, type SigningRequest } from "../src/index.js";
 
-import { CONFIRMING, GATE } from "./support.js";
+import { AGREEING, CONFIRMING, GATE } from "./support.js";
 const B = JSON.parse(
   readFileSync(new URL("../node_modules/@integraledger/lcp/vectors/buyer.json", import.meta.url), "utf8"),
 );
@@ -129,9 +129,9 @@ describe("the agreement exchange", () => {
       init.headers?.["PAYMENT-SIGNATURE"] === undefined ? unpaid402() : new Response(receipt(), { status: 200 }),
     );
     const signer = counting();
-    const first = await agree(A, AGREEMENT_URL, signer, fetch);
+    const first = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
-    expect(await agree(A, AGREEMENT_URL, signer, fetch, { approved: first.approve })).toEqual({ receipt: AG.receipt });
+    expect(await agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, approved: first.approve })).toEqual({ receipt: AG.receipt });
     expect(fetch.calls.length).toBe(2);
     expect(fetch.calls[0]!.init.headers).toEqual({ "Accept-Encoding": "identity" });
     expect(fetch.calls[1]!.init.headers?.["Accept-Encoding"]).toBe("identity");
@@ -142,7 +142,7 @@ describe("the agreement exchange", () => {
     const { seen, body } = observed(gzipSync(receipt()));
     const fetch = recording(() => ({ status: 200, headers: new Headers({ "content-encoding": coding }), body }) as unknown as Response);
     const signer = counting();
-    const out = await agree(A, AGREEMENT_URL, signer, fetch);
+    const out = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
     expect(decline(out)).toEqual({ code: "agreement-failed", detail: AGREEMENT_DETAIL });
     expect(out).not.toHaveProperty("moved");
     expect(seen.pulled).toBe(0);
@@ -158,9 +158,9 @@ describe("the agreement exchange", () => {
         : ({ status: 200, headers: new Headers({ "content-encoding": "gzip" }), body } as unknown as Response),
     );
     const signer = counting();
-    const first = await agree(A, AGREEMENT_URL, signer, fetch);
+    const first = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
-    const out = await agree(A, AGREEMENT_URL, signer, fetch, { approved: first.approve });
+    const out = await agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, approved: first.approve });
     expect(decline(out)).toEqual({ code: "agreement-failed", detail: AGREEMENT_DETAIL });
     const moved = (out as Declined).moved!;
     expect(base64Json(moved.signed)).toBe(fetch.calls[1]!.init.headers?.["PAYMENT-SIGNATURE"]);

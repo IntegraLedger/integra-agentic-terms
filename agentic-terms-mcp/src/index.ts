@@ -39,8 +39,13 @@ import { canonicalJson, fromBase64, hash, hashEquals, toBase64, type Json } from
 import { macOf, seal, unseal, verifies, type HoldJson } from "./hold.js";
 import { VERSION } from "./version.js";
 
-/** Every pairing of the protocol package the gate has a buyer piece for. */
-export const BINDINGS: readonly Binding[] = LCP_BINDINGS;
+/**
+ * Every pairing of the protocol package the gate has a buyer piece for: the pairings the tools take by id. A server
+ * pays whichever pairing its caller names, so it holds them all.
+ */
+const PAIRINGS: readonly Binding[] = LCP_BINDINGS;
+/** The x402 pairings, in the protocol package's order: those an agreement payment is paid with. */
+const AGREEMENT_PAIRINGS: readonly Binding[] = PAIRINGS.filter((b) => String(b.id).startsWith("x402/"));
 
 const DESCRIPTIONS = {
   atr_confirm:
@@ -310,7 +315,7 @@ export function createBuyerServer(options: {
   ceilings?: Ceilings;
   floors?: Floors;
 }): McpServer {
-  const byId = new Map(BINDINGS.map((b) => [b.id as string, b]));
+  const byId = new Map(PAIRINGS.map((b) => [b.id as string, b]));
   const ids = [...byId.keys()] as [string, ...string[]];
   const pairing = z.enum(ids);
   /**
@@ -489,6 +494,7 @@ export function createBuyerServer(options: {
           inputs: await gateInputs(a.pairing, signer.account, a.inputs as Inputs | undefined),
           ...raised,
           agreementSigner,
+          agreementPairings: AGREEMENT_PAIRINGS,
           ...(agreed === undefined || paid ? {} : { approved: agreed as unknown as AgreementPayment }),
           ...(a.legalContext === undefined ? {} : { legalContext: a.legalContext }),
           signal: ctx.mcpReq.signal,
@@ -539,11 +545,13 @@ export function createBuyerServer(options: {
           });
         }
         const out = await agree(a.atr, url, payer, fetch, {
+          agreementPairings: AGREEMENT_PAIRINGS,
           approved: a.approved as AgreementPayment | undefined,
           inputs: (a.inputs ?? {}) as Inputs,
           ...raised,
           signal: ctx.mcpReq.signal,
           chosen: chosen as unknown as Chosen,
+          charge: byId.get(String(chosen["pairing"])),
         });
         if ("decline" in out) return declinedResult(out);
         if ("approve" in out) return result({ atrHash: out.h, approve: jsonOf(out.approve) });

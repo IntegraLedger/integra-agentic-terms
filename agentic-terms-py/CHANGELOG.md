@@ -8,6 +8,9 @@ and after.
 
 ## [Unreleased]
 
+This is a breaking release: a caller passes `agree` and `transact` the pairings an agreement may be paid with, marked
+**Breaking** below.
+
 ### Added
 
 - `x402/exact/xrpl` and `mpp/charge/xrpl` pay an issued currency, such as USDC on the XRP Ledger, where every such
@@ -20,6 +23,22 @@ and after.
   digits, or below 10^-81 or from 10^96), a value with a sign or an exponent, `XRP` as an issued currency's code, a
   `SendMax` that differs from `Amount` or is absent, and an MPT amount give no summary, and are declined
   `summary-missing`. The TypeScript gate summarises these requests the same way.
+
+### Changed
+
+- **Breaking:** `agree` and `transact` take the pairings an agreement payment may be paid with from the caller, and read
+  no registry of the package's pairings, as the TypeScript gate does. `agree` takes the keyword `agreement_pairings`,
+  required: a list or a tuple of this package's x402 bindings, such as `X402_EXACT_EIP155_EIP3009`, tried in the order
+  given; with `chosen` it takes `charge`, the binding `chosen` was chosen through. `transact` takes
+  `agreement_pairings=`, read where the pairing paid is paid after its agreement or the first response offers the
+  agreement first; without it no x402 agreement option is paid: a payment after its agreement is declined
+  `no-payable-option`, and a first response offering x402 agreement options `offer-unreadable`. Before, both read the
+  package's own x402 bindings in its order, and `agree` found `chosen`'s binding among the package's. An
+  `agreement_pairings` that is not such a list, or `chosen` and `charge` not given together for one pairing, is
+  declined `no-payable-option` with `<namespace>/input-malformed` before any fetch.
+- `agree` states that the bound on the agreement exchange, the paid option's `maxTimeoutSeconds` plus 180 seconds, is
+  one attempt and ends nothing: asked again without `approved`, at any time, it signs nothing while the agreement URL
+  answers `202` and returns the receipt once it answers `200`. What the gate does is unchanged.
 
 ## [0.6.0] - 2026-12-05
 

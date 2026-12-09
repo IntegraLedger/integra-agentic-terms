@@ -372,15 +372,15 @@ class Offered:
     serves: tuple[str, ...]
 
 
-def agreement_options(required: object) -> list[Offered] | Refusal | None:
+def agreement_options(required: object, pairings: Sequence[Binding]) -> list[Offered] | Refusal | None:
     """The agreement options of a first response that offers the agreement and no charge option: each option of
     accepts, in document order, with the charges it names as served and the read of the response holding only that
-    option by the first x402 pairing, in the protocol package's order, that reads it. Every option's serves is read
-    first, so the answer does not depend on their order: None where accepts is not a list of 1 to 32 options or an
-    option names no charge it serves; else the protocol package's refusal of the first option whose serves it refuses
-    (return/serves-malformed), which the gate declines rather than reading the response as a charge; else None unless
-    each option is read by such a pairing. The names are read here without the ATR, whose link this read gives;
-    to_return resolves them against the ATR's bytes once it has fetched them."""
+    option by the first of pairings, the caller's agreement pairings, in the order given, that reads it. Every option's
+    serves is read first, so the answer does not depend on their order: None where accepts is not a list of 1 to 32
+    options or an option names no charge it serves; else the protocol package's refusal of the first option whose serves
+    it refuses (return/serves-malformed), which the gate declines rather than reading the response as a charge; else
+    None unless each option is read by one of pairings. The names are read here without the ATR, whose link this read
+    gives; to_return resolves them against the ATR's bytes once it has fetched them."""
     accepts = required.get("accepts") if isinstance(required, Mapping) else None
     if not isinstance(accepts, list) or not 0 < len(accepts) <= MAX_OPTIONS:
         return None
@@ -396,7 +396,7 @@ def agreement_options(required: object) -> list[Offered] | Refusal | None:
         if not isinstance(serves, tuple):
             return None
         only = {**required, "accepts": [option]}
-        read = next((r for r in (b.read(only) for b in _agreement._x402_bindings()) if isinstance(r, Advertised)), None)
+        read = next((r for r in (b.read(only) for b in pairings) if isinstance(r, Advertised)), None)
         if read is None:
             return None
         out.append(Offered(option=option, read=read, serves=serves))
@@ -430,11 +430,11 @@ def mpp_agreement_options(challenges: object) -> list[Offered] | Refusal | None:
 _SERVED_SLOTS = ("card", "acp", "ap2", "ucp", "ack")
 
 
-def agreement_offered(doc: Any, ns: str) -> tuple[list[Offered], str] | Refusal | None:
+def agreement_offered(doc: Any, ns: str, pairings: Sequence[Binding]) -> tuple[list[Offered], str] | Refusal | None:
     """The agreement options of a first response that offers the agreement and no charge option, and the protocol
-    offering them: on x402 agreement_options, on MPP mpp_agreement_options, and on a pairing of card, acp, ap2, ucp or
-    ack the first of the two that reads the response. None where neither reads it; the refusal where the read refuses
-    it."""
+    offering them: on x402 agreement_options, which reads with pairings, the caller's agreement pairings; on MPP
+    mpp_agreement_options; and on a pairing of card, acp, ap2, ucp or ack the first of the two that reads the response.
+    None where neither reads it; the refusal where the read refuses it."""
     if ns == "x402":
         reads: tuple[str, ...] = ("x402",)
     elif ns == "mpp":
@@ -444,7 +444,7 @@ def agreement_offered(doc: Any, ns: str) -> tuple[list[Offered], str] | Refusal 
     else:
         return None
     for via in reads:
-        offers = agreement_options(doc) if via == "x402" else mpp_agreement_options(doc)
+        offers = agreement_options(doc, pairings) if via == "x402" else mpp_agreement_options(doc)
         if isinstance(offers, Refusal):
             return offers
         if offers is not None:
@@ -463,6 +463,7 @@ async def to_return(
     returned: tuple[AtrHash, bytes | None] | None,
     approval: Approval,
     signal: asyncio.Event | None,
+    agreement_pairings: Sequence[Binding],
     via: str = "x402",
 ) -> ToReturn | Declined:
     """The return after an agreement: the ATR fetched from the response's link, compared with its H and with the return
@@ -480,7 +481,8 @@ async def to_return(
     agreement payment, where the charge's agreementOn admits it, is asked of the approver as the act agreement. No
     charge is signed, and no agreement is paid for a charge checks 9 to 11 decline: the next served charge is tried,
     and where every one is declined there, the first decline is returned. A pairing whose agreement is never a charge,
-    or a response with no such charge, is no-payable-option."""
+    or a response with no such charge, is no-payable-option. agreement_pairings are transact's, the x402 pairings an
+    agreement option is paid with."""
     read = offers[0].read
     url = read.agreement
     if not isinstance(url, str):
@@ -538,6 +540,7 @@ async def to_return(
                 url,
                 signer,
                 fetch,
+                agreement_pairings=agreement_pairings,
                 inputs=approval.inputs,
                 signal=signal,
                 ns=via,

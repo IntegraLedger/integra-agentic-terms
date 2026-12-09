@@ -17,7 +17,7 @@ import { exactEip3009, requestCommitment, tie } from "@integraledger/lcp/x402";
 import { isOneJsonText } from "../src/checks.js";
 import { confirm, transact, type Binding, type Ceilings, type Inputs, type SigningRequest, type ToSign } from "../src/index.js";
 import { PIECES } from "../src/pairings/index.js";
-import { counting, fromHex, vectors } from "./support.js";
+import { AGREEMENT_PAIRINGS, counting, fromHex, vectors } from "./support.js";
 
 // The vector file is read as loose JSON data; each use names the fields it reads.
 type Loose = any;
@@ -80,6 +80,7 @@ describe("buyer-gate.json rows, through transact", () => {
       const options = {
         approver,
         resourceRequest,
+        agreementPairings: AGREEMENT_PAIRINGS,
         inputs: row.inputs as Inputs,
         ...(row.ceilings === undefined ? {} : { ceilings: row.ceilings as Ceilings }),
       };
@@ -220,7 +221,7 @@ describe("an agreement option whose serves member is malformed", () => {
         return false;
       };
       const resourceRequest = { method: row.resourceRequest.method, target: row.resourceRequest.target, body: new TextEncoder().encode(row.resourceRequest.bodyUtf8) };
-      const out = await transact(doc, bindingOf("x402/exact/eip155/erc7710"), signer, fetch, { approver, resourceRequest });
+      const out = await transact(doc, bindingOf("x402/exact/eip155/erc7710"), signer, fetch, { approver, resourceRequest, agreementPairings: AGREEMENT_PAIRINGS });
       expect("decline" in out && out.decline).toEqual({ code: "offer-unreadable", detail: r.expect.code });
       expect([fetch.calls, asked, signer.requests.length]).toEqual([0, 0, 0]);
     });
@@ -297,6 +298,7 @@ describe("the return after an agreement checks the charge before paying the agre
     const out = await transact(doc, bindingOf("x402/exact/eip155/erc7710"), signer, fetch, {
       approver,
       resourceRequest,
+      agreementPairings: AGREEMENT_PAIRINGS,
       ...(ceilings === undefined ? {} : { ceilings }),
     });
     return { out, fetched: fetch.calls, asked: asked.map((a) => a.act), signed: signer.requests.length };

@@ -31,6 +31,7 @@ from support import confirm, transact
 
 from support import (
     AGREEMENT_BASE,
+    AGREEMENT_PAIRINGS,
     HASH_A,
     RESOURCE_REQUEST,
     STAND_IN,
@@ -175,7 +176,7 @@ def through_gate(p: Pairing, count: int) -> None:
     out = run(
         lambda c: _terms.transact(
             doc, offered(p.binding), signer, c, approver=approve_all, resource_request=RESOURCE_REQUEST,
-            inputs=p.inputs, ceilings=p.ceilings,
+            inputs=p.inputs, ceilings=p.ceilings, agreement_pairings=AGREEMENT_PAIRINGS,
         ),
         serving(A),
     )  # fmt: skip

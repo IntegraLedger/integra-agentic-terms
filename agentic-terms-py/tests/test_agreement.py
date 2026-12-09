@@ -15,6 +15,7 @@ from typing import Any, TypeVar
 import httpx
 import pytest
 
+import integraledger_terms as terms
 from integraledger_terms._core import agreement_value
 from integraledger_terms import X402_EXACT_EIP155_EIP3009 as BINDING
 from support import confirm, transact
@@ -42,7 +43,7 @@ from integraledger_terms import (
 )
 from integraledger_terms.bindings._codec import canonical_or_none
 
-from support import A, ACCOUNT, BUYER, D, HASH_A, LINK_A, NOW, CountingSigner, Link, StubBinding, digest, load, migrating, recover, row, sign_typed
+from support import AGREEMENT_PAIRINGS, RESOURCE_REQUEST, A, ACCOUNT, BUYER, D, HASH_A, LINK_A, NOW, CountingSigner, approve_all, Link, StubBinding, digest, load, migrating, recover, row, sign_typed
 
 AG: dict[str, Any] = BUYER["fixed"]["agreement"]
 URL: str = AG["url"]
@@ -138,10 +139,10 @@ def run(link: Link, go: Any) -> Any:
 
 async def approve_and_agree(signer: Any, client: httpx.AsyncClient, **options: Any) -> ToApprove | AgreementChallenges | Agreed | Declined:
     """agree in its two calls: the agreement payment to approve, then that payment, approved unchanged."""
-    first = await agree(A, URL, signer, client, **options)
+    first = await agree(A, URL, signer, client, agreement_pairings=AGREEMENT_PAIRINGS, **options)
     if not isinstance(first, ToApprove):
         return first
-    return await agree(A, URL, signer, client, approved=first.approve, **options)
+    return await agree(A, URL, signer, client, agreement_pairings=AGREEMENT_PAIRINGS, approved=first.approve, **options)
 
 
 async def approve_and_transact(
@@ -420,7 +421,7 @@ def test_ba5_an_http_agreement_url_is_declined_before_any_fetch_of_it() -> None:
     r = row("BA5")
     seller = Seller([])
     signer = RecordingSigner()
-    out = run(seller.link(), lambda c: agree(A, r["input"]["agreementUrl"], signer, c))
+    out = run(seller.link(), lambda c: agree(A, r["input"]["agreementUrl"], signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert declined(out, r["expect"]["decline"])
     assert len(seller.requests) == r["expect"]["agreementFetches"]
     assert len(signer.requests) == r["expect"]["signCalls"]
@@ -464,7 +465,7 @@ def test_agree_called_with_an_agreement_url_it_refuses_carries_x402s_code(url: s
     # it refuses link-not-https with the protocol package's code in x402's namespace, before any fetch or signer call.
     seller = Seller([])
     signer = RecordingSigner()
-    out = run(seller.link(), lambda c: agree(A, url, signer, c))
+    out = run(seller.link(), lambda c: agree(A, url, signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("link-not-https", detail)
     assert (len(seller.requests), len(signer.requests)) == (0, 0)
 
@@ -719,10 +720,24 @@ def test_transact_returns_the_agreement_payment_for_approval_and_signs_nothing()
     assert len(seller.agreement_requests()) == 1
 
 
+def test_transact_with_no_agreement_pairings_pays_no_agreement_option_and_signs_nothing() -> None:
+    # A pairing paid after its agreement, with no agreement_pairings: no x402 agreement option is payable, so the
+    # agreement URL's 402 is declined no-payable-option, and nothing is signed or paid.
+    seller = Seller(row("BA1")["input"]["agreement"])
+    signer = RecordingSigner()
+    out = run(
+        seller.link(),
+        lambda c: terms.transact(D, with_agreement(URL), signer, c, approver=approve_all, resource_request=RESOURCE_REQUEST),
+    )
+    assert out == Declined("no-payable-option", "x402/no-payable-option")
+    assert signer.requests == [] and seller.paid() == []
+    assert len(seller.agreement_requests()) == 1
+
+
 def test_agree_returns_the_agreement_payment_for_approval_and_signs_nothing() -> None:
     seller = Seller(row("BA1")["input"]["agreement"])
     signer = RecordingSigner()
-    out = run(seller.link(), lambda c: agree(A, URL, signer, c))
+    out = run(seller.link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == ToApprove(approve=AgreementPayment(url=URL, option=OPTION, required=AG["required"]), atr_bytes=A, h=HASH_A)
     assert signer.requests == [] and seller.paid() == []
 
@@ -732,9 +747,9 @@ def test_the_approved_payment_is_signed_as_shown() -> None:
     signer = RecordingSigner()
 
     async def go(c: httpx.AsyncClient) -> Any:
-        first = await agree(A, URL, signer, c)
+        first = await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS)
         assert isinstance(first, ToApprove)
-        return first, await agree(A, URL, signer, c, approved=first.approve)
+        return first, await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=first.approve)
 
     first, out = run(seller.link(), go)
     assert isinstance(out, Agreed) and out.receipt.atr_hash == HASH_A
@@ -792,7 +807,7 @@ def test_an_approved_payment_for_another_agreement_url_fails_with_nothing_signed
     seller = Seller(row("BA1")["input"]["agreement"])
     signer = RecordingSigner()
     approved = AgreementPayment(url="https://api.seller.example/agreement/other", option=OPTION, required=AG["required"])
-    out = run(seller.link(), lambda c: agree(A, URL, signer, c, approved=approved))
+    out = run(seller.link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=approved))
     assert out == Declined("agreement-failed", "The approved agreement payment names another agreement URL.")
     assert signer.requests == [] and seller.requests == []
 
@@ -809,11 +824,11 @@ def test_an_agreement_payment_nested_past_64_levels_is_declined_and_not_sent(lev
     signer = RecordingSigner()
 
     async def go(c: httpx.AsyncClient) -> Any:
-        first = await agree(A, URL, signer, c)
+        first = await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS)
         assert isinstance(first, ToApprove)
         option = {**first.approve.option, "extra": {**first.approve.option["extra"], "deep": deep}}
         required = {**first.approve.required, "accepts": [option]}
-        return await agree(A, URL, signer, c, approved=dataclasses.replace(first.approve, option=option, required=required))
+        return await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=dataclasses.replace(first.approve, option=option, required=required))
 
     out = run(seller.link(), go)
     assert len(signer.requests) == 1
@@ -834,11 +849,11 @@ def test_an_agreement_payment_json_cannot_write_is_declined_and_not_sent(value: 
     signer = RecordingSigner()
 
     async def go(c: httpx.AsyncClient) -> Any:
-        first = await agree(A, URL, signer, c)
+        first = await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS)
         assert isinstance(first, ToApprove)
         option = {**first.approve.option, "extra": {**first.approve.option["extra"], "value": value}}
         required = {**first.approve.required, "accepts": [option]}
-        return await agree(A, URL, signer, c, approved=dataclasses.replace(first.approve, option=option, required=required))
+        return await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=dataclasses.replace(first.approve, option=option, required=required))
 
     out = run(seller.link(), go)
     assert len(signer.requests) == 1
@@ -848,7 +863,7 @@ def test_an_agreement_payment_json_cannot_write_is_declined_and_not_sent(value: 
 
 def test_an_approved_value_that_is_not_an_agreement_payment_is_no_payable_option() -> None:
     seller = Seller([])
-    out = run(seller.link(), lambda c: agree(A, URL, RecordingSigner(), c, approved={"url": URL}))  # type: ignore[arg-type]
+    out = run(seller.link(), lambda c: agree(A, URL, RecordingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS, approved={"url": URL}))  # type: ignore[arg-type]
     assert out == Declined("no-payable-option", "x402/input-malformed")
     assert seller.requests == []
 
@@ -857,7 +872,7 @@ def test_an_approved_payment_whose_challenge_advertises_another_hash_is_never_si
     seller = Seller([])
     signer = RecordingSigner()
     approved = AgreementPayment(url=URL, option=OPTION, required=AG["requiredOtherHash"])
-    assert declined(run(seller.link(), lambda c: agree(A, URL, signer, c, approved=approved)), "hash-mismatch")
+    assert declined(run(seller.link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=approved)), "hash-mismatch")
     assert signer.requests == [] and seller.requests == []
 
 
@@ -890,9 +905,9 @@ def test_accepts_solana_then_evm_with_an_evm_signer_approves_and_pays_the_evm_op
     signer = RecordingSigner()
 
     async def go(c: httpx.AsyncClient) -> Any:
-        first = await agree(A, URL, signer, c)
+        first = await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS)
         assert isinstance(first, ToApprove) and first.approve.option == OPTION
-        return await agree(A, URL, signer, c, approved=first.approve)
+        return await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=first.approve)
 
     out = run(seller.link(), go)
     assert isinstance(out, Agreed)
@@ -905,14 +920,14 @@ def test_accepts_solana_then_evm_with_an_evm_signer_approves_and_pays_the_evm_op
 )
 def test_an_option_the_rule_passes_over_leaves_the_next_one_to_approve(first_option: dict[str, Any]) -> None:
     seller = Challenging(RECORDED, header=with_accepts([first_option, OPTION]))
-    out = run(seller.link(), lambda c: agree(A, URL, RecordingSigner(), c))
+    out = run(seller.link(), lambda c: agree(A, URL, RecordingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert isinstance(out, ToApprove) and out.approve.option == OPTION
 
 
 def test_no_option_the_signer_can_pay_with_a_public_proof_pairing_is_no_payable_option() -> None:
     seller = Challenging(RECORDED, header=with_accepts([SOLANA_OPTION, ERC7710_OPTION]))
     signer = RecordingSigner()
-    assert declined(run(seller.link(), lambda c: agree(A, URL, signer, c)), "no-payable-option")
+    assert declined(run(seller.link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS)), "no-payable-option")
     assert signer.requests == []
 
 
@@ -945,7 +960,7 @@ def test_max_timeout_seconds_that_is_not_an_integral_number_of_seconds_is_an_opt
     the protocol package's read answers."""
     text = json.dumps(AG["required"], separators=(",", ":")).replace('"maxTimeoutSeconds":60', f'"maxTimeoutSeconds":{value}')
     signer = RecordingSigner()
-    out = run(Challenging(RECORDED, header=written(text)).link(), lambda c: agree(A, URL, signer, c))
+    out = run(Challenging(RECORDED, header=written(text)).link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("no-payable-option", "x402/no-payable-option")
     assert signer.requests == []
 
@@ -960,7 +975,7 @@ SUI_ACCOUNT = f"{SUI['O']['network']}:{SUI['sender']}"
 def test_a_sui_option_whose_max_timeout_seconds_gives_no_deadline_is_no_payable_option(value: object) -> None:
     signer = RecordingSigner(account=SUI_ACCOUNT)
     seller = Challenging(RECORDED, header=with_accepts([{**SUI["O"], "maxTimeoutSeconds": value}]))
-    out = run(seller.link(), lambda c: agree(A, URL, signer, c))
+    out = run(seller.link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("no-payable-option", "x402/no-payable-option")
     assert signer.requests == []
 
@@ -969,7 +984,7 @@ def test_a_sui_option_whose_max_timeout_seconds_gives_no_deadline_is_no_payable_
 def test_a_sui_option_that_gives_no_deadline_is_passed_over_for_the_next_one() -> None:
     following = {**SUI["O"], "amount": "20000"}
     seller = Challenging(RECORDED, header=with_accepts([{**SUI["O"], "maxTimeoutSeconds": 60.5}, following]))
-    out = run(seller.link(), lambda c: agree(A, URL, RecordingSigner(account=SUI_ACCOUNT), c))
+    out = run(seller.link(), lambda c: agree(A, URL, RecordingSigner(account=SUI_ACCOUNT), c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert isinstance(out, ToApprove) and out.approve.option == following
 
 
@@ -982,7 +997,7 @@ def test_accepts_that_is_not_a_list_is_refused_with_the_reads_code(accepts: obje
     read = BINDING.read(required)
     assert isinstance(read, Refusal) and read.code == "x402/option-malformed"
     signer = RecordingSigner()
-    out = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, signer, c))
+    out = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("offer-unreadable", "x402/option-malformed")
     assert signer.requests == []
 
@@ -997,7 +1012,7 @@ def test_accepts_that_holds_no_option_is_refused_offer_unreadable_with_the_reads
     read = BINDING.read(required)
     assert isinstance(read, Refusal) and read.code == "x402/no-payable-option"
     signer = RecordingSigner()
-    out = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, signer, c))
+    out = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("offer-unreadable", "x402/no-payable-option")
     assert signer.requests == []
 
@@ -1034,7 +1049,7 @@ def test_a_fault_of_the_whole_challenge_is_refused_with_the_reads_code_whatever_
     read = BINDING.read(required)
     assert isinstance(read, Refusal) and read.code == code
     signer = RecordingSigner()
-    out = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, signer, c))
+    out = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("offer-unreadable", code)
     assert signer.requests == []
 
@@ -1047,7 +1062,7 @@ def test_a_malformed_legal_context_beside_an_option_that_gives_no_deadline_is_re
     read = BINDING.read(required)
     assert isinstance(read, Refusal) and read.code == "x402/legal-context-malformed"
     signer = RecordingSigner()
-    out = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, signer, c))
+    out = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("offer-unreadable", "x402/legal-context-malformed")
     assert signer.requests == []
 
@@ -1106,12 +1121,12 @@ def test_an_approved_payment_whose_challenge_the_read_refuses_whole_is_declined_
     required = _challenge(patch, accepts)
     read = BINDING.read(required)
     assert isinstance(read, Refusal)
-    unpaid = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, RecordingSigner(), c))
+    unpaid = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, RecordingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert unpaid == Declined("offer-unreadable", read.code)
     signer = RecordingSigner()
     seller = Challenging(RECORDED, header=b64(required))
     approved = AgreementPayment(url=URL, option=OPTION, required=required)
-    out = run(seller.link(), lambda c: agree(A, URL, signer, c, approved=approved))
+    out = run(seller.link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=approved))
     assert out == Declined("offer-unreadable", read.code)
     assert signer.requests == [] and seller.requests == []
 
@@ -1145,7 +1160,7 @@ def test_an_approved_option_the_challenge_does_not_hold_is_declined_with_nothing
     signer = RecordingSigner()
     seller = Challenging(RECORDED, header=b64(required))
     approved = AgreementPayment(url=URL, option=option, required=required)
-    out = run(seller.link(), lambda c: agree(A, URL, signer, c, approved=approved))
+    out = run(seller.link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=approved))
     assert out == NOT_IN_DOCUMENT
     assert signer.requests == [] and seller.requests == []
 
@@ -1160,12 +1175,12 @@ def test_a_fault_of_the_challenge_beside_an_approved_option_it_does_not_hold_is_
     required = _challenge(patch, [OPTION])
     read = BINDING.read(required)
     assert isinstance(read, Refusal)
-    unpaid = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, RecordingSigner(), c))
+    unpaid = run(Challenging(RECORDED, header=b64(required)).link(), lambda c: agree(A, URL, RecordingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert unpaid == Declined("offer-unreadable", read.code)
     signer = RecordingSigner()
     seller = Challenging(RECORDED, header=b64(required))
     approved = AgreementPayment(url=URL, option={**OPTION, "amount": "2"}, required=required)
-    out = run(seller.link(), lambda c: agree(A, URL, signer, c, approved=approved))
+    out = run(seller.link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=approved))
     assert out == Declined("offer-unreadable", read.code)
     assert signer.requests == [] and seller.requests == []
 
@@ -1183,7 +1198,7 @@ def test_an_approved_option_the_challenge_holds_is_paid_as_approved(required: di
     signer = RecordingSigner()
     seller = Challenging(RECORDED, header=b64(required))
     approved = AgreementPayment(url=URL, option=option, required=required)
-    out = run(seller.link(), lambda c: agree(A, URL, signer, c, approved=approved))
+    out = run(seller.link(), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=approved))
     assert isinstance(out, Agreed) and out.receipt.atr_hash == HASH_A
     assert len(signer.requests) == 1
     assert list(json.loads(base64.b64decode(seller.paid()[0]))["accepted"]) == list(option)
@@ -1205,13 +1220,13 @@ def test_an_option_with_no_rfc_8785_form_approved_unchanged_is_one_of_accepts_by
     signer = RecordingSigner()
 
     async def go(c: httpx.AsyncClient) -> tuple[object, object, int]:
-        first = await agree(A, URL, signer, c)
+        first = await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS)
         assert isinstance(first, ToApprove)
         assert canonical_or_none(first.approve.option) is None
         copied = dataclasses.replace(first.approve, option=dict(first.approve.option))
-        copy = await agree(A, URL, signer, c, approved=copied)
+        copy = await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=copied)
         before = len(signer.requests) + len(seller.paid())
-        return copy, await agree(A, URL, signer, c, approved=first.approve), before
+        return copy, await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=first.approve), before
 
     copy, paid, before = run(seller.link(), go)
     assert copy == NOT_IN_DOCUMENT and before == 0
@@ -1230,7 +1245,7 @@ def test_a_signal_already_set_fails_with_no_request() -> None:
     async def go(c: httpx.AsyncClient) -> Any:
         signal = asyncio.Event()
         signal.set()
-        return await agree(A, URL, RecordingSigner(), c, signal=signal)
+        return await agree(A, URL, RecordingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS, signal=signal)
 
     assert declined(run(seller.link(), go), "agreement-failed")
     assert seller.requests == []
@@ -1245,7 +1260,7 @@ def test_a_signal_set_while_the_unpaid_request_is_unanswered_fails_and_nothing_i
         return httpx.Response(500)
 
     signer = RecordingSigner()
-    out = run(Link(handler), lambda c: agree(A, URL, signer, c, signal=signal))
+    out = run(Link(handler), lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, signal=signal))
     assert declined(out, "agreement-failed")
     assert signer.requests == []
 
@@ -1262,9 +1277,9 @@ def test_a_signal_set_after_the_payment_is_sent_is_agreement_pending_with_the_pa
         return answer
 
     async def go(c: httpx.AsyncClient) -> Any:
-        first = await agree(A, URL, signer, c)
+        first = await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS)
         assert isinstance(first, ToApprove)
-        return await agree(A, URL, signer, c, approved=first.approve, signal=signal)
+        return await agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS, approved=first.approve, signal=signal)
 
     out = run(Link(aborting), go)
     assert declined(out, "agreement-pending")
@@ -1371,7 +1386,7 @@ def test_a_declared_length_of_5000_digits_is_larger_than_the_bound_at_both_gets(
     link = Link(lambda request: httpx.Response(200, headers={"content-length": declared}, content=b""))
     out = run(link, lambda c: confirm(D, BINDING, ACCOUNT, c))
     assert declined(out, "atr-too-large")
-    out = run(link, lambda c: agree(A, URL, RecordingSigner(), c))
+    out = run(link, lambda c: agree(A, URL, RecordingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("agreement-failed", "The agreement receipt is larger than 64 KiB.")
 
 
@@ -1443,7 +1458,7 @@ def test_a_declared_length_over_the_bound_is_read_by_the_rule_for_each_byte_arou
             outcome(run(Link(lambda request: httpx.Response(200, headers=atr, content=A)),
                         lambda client: confirm(D, BINDING, ACCOUNT, client))),
             outcome(run(Link(lambda request: httpx.Response(200, headers=receipt, json=AG["receipt"])),
-                        lambda client: agree(A, URL, RecordingSigner(), client))),
+                        lambda client: agree(A, URL, RecordingSigner(), client, agreement_pairings=AGREEMENT_PAIRINGS))),
         ))
     assert got == want
 
@@ -1463,7 +1478,7 @@ def test_content_encoding_identity_is_read_by_the_rule_for_each_byte_around_it_a
             outcome(run(Link(lambda request: httpx.Response(200, headers=coded, content=A)),
                         lambda client: confirm(D, BINDING, ACCOUNT, client))),
             outcome(run(Link(lambda request: httpx.Response(200, headers=coded, json=AG["receipt"])),
-                        lambda client: agree(A, URL, RecordingSigner(), client))),
+                        lambda client: agree(A, URL, RecordingSigner(), client, agreement_pairings=AGREEMENT_PAIRINGS))),
         ))
     assert got == want
 
@@ -1487,6 +1502,6 @@ def test_each_get_hands_httpx_the_gates_own_deadline() -> None:
         return httpx.Response(200, content=A) if str(request.url) == LINK_A else httpx.Response(200, json=AG["receipt"])
 
     run(Link(handle), lambda c: confirm(D, BINDING, ACCOUNT, c))
-    run(Link(handle), lambda c: agree(A, URL, RecordingSigner(), c))
+    run(Link(handle), lambda c: agree(A, URL, RecordingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS))
     ten = {"connect": 10.0, "read": 10.0, "write": 10.0, "pool": 10.0}
     assert seen == [ten, ten]

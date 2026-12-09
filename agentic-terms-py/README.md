@@ -233,6 +233,7 @@ returns `AgreementChallenges(agreement_challenges, atr_bytes, h)`, and nothing h
 | `ceilings` | The raised ceilings: a pairing id mapped to seconds, or to `"no-end"`. See [Ceilings and floors](#ceilings-and-floors). |
 | `legal_context` | The first response's `Legal-Context` value, as received, where it carried one. |
 | `agreement_signer` | The wallet that pays the agreement, where it is not `signer`. |
+| `agreement_pairings` | A list or tuple of this package's x402 bindings the agreement may be paid with, tried in the order given. Without it, no x402 agreement option is payable. See [Pay the agreement first](#pay-the-agreement-first). |
 | `approved` | The agreement payment your agent approved, exactly as a previous call returned it in `ToApprove.approve`. |
 | `signal` | An `asyncio.Event`; setting it ends the agreement exchange. |
 | `chosen` | The payment `confirm` chose, `Confirmed.chosen`, unchanged: `transact` then builds that exact request, the one `confirm` returned, rather than choosing anew with its clock and a new reference. |
@@ -377,11 +378,13 @@ asks your approver about it.
 
 `confirm` and `finish` neither pay nor check the agreement; only `transact` and `agree` do. When
 `confirmed.chosen.agreement` is set, the pairing's payment is not itself a public proof of H: do not sign yet. Call
-`to_approve = await agree(confirmed.atr_bytes, confirmed.chosen.agreement, signer, fetch, chosen=confirmed.chosen)`,
-have your agent approve `to_approve.approve`, call `agree` again with `approved=to_approve.approve` and the same
-`chosen`, and sign `confirmed.request` only with the `Agreed` receipt in hand. Given `chosen`, `agree` pays only an
-agreement option the charge's pairing admits (its `agreementOn` in the protocol package's registry: any network, or the
-charge's own). See [Pay the agreement first](#pay-the-agreement-first).
+`to_approve = await agree(confirmed.atr_bytes, confirmed.chosen.agreement, signer, fetch,
+agreement_pairings=[X402_EXACT_EIP155_EIP3009], chosen=confirmed.chosen, charge=binding)`, have your agent approve
+`to_approve.approve`, call `agree` again with `approved=to_approve.approve` and the same `agreement_pairings`, `chosen`
+and `charge`, and sign `confirmed.request` only with the `Agreed` receipt in hand. `agreement_pairings` are the x402
+bindings the agreement may be paid with, and `charge` is the binding you passed `confirm`, given with `chosen` and only
+with it. Given `chosen`, `agree` pays only an agreement option the charge's pairing admits (its `agreementOn` in the
+protocol package's registry: any network, or the charge's own). See [Pay the agreement first](#pay-the-agreement-first).
 
 Where `request` is `None`, there is nothing to sign. For `x402/batch-settlement/cloudflare` the build is itself the
 payment: with the agreement's receipt in hand, `finish(confirmed.atr_bytes, confirmed.chosen, None, binding)` returns
@@ -414,20 +417,26 @@ before anything is signed:
    `"agreement"`, signs exactly that payment, sends it, and asks about and signs the main payment only after the
    agreement URL answers `200` with a receipt `{"atrHash": H, "agreed": true, "network": …, "transaction": …}`.
 
-- The option paid is the first, in document order, that your signer can pay with an x402 pairing whose payment is itself
-  a public proof (coverage `full`, with an agreement form) and that the main payment's pairing admits: its `agreementOn`
-  says whether an agreement on any network will do, or only one on the payment's own network. Its `maxTimeoutSeconds`
-  is a JSON number with an integral value: `60` and `60.0` are the same value.
+- `agreement_pairings=`, a keyword of `transact`, is a list or tuple of this package's x402 bindings the agreement may
+  be paid with, such as `X402_EXACT_EIP155_EIP3009`. An option's pairing is the first of them, in the order given,
+  whose read accepts the payment request holding only that option. Without it, no x402 agreement option is payable, and
+  where the agreement URL answers with an x402 payment request the call declines `no-payable-option`.
+- The option paid is the first, in document order, that your signer can pay with one of those pairings whose payment is
+  itself a public proof (coverage `full`, with an agreement form) and that the main payment's pairing admits: its
+  `agreementOn` says whether an agreement on any network will do, or only one on the payment's own network. Its
+  `maxTimeoutSeconds` is a JSON number with an integral value: `60` and `60.0` are the same value.
 - The agreement payment is built with the act `agreement`: on a pairing whose agreement has its own single-use value,
   the payment carries that value, computed from H, where a payment for the resource would carry H itself.
 - The agreement URL's `402` must advertise the same H, or nothing is signed (`hash-mismatch`).
 - Once the agreement payment is sent, the gate sends the same payment again after each `202`, `5xx` or timeout, within
-  the paid option's `maxTimeoutSeconds` plus 180 seconds. Within one call it never signs a second agreement payment.
+  the paid option's `maxTimeoutSeconds` plus 180 seconds. That bound ends one attempt and nothing else: the payment may
+  settle yet. Within one call it never signs a second agreement payment.
 - Once the agreement payment is sent, every decline carries it as `moved`: `agreement-pending` when it may settle yet,
   and `agreement-failed` when the agreement URL answered otherwise. Either way, it has left your wallet. To collect the
-  receipt, call again without `approved`: the gate asks the agreement URL unpaid and goes on once it answers `200` with
-  the receipt, or declines `agreement-pending` again while it answers `202`, signing nothing. Never call again with
-  `approved` for the same agreement: every call with `approved` signs and sends a new agreement payment.
+  receipt, call again without `approved`, at any time and as often as needed, with no clock of your own: while the
+  agreement URL answers the unpaid request `202`, the gate signs nothing and declines `agreement-pending`, and once it
+  answers `200` with the receipt, the call goes on. Never call again with `approved` for the same agreement: every call
+  with `approved` signs and sends a new agreement payment.
 - Setting `signal` ends the exchange sooner: before the payment is sent, `agreement-failed`, and nothing is sent (a
   payment signed in that window is discarded); after, `agreement-pending` with the payment as `moved`. Cancelling the
   task raises `asyncio.CancelledError`, and a payment already sent is not returned: set the signal to get it back as
@@ -442,11 +451,12 @@ before anything is signed:
   `AgreementChallenges(agreement_challenges, atr_bytes, h)`, the challenges in the seller's order: terms does not send
   an MPP credential to the agreement URL, so your own MPP client pays one there, and a later call finds the agreement
   recorded and pays the charge.
-- `await agree(atr_bytes, url, signer, fetch, approved=…, inputs=…, ceilings=…, signal=…, chosen=…)` runs the exchange
-  on its own, in the same two calls. It takes no approver: showing the agreement payment before it is approved is then
-  your step. It holds the agreement payment to its summary and its own pairing's ceiling before it is signed, as
-  `transact` does, `ceilings` raising it. With `confirm` and `finish`, call it before you sign: see
-  [Sign elsewhere](#sign-elsewhere-confirm-then-finish).
+- `await agree(atr_bytes, url, signer, fetch, agreement_pairings=…, approved=…, inputs=…, ceilings=…, signal=…,
+  chosen=…, charge=…)` runs the exchange on its own, in the same two calls. `agreement_pairings` is required, and
+  `charge`, the binding `chosen` was chosen through, is given with `chosen` and only with it. It takes no approver:
+  showing the agreement payment before it is approved is then your step. It holds the agreement payment to its summary
+  and its own pairing's ceiling before it is signed, as `transact` does, `ceilings` raising it. With `confirm` and
+  `finish`, call it before you sign: see [Sign elsewhere](#sign-elsewhere-confirm-then-finish).
 
 ### Paid after its agreement
 
@@ -458,8 +468,8 @@ holds (`x402/<i>`, `mpp/<i>`, `ack/<i>`, `acp/<i>`, `ap2/<i>`, `card/<i>` or `uc
 against the ATR's bytes once it has fetched them, and declines `offer-unreadable`, `return/serves-malformed`, an
 option one of whose names is of another slot than the ATR's binding slot or past the options it holds. `transact` then
 chooses the charge from the options the ATR's binding slot holds, pays the agreement
-option that serves it, asked of your approver with `act` `"agreement"`, ends at the agreement's receipt, signs no
-charge, and returns `ToReturn`.
+option that serves it, through the first of your `agreement_pairings` that reads it, asked of your approver with `act`
+`"agreement"`, ends at the agreement's receipt, signs no charge, and returns `ToReturn`.
 
 Where the slot holds the charge in the form the first response would offer it, the charge is built with H and held to
 its summary and its ceiling before its agreement is paid. Where the seller writes part of it only when it serves the
@@ -658,13 +668,14 @@ A decline is `Declined(code, detail, moved)`. `code` is a `DeclineCode`, one of 
 is a sentence or the protocol's refusal code. Where your signer moved the payment itself before the gate declined (a Lightning node paid the invoice, a
 signer broadcast a transaction), `moved` is `Moved(signed, atr_bytes, h)`. A decline that follows a sent agreement
 payment carries that payment as `moved` too. Keep it: present a payment your signer moved again rather than signing a
-new one, and for an agreement payment, call again without `approved` to collect its receipt, never with `approved`.
+new one, and for an agreement payment, call again without `approved` to collect its receipt, at any time and as often
+as needed, never with `approved`.
 
 | Code | Meaning |
 | --- | --- |
 | `pairing-not-supported` | The binding names no pairing the gate serves; `chosen` or a hold belongs to another pairing; or the pairing has no channel. |
 | `offer-unreadable` | The seller's document, the chosen option or a build could not be read, or a recorded charge is out of range. `detail` carries the reason. |
-| `no-payable-option` | No option is payable by this account (for the agreement, with a public-proof pairing), an input the build needs is missing or malformed, the arguments of `transact` or `agree` are malformed, or a later channel challenge asks for a payment in a channel the hold did not open. |
+| `no-payable-option` | No option is payable by this account (for the agreement, with one of the `agreement_pairings` given that can pay one), an input the build needs is missing or malformed, the arguments of `transact` or `agree` are malformed, or a later channel challenge asks for a payment in a channel the hold did not open. |
 | `link-not-https` | The ATR link or the agreement URL is not an `https` URL. Nothing was fetched. |
 | `atr-unfetchable` | The link did not answer `200` with the bytes within 10 seconds (a redirect counts as a failure), or answered `200` with a `Content-Encoding` other than `identity`. |
 | `atr-too-large` | The ATR is larger than 1 MiB (1,048,576 bytes). |
@@ -695,11 +706,11 @@ Everything below is exported from `integraledger_terms`.
 
 | Export | Signature | What it does |
 | --- | --- | --- |
-| `transact` | `async (doc, binding, signer, fetch, *, approver, resource_request, inputs=None, ceilings=None, legal_context=None, agreement_signer=None, approved=None, signal=None, chosen=None) -> Transacted \| ToApprove \| AgreementChallenges \| ToReturn \| Declined` | Compare and check, pay the approved agreement first where needed, ask the approver, sign, finish. |
+| `transact` | `async (doc, binding, signer, fetch, *, approver, resource_request, inputs=None, ceilings=None, legal_context=None, agreement_signer=None, agreement_pairings=None, approved=None, signal=None, chosen=None) -> Transacted \| ToApprove \| AgreementChallenges \| ToReturn \| Declined` | Compare and check, pay the approved agreement first where needed, ask the approver, sign, finish. |
 | `confirm` | `async (doc, binding, account, fetch, *, resource_request, inputs=None, ceilings=None, act="payment") -> Confirmed \| Declined` | Read, fetch, compare and check, and build the signing request with H, with its summary. `request` is `None` when there is nothing to sign; `chosen.agreement` is the agreement URL, where the pairing needs one. With `act="agreement"`, build the agreement payment an agreement URL's payment request asks for, as `agree` does. |
 | `finish` | `(atr_bytes, chosen, signature, binding, *, ceilings=None, act="payment") -> Finished \| Next \| Declined` | Rebuild from `chosen` and the bytes, join the signature, and return the payment only when the pairing reads H from the completed payment, or, where the proof is the agreement payment, without that reading. A later step is returned with its summary, held to the ceiling. `act` is the act `confirm` built the payment as. |
 | `check` | `(atr_bytes, presented, binding, landed=None, act="payment") -> Checked \| Declined` | Confirm a held payment carries the hash of the kept bytes, as the act it was paid as. |
-| `agree` | `async (atr_bytes, url, signer, fetch, *, approved=None, inputs=None, ceilings=None, signal=None, chosen=None) -> ToApprove \| AgreementChallenges \| Agreed \| Declined` | Without `approved`, return the agreement payment to approve, signing nothing, or, where the agreement URL answers that unpaid request with a receipt, that receipt with `unpaid=True`, nothing paid or read; with it, pay that payment and return the receipt. Where the agreement URL offers only MPP agreement challenges, return them, signing nothing. |
+| `agree` | `async (atr_bytes, url, signer, fetch, *, agreement_pairings, approved=None, inputs=None, ceilings=None, signal=None, chosen=None, charge=None) -> ToApprove \| AgreementChallenges \| Agreed \| Declined` | Without `approved`, return the agreement payment to approve, signing nothing, or, where the agreement URL answers that unpaid request with a receipt, that receipt with `unpaid=True`, nothing paid or read; with it, pay that payment and return the receipt. Where the agreement URL offers only MPP agreement challenges, return them, signing nothing. `agreement_pairings` are the x402 bindings the agreement may be paid with; `charge`, the binding `chosen` was chosen through, is given with `chosen` and only with it. |
 | `open_channel` | `(atr_bytes, opened, binding, landed=None) -> ChannelHold \| Declined` | Hold a channel opened for the compared ATR. Pass `landed` where `transact` returned one. |
 | `within` | `async (doc, hold, binding, signer, refund=None, inputs=None, approver=None) -> Within \| Declined` | Sign a later voucher, or a refund with `refund`, in a held channel: a voucher of the held channel with no approver, and no summary or ceiling of its own, the gate holding an opening it builds to both; any other build, a Tempo v2 close's `CloseAuthorization` and a Solana refund's `request_close` among them, first shown to `approver`. |
 | `record_charge` | `(hold, charged_cumulative_amount) -> ChannelHold \| Declined` | Record the seller's cumulative charge, between the last recorded and the most signed. |
@@ -772,8 +783,9 @@ it (`confirmed`); the gate builds and reads the others exactly as their profiles
 the protocol package has yet shown those forms. On `x402/exact/casper` and `x402/exact/ccd` the stock clients cannot
 pay the form: the stock Casper client draws a random nonce, and the stock Concordium client writes no memo. "Agreement
 payment first" marks the pairings paid after an agreement payment, and on which network that agreement may be. "Pays
-an agreement" marks the pairings through which the gate pays the agreement payment another pairing follows, the x402
-pairings whose registry data holds an agreement form, and `only` where a payment is never a charge, only an agreement.
+an agreement" marks the x402 pairings whose registry data holds an agreement form, through which the gate pays the
+agreement payment another pairing follows where you give them in `agreement_pairings`, and `only` where a payment is
+never a charge, only an agreement.
 An MPP pairing whose registry data holds an agreement form reads `no`: the gate pays no agreement over MPP, and returns
 the seller's MPP agreement challenges in `AgreementChallenges` for your own MPP client to pay.
 

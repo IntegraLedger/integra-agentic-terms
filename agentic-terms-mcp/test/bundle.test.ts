@@ -2,8 +2,8 @@
 // its dependencies (the terms package, the protocol package's root and ./core entry points, the MCP server and zod)
 // handed in from outside, then run in a bare node:vm context whose globals are the language's own plus TextEncoder,
 // TextDecoder and URL, with no require, no process and no Buffer, and where import.meta.url is not a file URL. The
-// expected values: `initialize` is answered with the version in package.json, and BINDINGS is the protocol package's
-// own list.
+// expected values: `initialize` is answered with the version in package.json, and the bundle exports createBuyerServer
+// alone, the package's one public value.
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
@@ -65,7 +65,7 @@ describe("the entry point bundled for an edge runtime", () => {
   it("loads with no filesystem, and its server answers initialize with the package's version", async () => {
     const { exports, globals } = await loadBundle();
     expect(globals).toBe("undefined,undefined,undefined");
-    expect(exports["BINDINGS"]).toBe(lcp.BINDINGS);
+    expect(Object.keys(exports)).toEqual(["createBuyerServer"]);
 
     const create = exports["createBuyerServer"] as typeof createBuyerServer;
     const c = connect({ fetch: async () => new Response(null, { status: 404 }) }, create);

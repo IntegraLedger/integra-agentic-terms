@@ -97,12 +97,14 @@ your principal that this host cannot confirm the record.
 8. If the seller answers that the payment is still settling, send the same `signed` payment again to collect the
    result. Do not sign a new one. Once the agreement payment is sent, every decline of `atr_transact` or `atr_agree`
    carries it as `moved`: `agreement-pending` when it may settle yet, and `agreement-failed` when the agreement URL
-   answered otherwise. Either way, it has left your wallet. To collect the receipt, call the same tool again with the
-   same arguments and without `approved`: it asks the agreement URL unpaid and goes on once it answers `200` with the
-   receipt, or declines `agreement-pending` again while it answers `202`, signing nothing. Never call again with the
-   `approved` you sent: an `approved` that holds the agreement payment's signing, and no signing after it, signs and
-   sends a new agreement payment. If the call without `approved` returns `approve` again, the agreement URL holds no
-   record of the payment you sent; approving it pays a second time, which is your principal's decision.
+   answered otherwise. Either way, it has left your wallet. The tool's time bound ends that one call, not the
+   agreement. To collect the receipt, call the same tool again with the same arguments and without `approved`, at any
+   time and as often as needed, with no clock of your own: while the agreement URL answers the unpaid request `202`, it
+   signs nothing and declines `agreement-pending`, and once it answers `200` with the receipt, the call goes on. Never
+   call again with the `approved` you sent: an `approved` that holds the agreement payment's signing, and no signing
+   after it, signs and sends a new agreement payment. If the call without `approved` returns `approve` again, the
+   agreement URL holds no record of the payment you sent; approving it pays a second time, which is your principal's
+   decision.
 9. For a channel or a session, call `atr_channel_open` after the opening payment, with the pairing, `atr.base64`, the
    `signed` opening, the `landed` receipt where one was returned beside it, and the `mac`, all unchanged, and keep the
    `hold` it returns. For each later payment in the channel, if this host offers `atr_channel_within`, call it with the

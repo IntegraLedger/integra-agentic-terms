@@ -8,6 +8,8 @@ shows each call before and after.
 
 ## [Unreleased]
 
+This is a breaking release: the package no longer exports `BINDINGS`, marked **Breaking** below.
+
 ### Added
 
 - The tools take `@integraledger/terms` of the same version, whose gate summarises an XRP Ledger `Payment` of an issued
@@ -17,6 +19,9 @@ shows each call before and after.
 
 ### Changed
 
+- **Breaking:** the package no longer exports `BINDINGS`. Its tools still take every pairing of `@integraledger/lcp` by
+  id, and pay an agreement with its x402 pairings, which the server hands the gate as `agreementPairings`. Import
+  `BINDINGS` from `@integraledger/lcp` where you need the registry.
 - The server imports from `@integraledger/lcp`'s root only `BINDINGS` and `LEGAL_CONTEXT_META`, which 0.7.0 exports
   there alone, and `hashEquals` and the type `Json` from `@integraledger/lcp/core`.
 

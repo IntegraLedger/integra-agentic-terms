@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from breadth import ABC, ABD, H, LINK, Pairing, Recording, never, offered, run, through_gate
-from support import HASH_A, RESOURCE_REQUEST, A, load, serving
+from support import AGREEMENT_PAIRINGS, HASH_A, RESOURCE_REQUEST, A, load, serving
 
 import integraledger_terms as terms
 
@@ -189,7 +189,7 @@ def test_vi_immediate_through_the_gate_over_buyer_jsons_atr_a_asks_the_agents_pa
         lambda c: terms.transact(
             doc, offered(CARD_MASTERCARD_VI_IMMEDIATE), agent, c, approver=approver, resource_request=RESOURCE_REQUEST,
             inputs={"checkout": CARD["V10"]["immediateBuild"]["choice"]["checkout"]},
-            ceilings={"card/mastercard-vi/immediate": "no-end"},
+            ceilings={"card/mastercard-vi/immediate": "no-end"}, agreement_pairings=AGREEMENT_PAIRINGS,
         ),
         serving(A),
     )  # fmt: skip

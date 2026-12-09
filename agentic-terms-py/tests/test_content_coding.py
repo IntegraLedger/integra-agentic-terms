@@ -20,7 +20,7 @@ from integraledger_terms import X402_EXACT_EIP155_EIP3009 as BINDING
 from support import confirm, transact
 from integraledger_terms import AgreementChallenges, Agreed, Confirmed, Declined, ToApprove, _gate, agree
 
-from support import A, ACCOUNT, BUYER, D, HASH_A, NOW, Chunks, CountingSigner, EthAccountSigner, Link
+from support import AGREEMENT_PAIRINGS, A, ACCOUNT, BUYER, D, HASH_A, NOW, Chunks, CountingSigner, EthAccountSigner, Link
 
 AG: dict[str, Any] = BUYER["fixed"]["agreement"]
 URL: str = AG["url"]
@@ -132,10 +132,10 @@ def test_gzip_bytes_served_with_no_coding_are_hashed_as_sent() -> None:
 async def approved(client: httpx.AsyncClient) -> ToApprove | AgreementChallenges | Agreed | Declined:
     """agree in its two calls: the agreement payment to approve, then that payment, approved unchanged."""
     signer = EthAccountSigner()
-    first = await agree(A, URL, signer, client)
+    first = await agree(A, URL, signer, client, agreement_pairings=AGREEMENT_PAIRINGS)
     if not isinstance(first, ToApprove):
         return first
-    return await agree(A, URL, signer, client, approved=first.approve)
+    return await agree(A, URL, signer, client, agreement_pairings=AGREEMENT_PAIRINGS, approved=first.approve)
 
 
 # ── The agreement exchange ───────────────────────────────────────────────────────────────────────────────────────
@@ -157,7 +157,7 @@ def test_an_unpaid_200_naming_a_coding_is_agreement_failed_unread_and_nothing_is
     body = Served(gzip(RECEIPT))
     seller = Recording(lambda request: httpx.Response(200, headers={"content-encoding": coding}, stream=body))
     signer = CountingSigner()
-    out = seller.run(lambda c: agree(A, URL, signer, c))
+    out = seller.run(lambda c: agree(A, URL, signer, c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("agreement-failed", AGREEMENT_DETAIL)
     assert body.sent == 0 and body.closed
     assert signer.requests == []
@@ -186,7 +186,7 @@ def test_a_layered_gzip_body_is_declined_unread_and_never_inflated() -> None:
     seller = Recording(
         lambda request: httpx.Response(200, headers={"content-encoding": "gzip, gzip, gzip"}, stream=body)
     )
-    out = seller.run(lambda c: agree(A, URL, CountingSigner(), c))
+    out = seller.run(lambda c: agree(A, URL, CountingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("agreement-failed", AGREEMENT_DETAIL)
     assert body.sent == 0
 
@@ -194,7 +194,7 @@ def test_a_layered_gzip_body_is_declined_unread_and_never_inflated() -> None:
 def test_a_layered_gzip_body_served_with_no_coding_is_read_as_its_own_bytes() -> None:
     body = Served(LAYERED)
     seller = Recording(lambda request: httpx.Response(200, stream=body))
-    out = seller.run(lambda c: agree(A, URL, CountingSigner(), c))
+    out = seller.run(lambda c: agree(A, URL, CountingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("agreement-failed", "The agreement URL answered 200 without a JSON receipt.")
     assert body.sent == len(LAYERED)
 
@@ -202,7 +202,7 @@ def test_a_layered_gzip_body_served_with_no_coding_is_read_as_its_own_bytes() ->
 def test_the_receipt_read_stops_at_64_kib_of_bytes_as_sent() -> None:
     stream = Chunks(100 * MAX_ANSWER_BYTES, size=4096)
     seller = Recording(lambda request: httpx.Response(200, stream=stream))
-    out = seller.run(lambda c: agree(A, URL, CountingSigner(), c))
+    out = seller.run(lambda c: agree(A, URL, CountingSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS))
     assert out == Declined("agreement-failed", "The agreement receipt is larger than 64 KiB.")
     assert MAX_ANSWER_BYTES < stream.sent <= MAX_ANSWER_BYTES + 4096
     assert stream.closed

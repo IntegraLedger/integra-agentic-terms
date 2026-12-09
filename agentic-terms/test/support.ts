@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect } from "vitest";
-import type { AtrHash } from "@integraledger/lcp";
+import { BINDINGS, type AtrHash } from "@integraledger/lcp";
 import { hash } from "@integraledger/lcp/core";
 import { pay } from "../src/gate.js";
 import { PIECES } from "../src/pairings/index.js";
@@ -11,6 +11,7 @@ import {
   check,
   confirm,
   transact,
+  type AgreeOptions,
   type Binding,
   type Ceilings,
   type Chosen,
@@ -38,8 +39,18 @@ const HTTP0 = vectors<{ http: { request: { method: string; target: string; bodyU
 export const RESOURCE_REQUEST = { method: HTTP0.method, target: HTTP0.target, body: new TextEncoder().encode(HTTP0.bodyUtf8) };
 /** `confirm`'s required option: the buyer's own request. */
 export const CONFIRMING: ConfirmOptions = { resourceRequest: RESOURCE_REQUEST };
-/** `transact`'s required options for a test whose subject is not the approval: an approver approving every signing. */
-export const GATE: TransactOptions = { approver: () => true, resourceRequest: RESOURCE_REQUEST };
+/**
+ * The x402 pairings an agreement may be paid with, as a buyer gives them to `agree` and `transact`: every x402 pairing
+ * of the protocol package, in its order.
+ */
+export const AGREEMENT_PAIRINGS: readonly Binding[] = (BINDINGS as readonly Binding[]).filter((b) => String(b.id).startsWith("x402/"));
+/** `agree`'s required option: the x402 pairings the agreement may be paid with. */
+export const AGREEING: AgreeOptions = { agreementPairings: AGREEMENT_PAIRINGS };
+/**
+ * `transact`'s options for a test whose subject is not the approval: the required ones, with an approver approving
+ * every signing; and the x402 pairings an agreement may be paid with.
+ */
+export const GATE: TransactOptions = { approver: () => true, resourceRequest: RESOURCE_REQUEST, agreementPairings: AGREEMENT_PAIRINGS };
 
 /**
  * `abc`, whose SHA-256 is the vectors' H (FIPS 180-2); `abd`, one byte changed, for the plant. `abc` is no JSON text, so

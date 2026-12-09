@@ -11,7 +11,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { batchChannelId } from "@integraledger/lcp/x402-batch-settlement";
 import type { Fetch, Signer, SigningRequest } from "@integraledger/terms";
-import { BINDINGS, createBuyerServer } from "../src/index.js";
+import { BINDINGS } from "@integraledger/lcp";
+import { createBuyerServer } from "../src/index.js";
 import { at, connect, REQUEST, summaryPending, transacted } from "./stdio.js";
 import { tempoWallet } from "../../agentic-terms/test/tempo-wallet.js";
 

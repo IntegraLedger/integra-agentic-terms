@@ -26,7 +26,7 @@ from integraledger_terms import Declined, Refusal, ToSign, _gate, _return
 from integraledger_terms._parse import is_one_json_text
 from integraledger_terms.pieces import PIECES
 
-from support import StubBinding, core_vectors, load, sign_typed
+from support import AGREEMENT_PAIRINGS, StubBinding, core_vectors, load, sign_typed
 
 V: dict[str, Any] = json.loads((Path(__file__).resolve().parents[2] / "agentic-terms" / "vectors" / "buyer-gate.json").read_text("utf-8"))
 BINDINGS = {getattr(b, "id"): b for b in (getattr(terms, n) for n in terms.__all__) if isinstance(getattr(b, "id", None), str)}
@@ -100,6 +100,7 @@ def test_buyer_gate_rows_through_transact(row: dict[str, Any], monkeypatch: pyte
                 resource_request=resource_request(row),  # type: ignore[arg-type]
                 inputs=row["inputs"],
                 ceilings=row.get("ceilings"),
+                agreement_pairings=AGREEMENT_PAIRINGS,
             )
         return out, calls
 
@@ -362,8 +363,8 @@ def test_an_integer_of_more_than_4300_digits_is_declined_atr_malformed(monkeypat
 def test_an_option_naming_no_served_charge_makes_a_charge_offer_in_either_order(r: dict[str, Any]) -> None:
     plain = next(x for x in RETURN["serves"] if x["case"] == "an x402 option with no such member")["option"]
     doc = V["fixed"]["documents"][APPROVED["pairing"]]
-    assert _return.agreement_options({**doc, "accepts": [r["option"], plain]}) is None
-    assert _return.agreement_options({**doc, "accepts": [plain, r["option"]]}) is None
+    assert _return.agreement_options({**doc, "accepts": [r["option"], plain]}, AGREEMENT_PAIRINGS) is None
+    assert _return.agreement_options({**doc, "accepts": [plain, r["option"]]}, AGREEMENT_PAIRINGS) is None
 
 
 # Rule 12, the return after an agreement (lcp profile legal-context-return.md): a first response offering the agreement
@@ -406,7 +407,8 @@ def run_agreement_first(
         client, _calls = serving(V["fixed"]["link"], atr)
         async with client:
             return await terms.transact(
-                doc, binding, signer, client, approver=approver, resource_request=resource_request(APPROVED), **options  # type: ignore[arg-type]
+                doc, binding, signer, client, approver=approver, resource_request=resource_request(APPROVED),  # type: ignore[arg-type]
+                agreement_pairings=AGREEMENT_PAIRINGS, **options,
             )
 
     out = asyncio.run(go())

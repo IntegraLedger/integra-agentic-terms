@@ -30,7 +30,7 @@ from integraledger_terms.bindings.x402_exact_polkadot_lcp_assets_remark import e
 
 import ed25519
 from breadth import ABC, Recording, offered, run, x402_doc
-from support import A, HASH_A, RESOURCE_REQUEST, approve_all, load, serving
+from support import AGREEMENT_PAIRINGS, A, HASH_A, RESOURCE_REQUEST, approve_all, load, serving
 
 
 @pytest.fixture
@@ -256,7 +256,8 @@ def aptos_pay(now: int) -> tuple[Any, int]:
     doc = x402_doc(AP_F["O"], AP_F["resource"], HASH_A)
     out = run(
         lambda c: _terms.transact(
-            doc, offered(X402_EXACT_APTOS), signer, c, approver=approve_all, resource_request=RESOURCE_REQUEST
+            doc, offered(X402_EXACT_APTOS), signer, c, approver=approve_all, resource_request=RESOURCE_REQUEST,
+            agreement_pairings=AGREEMENT_PAIRINGS,
         ),
         serving(A),
     )

@@ -12,7 +12,7 @@ import { exactEip3009, type PaymentRequired } from "@integraledger/lcp/x402";
 import { agree, transact, type Binding, type Declined, type Fetch, type SigningRequest } from "../src/index.js";
 import { counting, coverageNone, fromHex, vectors } from "./support.js";
 
-import { GATE } from "./support.js";
+import { AGREEING, GATE } from "./support.js";
 type Row = { name: string; input: Record<string, unknown>; expect: Record<string, unknown> };
 type Script = { status: number; paymentRequired?: string; retryAfter?: string; body?: string };
 const B = vectors<{ rows: Row[]; fixed: Record<string, any> }>("buyer.json");
@@ -174,7 +174,7 @@ describe("the agreement exchange on a Workers fetch", () => {
   ])("a redirect from the agreement URL before payment is agreement-failed, and nothing is signed (%s)", async (_, answer) => {
     const fetch = workers(seller([answer]));
     const s = signer();
-    expect(code(await drive(agree(A, AGREEMENT_URL, s, fetch)))).toBe("agreement-failed");
+    expect(code(await drive(agree(A, AGREEMENT_URL, s, fetch, AGREEING)))).toBe("agreement-failed");
     expect(s.requests.length).toBe(0);
     expect(fetch.calls.length).toBe(1);
   });
@@ -185,9 +185,9 @@ describe("the agreement exchange on a Workers fetch", () => {
   ])("a redirect answering the paid request is agreement-failed, and the payment is kept as moved (%s)", async (_, answer) => {
     const fetch = workers(seller([{ status: 402, paymentRequired: "required" }, answer, { status: 200, body: "receipt" }]));
     const s = signer();
-    const first = await drive(agree(A, AGREEMENT_URL, s, fetch));
+    const first = await drive(agree(A, AGREEMENT_URL, s, fetch, AGREEING));
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
-    const out = await drive(agree(A, AGREEMENT_URL, s, fetch, { approved: first.approve }));
+    const out = await drive(agree(A, AGREEMENT_URL, s, fetch, { ...AGREEING, approved: first.approve }));
     expect(code(out)).toBe("agreement-failed");
     expect((out as Declined).moved?.h).toBe(H);
     expect(s.requests.length).toBe(1);

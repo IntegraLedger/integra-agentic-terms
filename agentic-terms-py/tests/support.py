@@ -18,6 +18,7 @@ import integraledger_terms as _terms
 from integraledger_terms import (
     Advertised,
     AtrHash,
+    Binding,
     Confirmed,
     Declined,
     Finished,
@@ -405,6 +406,39 @@ RESOURCE_REQUEST: HttpRequest = {
     "body": _HTTP0["bodyUtf8"].encode("utf-8"),
 }
 
+# The x402 pairings an agreement may be paid with, as a buyer gives them to agree and transact: this package's x402
+# bindings in the protocol package's order, but for x402/exact/cardano/lock, x402/exact/lnbtc/payment-hash,
+# x402/exact/stellar/precondition, x402/exact/eip155/gateway-batched and x402/upto/xrpl, the list the gate read for
+# itself before its caller gave it one.
+AGREEMENT_PAIRINGS: tuple[Binding, ...] = (
+    _terms.X402_EXACT_EIP155_EIP3009,
+    _terms.X402_AUTH_CAPTURE_EIP155_EIP3009,
+    _terms.X402_AUTH_CAPTURE_EIP155_PERMIT2,
+    _terms.X402_BATCH_SETTLEMENT_CLOUDFLARE,
+    _terms.X402_BATCH_SETTLEMENT_EIP155,
+    _terms.X402_BATCH_SETTLEMENT_SOLANA,
+    _terms.X402_EXACT_ALGORAND,
+    _terms.X402_EXACT_APTOS,
+    _terms.X402_EXACT_CARDANO,
+    _terms.X402_EXACT_CASPER,
+    _terms.X402_EXACT_CCD,
+    _terms.X402_EXACT_EIP155_ERC7710,
+    _terms.X402_EXACT_EIP155_ERC7710_SALT,
+    _terms.X402_EXACT_EIP155_PERMIT2,
+    _terms.X402_EXACT_HEDERA,
+    _terms.X402_EXACT_HEDERA_TRANSFER_EXECUTOR,
+    _terms.X402_EXACT_NEAR,
+    _terms.X402_EXACT_POLKADOT_LCP_ASSETS_REMARK,
+    _terms.X402_EXACT_SOLANA,
+    _terms.X402_EXACT_STARKNET,
+    _terms.X402_EXACT_SUI,
+    _terms.X402_EXACT_TRON_LCP_TRC20_MEMO,
+    _terms.X402_EXACT_TVM,
+    _terms.X402_EXACT_XRPL,
+    _terms.X402_UPTO_EIP155_PERMIT2,
+    _terms.X402_UPTO_SOLANA,
+)
+
 
 def approve_all(to_sign: ToSign) -> bool:
     """An approver approving every signing."""
@@ -464,9 +498,9 @@ def _counted(signer: Any) -> Any:
 async def transact(
     doc: Any, binding: Any, signer: Any, fetch: httpx.AsyncClient, **options: Any
 ) -> Transacted | ToApprove | AgreementChallenges | ToReturn | Declined:
-    """The gate's transact with an approver approving every signing and RESOURCE_REQUEST where the test gives none,
-    and SUMMARY_PENDING's decline asserted (_pending)."""
-    given = {"approver": approve_all, "resource_request": RESOURCE_REQUEST, **options}
+    """The gate's transact with an approver approving every signing, RESOURCE_REQUEST and AGREEMENT_PAIRINGS where the
+    test gives none, and SUMMARY_PENDING's decline asserted (_pending)."""
+    given = {"approver": approve_all, "resource_request": RESOURCE_REQUEST, "agreement_pairings": AGREEMENT_PAIRINGS, **options}
     counted = _counted(signer)
     agreement = given.get("agreement_signer")
     counted_agreement = _counted(agreement) if agreement is not None else None

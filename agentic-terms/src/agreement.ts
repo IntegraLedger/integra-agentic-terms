@@ -1,18 +1,21 @@
 /**
  * The agreement payment, in two calls. Called without an approved payment, `agree` asks the agreement URL for its
  * challenge and returns the agreement payment for the buyer's agent to approve, signing nothing: the challenge's first
- * option, in document order, that the signer can pay with a pairing whose payment can itself be an agreement (its data
- * holds `agreement`) and that the charge's `agreementOn` admits, where the charge is given; where the agreement URL's 402
- * offers no x402 option and MPP agreement challenges, it returns those, which terms builds no credential for, for the
- * caller's own MPP client. Called with the payment the agent approved, it builds exactly that payment as the act
- * `agreement`, holds it to its summary and its own pairing's ceiling, signs it, sends it, and returns the resource's
- * receipt once the payment is recorded. Nothing is signed when the challenge advertises another hash, and nothing is
- * sent unless the pairing reads the hash from the completed payment. Once sent, the same signed payment is sent again
- * after each 202, 5xx or timeout, each paid request bounded by min(`maxTimeoutSeconds`, 120) + 60 + 10 seconds and the
- * whole exchange by the paid option's `maxTimeoutSeconds` + 180 seconds; no second agreement payment is signed, and
- * every decline after it was sent carries it as `moved`. A caller's `signal` ends the exchange at its next step.
+ * option, in document order, that the signer can pay with one of the agreement pairings the caller gives, whose payment
+ * can itself be an agreement (its data holds `agreement`), and that the charge's `agreementOn` admits, where the charge
+ * is given; where the agreement URL's 402 offers no x402 option and MPP agreement challenges, it returns those, which
+ * terms builds no credential for, for the caller's own MPP client. Called with the payment the agent approved, it
+ * builds exactly that payment as the act `agreement`, holds it to its summary and its own pairing's ceiling, signs it,
+ * sends it, and returns the resource's receipt once the payment is recorded. Nothing is signed when the challenge
+ * advertises another hash, and nothing is sent unless the pairing reads the hash from the completed payment. Once sent,
+ * the same signed payment is sent again after each 202, 5xx or timeout, each paid request bounded by
+ * min(`maxTimeoutSeconds`, 120) + 60 + 10 seconds and the whole exchange by the paid option's `maxTimeoutSeconds` + 180
+ * seconds; no second agreement payment is signed, and every decline after it was sent carries it as `moved`. A caller's
+ * `signal` ends the exchange at its next step. The exchange's bound ends that one attempt and nothing else: asked again
+ * without the approved payment, the gate reads from the agreement URL whether the payment is recorded, and signs
+ * nothing.
  */
-import { BINDINGS, servesOf } from "@integraledger/lcp";
+import { servesOf } from "@integraledger/lcp";
 import {
   canonicalJson,
   fromBase64,
@@ -307,10 +310,17 @@ function admitting(binding: Binding, chosen: Chosen): Admits {
     network !== undefined && option["network"] === network && (on === "same-network" || agreement.id === on);
 }
 
-/** The x402 pairings the gate pays, in the protocol package's order. */
-const X402: readonly Binding[] = (BINDINGS as readonly Binding[]).filter(
-  (b) => String(b.id).startsWith("x402/") && pieceOf(b) !== undefined,
-);
+/**
+ * Whether `v` is a list of the agreement pairings a caller gives: each the binding of an x402 pairing the gate has a
+ * buyer piece for. The list may be empty, and then no x402 agreement option is payable.
+ */
+export function isAgreementPairings(v: unknown): v is readonly Binding[] {
+  return Array.isArray(v) && v.every((b) => isObject(b) && String(b["id"]).startsWith("x402/") && pieceOf(b as Binding) !== undefined);
+}
+
+/** A pairing's `read` of a payment request. */
+const readOf = (binding: Binding, doc: unknown): Read | Refusal =>
+  (binding as unknown as { read(d: unknown): Read | Refusal }).read(doc);
 
 /**
  * What the gate pays for an agreement: the option, its pairing, the challenge holding only that option, the choice, and
@@ -327,8 +337,8 @@ interface Selected {
 /**
  * The option the agreement is paid with, by the main payment's rule: the options in document order, and the first one
  * the signer can pay whose pairing's payment can itself be an agreement (`isAgreementPairing`) and which the charge
- * can follow (`admits`). An option's pairing is the first x402 pairing,
- * in the protocol package's order, whose read accepts the challenge holding only that option. An option whose
+ * can follow (`admits`). An option's pairing is the first of the caller's agreement pairings, `pairings`, in the order
+ * given, whose read accepts the challenge holding only that option. An option whose
  * `maxTimeoutSeconds` gives no deadline (`bounds`) is not payable, whichever pairing reads it. An `accepts` that is
  * not a list, holds more than 32 entries or holds no object serves no option, and is declined `offer-unreadable` with
  * the code the read gives the whole challenge (`unservedCode`). With `approved`, the challenge is checked whole in the
@@ -337,6 +347,7 @@ interface Selected {
  * and it is the one option read and chosen.
  */
 async function select(
+  pairings: readonly Binding[],
   required: Record<string, unknown>,
   account: string,
   inputs: Inputs,
@@ -345,10 +356,10 @@ async function select(
 ): Promise<Selected | Declined> {
   const accepts = required["accepts"];
   if (!Array.isArray(accepts) || accepts.length > MAX_OPTIONS || !accepts.some((option) => isObject(option))) {
-    return declined("offer-unreadable", unservedCode(required));
+    return declined("offer-unreadable", unservedCode(pairings, required));
   }
   if (approved !== undefined) {
-    const fault = challengeFault(required);
+    const fault = challengeFault(pairings, required);
     if (fault !== undefined) return declined("offer-unreadable", fault);
     if (!isOffered(accepts, approved)) return declined("offer-unreadable", "x402/option-not-in-document");
   }
@@ -359,8 +370,8 @@ async function select(
     if (!isObject(option)) continue;
     const only = { ...required, accepts: [option] };
     let found: { binding: Binding; read: Read } | undefined;
-    for (const binding of X402) {
-      const read = (binding as unknown as { read(d: unknown): Read | Refusal }).read(only);
+    for (const binding of pairings) {
+      const read = readOf(binding, only);
       if (!isRefusal(read)) {
         found = { binding, read };
         break;
@@ -383,13 +394,13 @@ async function select(
 }
 
 /**
- * The code the x402 reads give a challenge that serves no option: the first refusal, in the protocol package's order,
+ * The code the reads of `pairings` give a challenge that serves no option: the first refusal, in the order given,
  * that is not `x402/no-payable-option` (a fault of the whole challenge, such as its version or legal context, or an
  * `accepts` that is not a list of at most 32 entries), else `x402/no-payable-option`.
  */
-function unservedCode(required: Record<string, unknown>): string {
-  for (const binding of X402) {
-    const read = (binding as unknown as { read(d: unknown): Read | Refusal }).read(required);
+function unservedCode(pairings: readonly Binding[], required: Record<string, unknown>): string {
+  for (const binding of pairings) {
+    const read = readOf(binding, required);
     if (isRefusal(read) && read.code !== "x402/no-payable-option") return read.code;
   }
   return "x402/no-payable-option";
@@ -400,11 +411,11 @@ function unservedCode(required: Record<string, unknown>): string {
  * its version, legal context or agreement URL (`unservedCode`); undefined when a read serves it, or when none refuses it
  * with a code other than `x402/no-payable-option`.
  */
-function challengeFault(required: Record<string, unknown>): string | undefined {
-  if (X402.some((binding) => !isRefusal((binding as unknown as { read(d: unknown): Read | Refusal }).read(required)))) {
+function challengeFault(pairings: readonly Binding[], required: Record<string, unknown>): string | undefined {
+  if (pairings.some((binding) => !isRefusal(readOf(binding, required)))) {
     return undefined;
   }
-  const code = unservedCode(required);
+  const code = unservedCode(pairings, required);
   return code === "x402/no-payable-option" ? undefined : code;
 }
 
@@ -436,6 +447,7 @@ function bounds(option: PaymentRequirements): { request: number; exchange: numbe
  * advertise `h`.
  */
 async function paying(
+  pairings: readonly Binding[],
   required: Record<string, unknown>,
   h: AtrHash,
   account: string,
@@ -443,7 +455,7 @@ async function paying(
   admits: Admits,
   approved?: PaymentRequirements,
 ): Promise<{ selected: Selected; limits: { request: number; exchange: number } } | Declined> {
-  const selected = await select(required, account, inputs, admits, approved);
+  const selected = await select(pairings, required, account, inputs, admits, approved);
   if ("decline" in selected) return selected;
   if (!hashEquals(selected.read.h, h)) {
     return declined("hash-mismatch", "The agreement challenge advertises another ATR hash.");
@@ -454,8 +466,8 @@ async function paying(
 /**
  * The agreement options of a first response that offers the agreement and no charge option (the protocol package's
  * profile `legal-context-return.md`): each option of `accepts`, in document order, with the charges it names as those
- * it serves (`servesOf`) and the read of the response holding only that option by the first x402 pairing, in the
- * protocol package's order, that reads it. Undefined unless `accepts` is a list of 1 to 32 options each of which names
+ * it serves (`servesOf`) and the read of the response holding only that option by the first of `pairings`, the
+ * caller's agreement pairings, in the order given, that reads it. Undefined unless `accepts` is a list of 1 to 32 options each of which names
  * the charges it serves and is read by such a pairing. A response none of whose options lacks the member, and one of
  * whose options `servesOf` refuses, is declined `offer-unreadable` with that refusal's code: it offers no charge, and
  * an agreement option that names its charges in no admitted form is never read as a charge. The names are read here
@@ -463,6 +475,7 @@ async function paying(
  */
 export function agreementOptions(
   required: unknown,
+  pairings: readonly Binding[],
 ): { option: PaymentRequirements; read: Read; serves: readonly string[] }[] | Declined | undefined {
   const accepts = isObject(required) ? required["accepts"] : undefined;
   if (!Array.isArray(accepts) || accepts.length === 0 || accepts.length > MAX_OPTIONS) return undefined;
@@ -475,7 +488,7 @@ export function agreementOptions(
     const serves = served[i];
     if (serves === undefined || isRefusal(serves)) return undefined;
     const only = { ...(required as object), accepts: [option] };
-    const read = X402.map((b) => (b as unknown as { read(d: unknown): Read | Refusal }).read(only)).find((r) => !isRefusal(r));
+    const read = pairings.map((b) => readOf(b, only)).find((r) => !isRefusal(r));
     if (read === undefined || isRefusal(read)) return undefined;
     out.push({ option: option as PaymentRequirements, read, serves });
   }
@@ -524,52 +537,62 @@ function isAgreementPayment(v: unknown): v is AgreementPayment {
  * ceiling `past-ceiling` or `no-end`, and a wallet that picks its expiry is handed the latest deadline it may sign and
  * held to it. `ceilings` raises that ceiling as it does in `transact`. `agree` calls no approver: showing the agreement
  * payment before it is approved is the caller's step.
- * `bytes` are the ATR the gate compared, whose hash the agreement payment carries; `inputs` are the buyer's own chain
- * values; `signal` ends the exchange; `chosen` is the charge the agreement is for, exactly as `confirm` returned it,
- * and only an option its pairing's `agreementOn` admits is paid (any option where `chosen` is not given). Options
- * holding anything but `approved`, `inputs`, `ceilings`, `signal` and `chosen`, a `signal` that is not an
- * `AbortSignal`, an `approved` that is not of the agreement payment's form, `inputs` or `ceilings` that is not an
- * object, a `chosen` that does not name a pairing of the protocol package, or a signer whose `account` is not a string,
- * is declined `no-payable-option` with `x402/input-malformed` before any fetch or signer call; a `ceilings` value not of
- * the profile's rule 8 form for the pairing paid is declined so before the signer is called. A `url` that is not an https URL is declined `link-not-https` with `x402/link-not-https` for an
- * absolute URL of another scheme and `x402/legal-context-malformed` for any other value, before any fetch.
+ * `bytes` are the ATR the gate compared, whose hash the agreement payment carries; `agreementPairings` are the x402
+ * pairings the agreement may be paid with, the bindings the caller imports from the protocol package, and an option's
+ * pairing is the first of them, in the order given, whose read accepts the challenge holding only that option;
+ * `inputs` are the buyer's own chain values; `signal` ends the exchange; `chosen` is the charge the agreement is for,
+ * exactly as `confirm` returned it, and `charge` the binding it was chosen through, and only an option that pairing's
+ * `agreementOn` admits is paid (any option where `chosen` is not given). Options holding anything but
+ * `agreementPairings`, `approved`, `inputs`, `ceilings`, `signal`, `chosen` and `charge`, `agreementPairings` that is not
+ * a list of bindings of x402 pairings the gate has a buyer piece for, a `signal` that is not an `AbortSignal`, an
+ * `approved` that is not of the agreement payment's form, `inputs` or `ceilings` that is not an object, a `chosen`
+ * without a `charge` that is the binding of the pairing it names, a `charge` without `chosen`, or a signer whose
+ * `account` is not a string, is declined `no-payable-option` with `x402/input-malformed` before any fetch or signer
+ * call; a `ceilings` value not of the profile's rule 8 form for the pairing paid is declined so before the signer is
+ * called. A `url` that is not an https URL is declined `link-not-https` with `x402/link-not-https` for an absolute URL
+ * of another scheme and `x402/legal-context-malformed` for any other value, before any fetch.
+ *
+ * The bound on the exchange is one attempt, and ends nothing: the agreement payment, kept as `moved`, may settle yet.
+ * Ask again without `approved`, at any time and as often as needed, with no clock of the caller's own: while the
+ * agreement URL answers the unpaid request `202`, an agreement payment for this ATR settling, the call declines
+ * `agreement-pending` and signs nothing, and once it answers `200` it returns the receipt. A call with `approved` signs
+ * and sends a new agreement payment, so it is never made again for the same agreement.
  */
 export function agree(
   bytes: Uint8Array,
   url: string,
   signer: Signer,
   fetch: Fetch,
-  options?: AgreeOptions,
+  options: AgreeOptions,
 ): Promise<ToApprove | AgreementChallenges | { receipt: AgreementReceipt } | Declined> {
-  return exchange(bytes, url, signer, fetch, options === undefined ? {} : options, undefined);
+  return exchange(bytes, url, signer, fetch, options, undefined);
 }
 
-const OPTION_KEYS: readonly string[] = ["approved", "inputs", "ceilings", "signal", "chosen"];
+const OPTION_KEYS: readonly string[] = ["agreementPairings", "approved", "inputs", "ceilings", "signal", "chosen", "charge"];
 
 /**
- * Whether `agree`'s options are an object holding only `approved`, `inputs`, `ceilings`, `signal` and `chosen`, the
- * signal an `AbortSignal` and `ceilings` an object, whose value for the pairing paid is read when it is paid.
+ * Whether `agree`'s options are an object holding `agreementPairings` (`isAgreementPairings`) and only these optional
+ * members: `approved`, `inputs`, `ceilings`, `signal`, an `AbortSignal`, and `chosen` with `charge`, the binding of the
+ * pairing `chosen` names, each given with the other; `ceilings` is an object, whose value for the pairing paid is read
+ * when it is paid.
  */
 function optionsOk(options: unknown): options is AgreeOptions {
   if (!isObject(options) || !Object.keys(options).every((k) => OPTION_KEYS.includes(k))) return false;
-  const { signal, ceilings } = options;
+  const { agreementPairings, signal, ceilings, chosen, charge } = options;
+  if (!isAgreementPairings(agreementPairings)) return false;
+  if ((chosen === undefined) !== (charge === undefined)) return false;
+  if (charge !== undefined && (!isObject(chosen) || pieceOf(charge as Binding) === undefined || (charge as Binding).id !== chosen["pairing"])) {
+    return false;
+  }
   return (signal === undefined || signal instanceof AbortSignal) && (ceilings === undefined || isObject(ceilings));
-}
-
-/** The protocol package's pairing `chosen` names, or undefined. */
-function chargeBinding(chosen: unknown): Binding | undefined {
-  const id: unknown = isObject(chosen) ? chosen["pairing"] : undefined;
-  return typeof id === "string" ? (BINDINGS as readonly Binding[]).find((b) => b.id === id) : undefined;
 }
 
 /**
  * `agree`, where `ns` is the namespace of the pairing whose offer named the URL, x402 when none did: a refused URL
  * declines `link-not-https`, its detail the protocol package's code in that namespace, `link-not-https` for an absolute
- * URL of another scheme and `legal-context-malformed` for any other value. `charge` is the binding the charge in
- * `options.chosen` is paid through, where the caller holds it; else the protocol package's pairing `chosen` names. The
- * agreement payment is held to its summary and its own pairing's ceiling before it is signed, `ceilings` raising it:
- * `approval`'s, `transact`'s, which also asks its approver, as the act `agreement`; else `options.ceilings`, `agree`'s,
- * with no approver.
+ * URL of another scheme and `legal-context-malformed` for any other value. The agreement payment is held to its
+ * summary and its own pairing's ceiling before it is signed, `ceilings` raising it: `approval`'s, `transact`'s, which
+ * also asks its approver, as the act `agreement`; else `options.ceilings`, `agree`'s, with no approver.
  */
 export async function exchange(
   bytes: Uint8Array,
@@ -578,7 +601,6 @@ export async function exchange(
   fetch: Fetch,
   options: AgreeOptions,
   ns: string | undefined,
-  charge?: Binding,
   approval?: Approval,
 ): Promise<ToApprove | AgreementChallenges | { receipt: AgreementReceipt } | Declined> {
   if (!isHttpsLink(url)) {
@@ -586,23 +608,17 @@ export async function exchange(
     return declined("link-not-https", `${ns ?? "x402"}/${fault}`);
   }
   if (!optionsOk(options)) return declined("no-payable-option", `${ns ?? "x402"}/input-malformed`);
-  const { approved, signal, inputs = {}, ceilings, chosen } = options;
-  const through = chosen === undefined ? undefined : (charge ?? chargeBinding(chosen));
-  if (
-    (approved !== undefined && !isAgreementPayment(approved)) ||
-    !isObject(inputs) ||
-    !hasAccount(signer) ||
-    (chosen !== undefined && through === undefined)
-  ) {
+  const { agreementPairings, approved, signal, inputs = {}, ceilings, chosen, charge } = options;
+  if ((approved !== undefined && !isAgreementPayment(approved)) || !isObject(inputs) || !hasAccount(signer)) {
     return declined("no-payable-option", `${ns ?? "x402"}/input-malformed`);
   }
-  const admits = chosen === undefined || through === undefined ? ANY : admitting(through, chosen);
+  const admits = chosen === undefined || charge === undefined ? ANY : admitting(charge, chosen);
   if (isEnded(signal)) return ended();
   const h = await hash(bytes);
-  if (approved === undefined) return offer(bytes, h, url, signer, fetch, inputs, admits, signal);
+  if (approved === undefined) return offer(agreementPairings, bytes, h, url, signer, fetch, inputs, admits, signal);
   if (approved.url !== url) return failed("The approved agreement payment names another agreement URL.");
 
-  const found = await paying(approved.required, h, signer.account, inputs, admits, approved.option);
+  const found = await paying(agreementPairings, approved.required, h, signer.account, inputs, admits, approved.option);
   if ("decline" in found) return found;
   const { selected, limits } = found;
   const held: Approval = { ...(approval ?? { ceilings }), inputs };
@@ -662,6 +678,7 @@ function mppOnly(field: string, bytes: Uint8Array, h: AtrHash): AgreementChallen
  * no agreement payment having been made or read; or a decline.
  */
 async function offer(
+  pairings: readonly Binding[],
   bytes: Uint8Array,
   h: AtrHash,
   url: string,
@@ -685,7 +702,7 @@ async function offer(
 
   const required = unpaid.paymentRequired === null ? undefined : fromBase64Json(unpaid.paymentRequired);
   if (!isObject(required)) return failed("The agreement URL answered 402 without a readable PAYMENT-REQUIRED.");
-  const found = await paying(required, h, signer.account, inputs, admits);
+  const found = await paying(pairings, required, h, signer.account, inputs, admits);
   if ("decline" in found) return found;
   return { approve: { url, option: found.selected.option, required: required as unknown as PaymentRequired }, bytes, h };
 }

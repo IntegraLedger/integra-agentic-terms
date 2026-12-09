@@ -1,11 +1,13 @@
 """transact's options are its keyword arguments, approver and resource_request, required, and inputs, ceilings,
-legal_context, agreement_signer, approved and signal; every test here gives the two required ones. An unknown keyword
-raises before any fetch or signer call, as a keyword-only signature does; inputs that are not a mapping, an agreement
-signer with no sign method, an approved value that is not an AgreementPayment, or a signal that is not an asyncio.Event
-are declined no-payable-option with the namespace's input-malformed detail before any fetch or signer call, as the
-TypeScript gate declines them. confirm and agree decline inputs that are not a mapping, and agree an approved payment
-not of the agreement payment's form, the same way; transact and agree decline a signer, and transact an agreement
-signer, whose account is not a string the same way. The document, the ATR and the signer are buyer.json's."""
+legal_context, agreement_signer, agreement_pairings, approved and signal; every test here gives the two required ones.
+An unknown keyword raises before any fetch or signer call, as a keyword-only signature does; inputs that are not a
+mapping, an agreement signer with no sign method, an approved value that is not an AgreementPayment, or a signal that is
+not an asyncio.Event are declined no-payable-option with the namespace's input-malformed detail before any fetch or
+signer call, as the TypeScript gate declines them. agree's one required keyword is agreement_pairings, which every test
+here gives but the one whose subject it is. confirm and agree decline inputs that are not a mapping, and agree an
+approved payment not of the agreement payment's form, no agreement_pairings, or chosen without charge, the same way;
+transact and agree decline a signer, and transact an agreement signer, whose account is not a string the same way. The
+document, the ATR and the signer are buyer.json's."""
 
 import asyncio
 import base64
@@ -18,8 +20,8 @@ import pytest
 
 from integraledger_terms import X402_EXACT_EIP155_EIP3009 as BINDING
 from integraledger_terms._core import atr_hash
-from integraledger_terms import AgreementPayment, Chosen, Declined, _gate, agree, check, confirm, finish, transact
-from support import ACCOUNT, BUYER, NOW, RESOURCE_REQUEST, A, CountingSigner, D, Link, approve_all, serving
+from integraledger_terms import AgreementPayment, Chosen, Confirmed, Declined, ToApprove, _gate, agree, check, confirm, finish, transact
+from support import ACCOUNT, AGREEMENT_PAIRINGS, BUYER, NOW, RESOURCE_REQUEST, A, CountingSigner, D, Link, approve_all, serving
 
 AGREEMENT = BUYER["fixed"]["agreement"]
 
@@ -120,7 +122,7 @@ def test_confirm_and_agree_decline_inputs_that_are_not_a_mapping(inputs: Any) ->
     async def go() -> tuple[Any, Any]:
         async with link.client() as client:
             confirmed = await confirm(D, BINDING, ACCOUNT, client, resource_request=RESOURCE_REQUEST, inputs=inputs)
-            agreed = await agree(A, AGREEMENT["url"], signer, client, inputs=inputs)
+            agreed = await agree(A, AGREEMENT["url"], signer, client, agreement_pairings=AGREEMENT_PAIRINGS, inputs=inputs)
             return confirmed, agreed
 
     for out in asyncio.run(go()):
@@ -137,7 +139,7 @@ def test_agree_declines_an_approved_payment_whose_url_is_not_a_string() -> None:
 
     async def go() -> Any:
         async with link.client() as client:
-            return await agree(A, AGREEMENT["url"], signer, client, approved=approved)
+            return await agree(A, AGREEMENT["url"], signer, client, agreement_pairings=AGREEMENT_PAIRINGS, approved=approved)
 
     assert asyncio.run(go()) == Declined("no-payable-option", "x402/input-malformed")
     assert (link.calls, signer.requests) == (0, [])
@@ -156,7 +158,7 @@ def test_a_signer_whose_account_is_not_a_string_is_declined_before_any_fetch_or_
     async def go() -> tuple[Any, Any]:
         async with link.client() as client:
             transacted = await transact(D, BINDING, signer, client, approver=approve_all, resource_request=RESOURCE_REQUEST)  # type: ignore[arg-type]
-            agreed = await agree(A, AGREEMENT["url"], signer, client)  # type: ignore[arg-type]
+            agreed = await agree(A, AGREEMENT["url"], signer, client, agreement_pairings=AGREEMENT_PAIRINGS)  # type: ignore[arg-type]
             return transacted, agreed
 
     for out in asyncio.run(go()):
@@ -183,7 +185,7 @@ def test_an_atr_that_is_not_bytes_raises_type_error(atr: Any) -> None:
         async with link.client() as client:
             if paying:
                 return await _gate.pay(BINDING, chosen, signer, atr)
-            return await agree(atr, AGREEMENT["url"], signer, client)
+            return await agree(atr, AGREEMENT["url"], signer, client, agreement_pairings=AGREEMENT_PAIRINGS)
 
     for paying in (True, False):
         with pytest.raises(TypeError, match=re.escape(str(expected.value))):
@@ -192,10 +194,32 @@ def test_an_atr_that_is_not_bytes_raises_type_error(atr: Any) -> None:
 
 
 def test_agree_declines_a_signal_that_is_not_an_event_and_raises_on_an_unknown_keyword() -> None:
-    # agree's options are its three keyword arguments, approved, inputs and signal. A signal that is not an
-    # asyncio.Event is declined no-payable-option with x402/input-malformed, as the TypeScript gate declines a signal that
-    # is not an AbortSignal; an unknown keyword raises TypeError, as a keyword-only signature does, where the TypeScript
+    # agree's options are its keyword arguments, agreement_pairings, required, and approved, inputs, ceilings, signal,
+    # chosen and charge. A signal that is not an asyncio.Event is declined no-payable-option with x402/input-malformed, as
+    # the TypeScript gate declines a signal that is not an AbortSignal; an unknown keyword raises TypeError, as a keyword-only signature does, where the TypeScript
     # gate declines an unknown key the same way. Neither fetches or signs.
+    header = base64.b64encode(json.dumps(AGREEMENT["required"]).encode("utf-8")).decode("ascii")
+    link = Link(lambda request: httpx.Response(402, headers={"payment-required": header}))
+    signer = CountingSigner()
+
+    async def go(**options: Any) -> Any:
+        async with link.client() as client:
+            return await agree(A, AGREEMENT["url"], signer, client, agreement_pairings=AGREEMENT_PAIRINGS, **options)
+
+    for signal in (object(), "stop", asyncio.Lock()):
+        assert asyncio.run(go(signal=signal)) == Declined("no-payable-option", "x402/input-malformed")
+    with pytest.raises(TypeError):
+        asyncio.run(go(agreement_signer=signer))
+    assert (link.calls, signer.requests) == (0, [])
+    assert not isinstance(asyncio.run(go(signal=asyncio.Event())), Declined)
+    assert (link.calls, signer.requests) == (1, [])
+
+
+def test_agree_with_no_agreement_pairings_is_declined_before_any_fetch_or_signer_call() -> None:
+    # agreement_pairings is agree's required keyword. Omitted, the call raises TypeError, as a keyword-only signature
+    # does; None is declined no-payable-option with x402/input-malformed, as the TypeScript gate declines options without
+    # agreementPairings. Neither fetches or signs. Given the pairings, the agreement URL's 402 is read and its agreement
+    # payment returned for approval, nothing signed.
     header = base64.b64encode(json.dumps(AGREEMENT["required"]).encode("utf-8")).decode("ascii")
     link = Link(lambda request: httpx.Response(402, headers={"payment-required": header}))
     signer = CountingSigner()
@@ -204,10 +228,33 @@ def test_agree_declines_a_signal_that_is_not_an_event_and_raises_on_an_unknown_k
         async with link.client() as client:
             return await agree(A, AGREEMENT["url"], signer, client, **options)
 
-    for signal in (object(), "stop", asyncio.Lock()):
-        assert asyncio.run(go(signal=signal)) == Declined("no-payable-option", "x402/input-malformed")
     with pytest.raises(TypeError):
-        asyncio.run(go(agreement_signer=signer))
+        asyncio.run(go())
+    assert asyncio.run(go(agreement_pairings=None)) == Declined("no-payable-option", "x402/input-malformed")
     assert (link.calls, signer.requests) == (0, [])
-    assert not isinstance(asyncio.run(go(signal=asyncio.Event())), Declined)
+    assert isinstance(asyncio.run(go(agreement_pairings=AGREEMENT_PAIRINGS)), ToApprove)
+    assert (link.calls, signer.requests) == (1, [])
+
+
+def test_agree_with_chosen_and_no_charge_is_declined_before_any_fetch_or_signer_call() -> None:
+    # chosen is given with charge, the binding it was chosen through, or not at all: chosen alone is declined
+    # no-payable-option with x402/input-malformed before any fetch or signer call, as the TypeScript gate declines it.
+    # chosen is confirm's for buyer.json's D; given with its binding as charge, the agreement URL's 402 is read.
+    async def confirming() -> Any:
+        async with serving(A).client() as client:
+            return await confirm(D, BINDING, ACCOUNT, client, resource_request=RESOURCE_REQUEST)
+
+    confirmed = asyncio.run(confirming())
+    assert isinstance(confirmed, Confirmed), confirmed
+    header = base64.b64encode(json.dumps(AGREEMENT["required"]).encode("utf-8")).decode("ascii")
+    link = Link(lambda request: httpx.Response(402, headers={"payment-required": header}))
+    signer = CountingSigner()
+
+    async def go(**options: Any) -> Any:
+        async with link.client() as client:
+            return await agree(A, AGREEMENT["url"], signer, client, agreement_pairings=AGREEMENT_PAIRINGS, **options)
+
+    assert asyncio.run(go(chosen=confirmed.chosen)) == Declined("no-payable-option", "x402/input-malformed")
+    assert (link.calls, signer.requests) == (0, [])
+    assert isinstance(asyncio.run(go(chosen=confirmed.chosen, charge=BINDING)), ToApprove)
     assert (link.calls, signer.requests) == (1, [])

@@ -23,7 +23,7 @@ import { visaTap } from "@integraledger/lcp/card";
 import { place, tie as mppTie, type MppChallenge } from "@integraledger/lcp/mpp";
 import { exactEip3009, requestCommitment, tie as x402Tie } from "@integraledger/lcp/x402";
 import { transact, type Binding, type Fetch, type SigningRequest, type ToSign } from "../src/index.js";
-import { counting, fromHex, vectors } from "./support.js";
+import { AGREEMENT_PAIRINGS, counting, fromHex, vectors } from "./support.js";
 
 // Vector files are read as loose JSON data; each use names the fields it reads.
 type Loose = any;
@@ -116,6 +116,7 @@ async function run(doc: unknown, binding: Binding, fetch: Fetch, ceilings?: Reco
   const out = await transact(doc, binding, signer, fetch, {
     approver,
     resourceRequest: RESOURCE,
+    agreementPairings: AGREEMENT_PAIRINGS,
     ...(ceilings === undefined ? {} : { ceilings }),
   });
   return { out: out as Loose, asked: asked.map((a) => [a.act, a.pairing]), signed: signer.requests.length };
@@ -184,6 +185,7 @@ describe("an MPP Lightning charge whose slot challenge lacks the invoice the sel
       approver: (t) => (asked.push(t), true),
       resourceRequest: RESOURCE,
       agreementSigner,
+      agreementPairings: AGREEMENT_PAIRINGS,
     });
     expect(out.decline).toBeUndefined();
     expect([out.charge, out.legalContext, out.agreement?.atrHash]).toEqual(["mpp/1", `lcp:sha256:${h}`, h]);
@@ -221,6 +223,7 @@ describe("an x402 charge whose slot option lacks the invoice its read needs", ()
       approver: (t) => (asked.push(t), false),
       resourceRequest: RESOURCE,
       agreementSigner,
+      agreementPairings: AGREEMENT_PAIRINGS,
     });
     expect("decline" in out && out.decline.code).toBe("not-approved");
     expect([asked.map((a) => [a.act, a.pairing]), node.requests.length, agreementSigner.requests.length]).toEqual([[["agreement", "x402/exact/eip155/eip3009"]], 0, 0]);
@@ -263,7 +266,12 @@ describe("a card sale whose agreement the first response offers as an x402 optio
     const approver = (t: ToSign): boolean => (asked.push(t), true);
     const visa = bindingOf("card/visa-tap");
 
-    const first: Loose = await transact(structuredClone(row.document), visa, tap, fetch, { approver, resourceRequest: RESOURCE, agreementSigner });
+    const first: Loose = await transact(structuredClone(row.document), visa, tap, fetch, {
+      approver,
+      resourceRequest: RESOURCE,
+      agreementSigner,
+      agreementPairings: AGREEMENT_PAIRINGS,
+    });
     expect(first.decline).toBeUndefined();
     expect([first.charge, first.legalContext, first.agreement?.atrHash]).toEqual(["card/0", `lcp:sha256:${h}`, h]);
     expect([asked.map((a) => [a.act, a.pairing]), agreementSigner.requests.length, tap.requests.length, paid]).toEqual([
@@ -278,6 +286,7 @@ describe("a card sale whose agreement the first response offers as an x402 optio
     const second: Loose = await transact(shown, visa, tap, fetch, {
       approver,
       resourceRequest: RESOURCE,
+      agreementPairings: AGREEMENT_PAIRINGS,
       legalContext: first.legalContext,
       ceilings: { "card/visa-tap": "no-end" },
     });

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Fetch, Signer, SigningRequest } from "@integraledger/terms";
-import { BINDINGS } from "../src/index.js";
+import { BINDINGS } from "@integraledger/lcp";
 import { at, connect, REQUEST, summaryPending, transacted, type Message } from "./stdio.js";
 import { chargeUsdcGateway, evmAuthorization, usdcGatewaySalt, type GatewayPreimage } from "@integraledger/lcp/mpp";
 

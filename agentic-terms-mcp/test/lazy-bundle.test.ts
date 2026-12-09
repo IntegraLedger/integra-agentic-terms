@@ -20,7 +20,7 @@ const EXPORTS: Record<string, { default: string }> = JSON.parse(readFileSync(joi
 const ENTRIES: [string, string][] = Object.entries(EXPORTS).map(([key, target]) => [key, join(ROOT, target.default)]);
 /** The public exports of each entry point. */
 const PUBLIC: Record<string, string[]> = {
-  ".": ["BINDINGS", "createBuyerServer"],
+  ".": ["createBuyerServer"],
 };
 
 const dir = mkdtempSync(join(tmpdir(), "terms-mcp-lazy-bundle-"));

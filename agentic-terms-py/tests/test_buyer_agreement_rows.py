@@ -24,7 +24,7 @@ from integraledger_terms import X402_EXACT_EIP155_EIP3009 as BINDING
 from support import transact
 from integraledger_terms import Advertised, Declined, ToApprove, _agreement, _gate, agree
 
-from support import A, BUYER, D, NOW, Link, StubBinding, digest, row, sign_typed
+from support import AGREEMENT_PAIRINGS, A, BUYER, D, NOW, Link, StubBinding, digest, row, sign_typed
 
 AG: dict[str, Any] = BUYER["fixed"]["agreement"]
 LINK_A: str = BUYER["fixed"]["link"]
@@ -194,7 +194,7 @@ def exchange(name: str, inputs: dict[str, Any], expected: dict[str, Any], clock:
             async def call(approved: Any = None) -> Any:
                 more = {**given, "approved": approved} if approved is not None else given
                 if entry == "agree":
-                    return await agree(atr, url, signer, client, **more)
+                    return await agree(atr, url, signer, client, agreement_pairings=AGREEMENT_PAIRINGS, **more)
                 assert entry == "transact", f"{name}: no entry {entry}"
                 return await transact(doc, binding, signer, client, **more)
 

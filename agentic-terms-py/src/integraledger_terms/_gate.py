@@ -7,7 +7,7 @@ import asyncio
 import re
 import secrets
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any, cast
 
@@ -653,6 +653,7 @@ async def transact(
     ceilings: Ceilings | None = None,
     legal_context: str | None = None,
     agreement_signer: Signer | None = None,
+    agreement_pairings: Sequence[Binding] | None = None,
     approved: AgreementPayment | None = None,
     signal: asyncio.Event | None = None,
     chosen: Chosen | None = None,
@@ -668,10 +669,18 @@ async def transact(
     the signer is not called for it; where the pairing has nothing for the buyer to sign, signed is None after the
     comparison. agreement is the agreement's receipt, where the pairing needs one. Setting signal ends the agreement
     exchange. An approver that is not callable, a resource_request, inputs or ceilings that are not a mapping, a
-    legal_context that is not a string, an agreement signer with no sign method, an approved value that is not an
+    legal_context that is not a string, an agreement signer with no sign method, an agreement_pairings that is not a
+    list or a tuple of bindings of x402 pairings the gate has a buyer piece for, an approved value that is not an
     AgreementPayment, a signal that is not an asyncio.Event, a chosen that is not a Chosen of confirm's form for the
     pairing, or a signer or agreement signer whose account is not a string are declined no-payable-option with
     <namespace>/input-malformed before any fetch or signer call.
+
+    agreement_pairings are the x402 pairings an agreement payment may be paid with, as agree takes them: the bindings
+    the caller imports from this package, tried in the order given. They are read where the pairing paid is paid after
+    its agreement, or the first response offers the agreement first. Absent, they are none, and no x402 agreement option
+    is read or paid: where the agreement URL's 402 asks for an x402 agreement payment, the payment is declined
+    no-payable-option, and a first response whose agreement options only x402 pairings read is not read as offering the
+    agreement.
 
     With chosen, the payment confirm chose, unchanged, the gate builds that exact request, the one the approver
     approved, instead of choosing anew with its clock and a new reference.
@@ -691,6 +700,7 @@ async def transact(
         or not _args_ok(resource_request, inputs, ceilings, str(binding.id))
         or (legal_context is not None and not isinstance(legal_context, str))
         or not agreement_signer_ok
+        or (agreement_pairings is not None and not _agreement.is_agreement_pairings(agreement_pairings))
         or (approved is not None and not isinstance(approved, AgreementPayment))
         or (signal is not None and not isinstance(signal, asyncio.Event))
         or (chosen is not None and _given_choice(chosen, str(binding.id)) is None)
@@ -698,6 +708,7 @@ async def transact(
     ):
         return Declined("no-payable-option", f"{_namespace(binding)}/input-malformed")
     given = inputs if inputs is not None else {}
+    pairings: Sequence[Binding] = agreement_pairings if agreement_pairings is not None else ()
     returned: AtrHash | None = None
     return_value: bytes | None = None
     if legal_context is not None:
@@ -712,7 +723,7 @@ async def transact(
         return floor
 
     if not _full(binding):
-        offered = _return.agreement_offered(doc, _namespace(binding))
+        offered = _return.agreement_offered(doc, _namespace(binding), pairings)
         if isinstance(offered, Refusal):
             return Declined("offer-unreadable", offered.code)
         if offered is not None:
@@ -728,6 +739,7 @@ async def transact(
                 (returned, return_value) if returned is not None else None,
                 approval,
                 signal,
+                pairings,
                 via,
             )
 
@@ -746,6 +758,7 @@ async def transact(
             chosen.agreement,
             agreement_signer if agreement_signer is not None else signer,
             fetch,
+            agreement_pairings=pairings,
             approved=approved,
             inputs=given,
             signal=signal,

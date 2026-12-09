@@ -8,7 +8,7 @@
 // placed by the protocol package's `advertise`.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { BINDINGS } from "../src/index.js";
+import { BINDINGS } from "@integraledger/lcp";
 import { at, connect, REQUEST } from "./stdio.js";
 
 const vectors = (name: string) =>

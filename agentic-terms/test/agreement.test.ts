@@ -33,7 +33,7 @@ import {
 } from "../src/index.js";
 import { coverageNone } from "./support.js";
 
-import { CONFIRMING, GATE } from "./support.js";
+import { AGREEING, CONFIRMING, GATE } from "./support.js";
 const B = JSON.parse(
   readFileSync(new URL("../node_modules/@integraledger/lcp/vectors/buyer.json", import.meta.url), "utf8"),
 );
@@ -148,11 +148,12 @@ async function drive<T>(p: Promise<T>): Promise<{ value: T; elapsed: number }> {
 async function approveAndAgree(
   signer: Signer,
   fetch: Fetch,
-  options: AgreeOptions = {},
+  options: Partial<AgreeOptions> = {},
 ): Promise<ToApprove | AgreementChallenges | { receipt: AgreementReceipt } | Declined> {
-  const first = await agree(A, AGREEMENT_URL, signer, fetch, options);
+  const given: AgreeOptions = { ...AGREEING, ...options };
+  const first = await agree(A, AGREEMENT_URL, signer, fetch, given);
   if (!("approve" in first)) return first;
-  return agree(A, AGREEMENT_URL, signer, fetch, { ...options, approved: first.approve });
+  return agree(A, AGREEMENT_URL, signer, fetch, { ...given, approved: first.approve });
 }
 
 /** `transact` in its two calls: the agreement payment to approve, then the call with that payment approved unchanged. */
@@ -376,7 +377,7 @@ describe("agreement rows", () => {
     const r = row("BA5");
     const fetch = seller([]);
     const signer = counting();
-    expect(code(await agree(A, r.input.agreementUrl, signer, fetch))).toBe(r.expect.decline);
+    expect(code(await agree(A, r.input.agreementUrl, signer, fetch, AGREEING))).toBe(r.expect.decline);
     expect(fetch.calls.length).toBe(r.expect.agreementFetches);
     expect(signer.requests.length).toBe(r.expect.signCalls);
 
@@ -413,7 +414,7 @@ describe("agreement rows", () => {
     ] as const) {
       const fetch = seller([]);
       const signer = counting();
-      expect(await agree(A, url, signer, fetch)).toEqual({ decline: { code: "link-not-https", detail } });
+      expect(await agree(A, url, signer, fetch, AGREEING)).toEqual({ decline: { code: "link-not-https", detail } });
       expect([fetch.calls.length, signer.requests.length]).toEqual([0, 0]);
     }
   });
@@ -461,7 +462,7 @@ describe("agreement rows", () => {
   it("a receipt whose declared length has 5000 digits is larger than 64 KiB", async () => {
     const declared = "1" + "0".repeat(4999);
     const fetch = (async () => new Response(null, { status: 200, headers: { "content-length": declared } })) as Fetch;
-    expect(await agree(A, AGREEMENT_URL, counting(), fetch)).toEqual({
+    expect(await agree(A, AGREEMENT_URL, counting(), fetch, AGREEING)).toEqual({
       decline: { code: "agreement-failed", detail: "The agreement receipt is larger than 64 KiB." },
     });
   });
@@ -497,6 +498,43 @@ describe("agreement rows", () => {
     const plain = await transact(D, exactEip3009, counting(), seller([]), GATE);
     if (isDeclined(plain)) throw new Error(plain.decline.code);
     expect(plain).not.toHaveProperty("agreement");
+  });
+});
+
+// The gate pays an agreement only through the x402 pairings its caller gives. `agree` requires them, and requires a
+// `chosen` to come with `charge`, the binding it was chosen through, whose `agreementOn` the agreement option is held
+// to; options lacking either are malformed, and are declined before the agreement URL is asked. `transact` given no
+// pairings pays no x402 agreement option. Each case is BA1's exchange with one member left out, then the same call
+// with it, which returns BA1's agreement payment to approve.
+describe("the agreement pairings and the charge the caller gives", () => {
+  it("agree given no agreement pairings: no-payable-option, x402/input-malformed, before any fetch or signer call", async () => {
+    const fetch = seller(row("BA1").input.agreement);
+    const signer = counting();
+    const out = await agree(A, AGREEMENT_URL, signer, fetch, {} as AgreeOptions);
+    expect(isDeclined(out) && out.decline).toEqual({ code: "no-payable-option", detail: "x402/input-malformed" });
+    expect([fetch.calls.length, signer.requests.length]).toEqual([0, 0]);
+    expect("approve" in (await agree(A, AGREEMENT_URL, signer, fetch, AGREEING))).toBe(true);
+  });
+
+  it("agree given chosen without the binding it was chosen through: no-payable-option, x402/input-malformed, before any fetch or signer call", async () => {
+    const charge = withAgreement(AGREEMENT_URL);
+    const confirmed = await confirm(D, charge, ACCOUNT, seller([]), CONFIRMING);
+    if (isDeclined(confirmed)) throw new Error(confirmed.decline.code);
+    const fetch = seller(row("BA1").input.agreement);
+    const signer = counting();
+    const out = await agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, chosen: confirmed.chosen });
+    expect(isDeclined(out) && out.decline).toEqual({ code: "no-payable-option", detail: "x402/input-malformed" });
+    expect([fetch.calls.length, signer.requests.length]).toEqual([0, 0]);
+    expect("approve" in (await agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, chosen: confirmed.chosen, charge }))).toBe(true);
+  });
+
+  it("transact given no agreement pairings, paying a pairing paid after its agreement: no-payable-option, nothing signed or sent", async () => {
+    const { agreementPairings: _pairings, ...without } = GATE;
+    const fetch = seller(row("BA1").input.agreement);
+    const signer = counting();
+    expect(code(await transact(D, withAgreement(AGREEMENT_URL), signer, fetch, without))).toBe("no-payable-option");
+    expect([signer.requests.length, fetch.paid().length]).toEqual([0, 0]);
+    expect("approve" in (await transact(D, withAgreement(AGREEMENT_URL), signer, seller(row("BA1").input.agreement), GATE))).toBe(true);
   });
 });
 
@@ -773,7 +811,7 @@ describe("the agreement payment the agent approves", () => {
   it("agree returns the agreement payment for approval and signs nothing", async () => {
     const fetch = seller(row("BA1").input.agreement);
     const signer = counting();
-    expect(await agree(A, AGREEMENT_URL, signer, fetch)).toEqual({
+    expect(await agree(A, AGREEMENT_URL, signer, fetch, AGREEING)).toEqual({
       approve: { url: AGREEMENT_URL, option: OPTION, required: AG.required },
       bytes: A,
       h: H,
@@ -785,9 +823,9 @@ describe("the agreement payment the agent approves", () => {
   it("the approved payment is signed as shown: its option's payTo, amount, asset and network, with the agreement's value as the nonce", async () => {
     const fetch = seller(row("BA1").input.agreement);
     const signer = counting();
-    const first = await agree(A, AGREEMENT_URL, signer, fetch);
+    const first = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
-    const { value } = await drive(agree(A, AGREEMENT_URL, signer, fetch, { approved: first.approve }));
+    const { value } = await drive(agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, approved: first.approve }));
     expect(value).toEqual({ receipt: AG.receipt });
     expect(signer.requests.length).toBe(1);
     const { domain, message } = signer.requests[0]!.typedData;
@@ -821,7 +859,7 @@ describe("the agreement payment the agent approves", () => {
     const fetch = seller(row("BA1").input.agreement);
     const signer = counting();
     const approved = { url: "https://api.seller.example/agreement/other", option: OPTION, required: AG.required };
-    const out = await agree(A, AGREEMENT_URL, signer, fetch, { approved });
+    const out = await agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, approved });
     expect(isDeclined(out) && out.decline).toEqual({
       code: "agreement-failed",
       detail: "The approved agreement payment names another agreement URL.",
@@ -838,11 +876,11 @@ describe("the agreement payment the agent approves", () => {
     for (let i = 0; i < levels - 4; i++) deep = [deep];
     const fetch = seller(row("BA1").input.agreement);
     const signer = counting();
-    const first = await agree(A, AGREEMENT_URL, signer, fetch);
+    const first = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
     const option = { ...first.approve.option, extra: { ...first.approve.option.extra, deep } } as PaymentRequirements;
     const required = { ...first.approve.required, accepts: [option] };
-    const { value } = await drive(agree(A, AGREEMENT_URL, signer, fetch, { approved: { ...first.approve, option, required } }));
+    const { value } = await drive(agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, approved: { ...first.approve, option, required } }));
     expect(signer.requests.length).toBe(1);
     if (levels <= 64) {
       expect(value).toEqual({ receipt: AG.receipt });
@@ -860,7 +898,7 @@ describe("the agreement payment the agent approves", () => {
   it("an approved value that is not an agreement payment: no-payable-option, nothing fetched", async () => {
     const fetch = seller([]);
     const approved = { url: AGREEMENT_URL } as unknown as AgreeOptions["approved"];
-    const out = await agree(A, AGREEMENT_URL, counting(), fetch, { approved });
+    const out = await agree(A, AGREEMENT_URL, counting(), fetch, { ...AGREEING, approved });
     expect(isDeclined(out) && out.decline).toEqual({ code: "no-payable-option", detail: "x402/input-malformed" });
     expect(fetch.calls.length).toBe(0);
   });
@@ -869,7 +907,7 @@ describe("the agreement payment the agent approves", () => {
     const fetch = seller([]);
     const signer = counting();
     const approved = { url: AGREEMENT_URL, option: OPTION, required: AG.requiredOtherHash };
-    expect(code(await agree(A, AGREEMENT_URL, signer, fetch, { approved }))).toBe("hash-mismatch");
+    expect(code(await agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, approved }))).toBe("hash-mismatch");
     expect(signer.requests.length).toBe(0);
     expect(fetch.calls.length).toBe(0);
   });
@@ -877,10 +915,10 @@ describe("the agreement payment the agent approves", () => {
   it("accepts [Solana, EVM] with an EVM signer: the EVM option is the one to approve, then paid", async () => {
     const fetch = challenging(withAccepts([SOLANA_OPTION, OPTION]), RECORDED);
     const signer = counting();
-    const first = await agree(A, AGREEMENT_URL, signer, fetch);
+    const first = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
     expect(first.approve.option).toEqual(OPTION);
-    const { value } = await drive(agree(A, AGREEMENT_URL, signer, fetch, { approved: first.approve }));
+    const { value } = await drive(agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, approved: first.approve }));
     expect(value).toEqual({ receipt: AG.receipt });
     expect(signer.requests.map((q) => q.typedData.message.value)).toEqual([1n]);
   });
@@ -911,21 +949,21 @@ describe("the agreement payment the agent approves", () => {
 
   it("an option whose pairing is not a public proof is passed over for the next one", async () => {
     const fetch = challenging(withAccepts([ERC7710_OPTION, OPTION]), RECORDED);
-    const first = await agree(A, AGREEMENT_URL, counting(), fetch);
+    const first = await agree(A, AGREEMENT_URL, counting(), fetch, AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
     expect(first.approve.option).toEqual(OPTION);
   });
 
   it("an option on another chain than the signer's is passed over for the next one", async () => {
     const mainnet = { ...OPTION, network: "eip155:1" };
-    const first = await agree(A, AGREEMENT_URL, counting(), challenging(withAccepts([mainnet, OPTION]), RECORDED));
+    const first = await agree(A, AGREEMENT_URL, counting(), challenging(withAccepts([mainnet, OPTION]), RECORDED), AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
     expect(first.approve.option).toEqual(OPTION);
   });
 
   it("no option the signer can pay with a public-proof pairing: no-payable-option, nothing signed", async () => {
     const signer = counting();
-    const out = await agree(A, AGREEMENT_URL, signer, challenging(withAccepts([SOLANA_OPTION, ERC7710_OPTION]), RECORDED));
+    const out = await agree(A, AGREEMENT_URL, signer, challenging(withAccepts([SOLANA_OPTION, ERC7710_OPTION]), RECORDED), AGREEING);
     expect(code(out)).toBe("no-payable-option");
     expect(signer.requests.length).toBe(0);
   });
@@ -955,7 +993,7 @@ describe("the agreement payment the agent approves", () => {
     async (written) => {
       const text = JSON.stringify(AG.required).replace('"maxTimeoutSeconds":60', `"maxTimeoutSeconds":${written}`);
       const signer = counting();
-      const out = await agree(A, AGREEMENT_URL, signer, challenging(Buffer.from(text, "utf8").toString("base64"), RECORDED));
+      const out = await agree(A, AGREEMENT_URL, signer, challenging(Buffer.from(text, "utf8").toString("base64"), RECORDED), AGREEING);
       expect(isDeclined(out) && out.decline).toEqual({ code: "no-payable-option", detail: "x402/no-payable-option" });
       expect(signer.requests.length).toBe(0);
     },
@@ -973,7 +1011,7 @@ describe("the agreement payment the agent approves", () => {
     async (t) => {
       const signer = counting(SUI_ACCOUNT);
       const fetch = challenging(withAccepts([{ ...SUI.O, maxTimeoutSeconds: t }]), RECORDED);
-      const out = await agree(A, AGREEMENT_URL, signer, fetch);
+      const out = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
       expect(isDeclined(out) && out.decline).toEqual({ code: "no-payable-option", detail: "x402/no-payable-option" });
       expect(signer.requests.length).toBe(0);
     },
@@ -982,7 +1020,7 @@ describe("the agreement payment the agent approves", () => {
   it("a Sui option that gives no deadline is passed over for the next Sui option", async () => {
     const next = { ...SUI.O, amount: "20000" };
     const fetch = challenging(withAccepts([{ ...SUI.O, maxTimeoutSeconds: 60.5 }, next]), RECORDED);
-    const out = await agree(A, AGREEMENT_URL, counting(SUI_ACCOUNT), fetch);
+    const out = await agree(A, AGREEMENT_URL, counting(SUI_ACCOUNT), fetch, AGREEING);
     if (!("approve" in out)) throw new Error("the agreement payment is returned for approval");
     expect(out.approve.option).toEqual(next);
   });
@@ -995,7 +1033,7 @@ describe("the agreement payment the agent approves", () => {
       const read = exactEip3009.read(required as unknown as PaymentRequired);
       expect(read).toMatchObject({ refused: true, code: "x402/option-malformed" });
       const signer = counting();
-      const out = await agree(A, AGREEMENT_URL, signer, challenging(base64Json(required), RECORDED));
+      const out = await agree(A, AGREEMENT_URL, signer, challenging(base64Json(required), RECORDED), AGREEING);
       expect(isDeclined(out) && out.decline).toEqual({ code: "offer-unreadable", detail: "x402/option-malformed" });
       expect(signer.requests.length).toBe(0);
     },
@@ -1010,7 +1048,7 @@ describe("the agreement payment the agent approves", () => {
       const read = exactEip3009.read(required as unknown as PaymentRequired);
       expect(read).toMatchObject({ refused: true, code: "x402/no-payable-option" });
       const signer = counting();
-      const out = await agree(A, AGREEMENT_URL, signer, challenging(base64Json(required), RECORDED));
+      const out = await agree(A, AGREEMENT_URL, signer, challenging(base64Json(required), RECORDED), AGREEING);
       expect(isDeclined(out) && out.decline).toEqual({ code: "offer-unreadable", detail: "x402/no-payable-option" });
       expect(signer.requests.length).toBe(0);
     },
@@ -1031,7 +1069,7 @@ describe("the agreement payment the agent approves", () => {
     const read = exactEip3009.read(required as unknown as PaymentRequired);
     expect(read).toMatchObject({ refused: true, code });
     const signer = counting();
-    const out = await agree(A, AGREEMENT_URL, signer, challenging(base64Json(required), RECORDED));
+    const out = await agree(A, AGREEMENT_URL, signer, challenging(base64Json(required), RECORDED), AGREEING);
     expect(isDeclined(out) && out.decline).toEqual({ code: "offer-unreadable", detail: code });
     expect(signer.requests.length).toBe(0);
   });
@@ -1044,7 +1082,7 @@ describe("the agreement payment the agent approves", () => {
     const read = exactEip3009.read(required as unknown as PaymentRequired);
     expect(read).toMatchObject({ refused: true, code: "x402/legal-context-malformed" });
     const signer = counting();
-    const out = await agree(A, AGREEMENT_URL, signer, challenging(base64Json(required), RECORDED));
+    const out = await agree(A, AGREEMENT_URL, signer, challenging(base64Json(required), RECORDED), AGREEING);
     expect(isDeclined(out) && out.decline).toEqual({ code: "offer-unreadable", detail: "x402/legal-context-malformed" });
     expect(signer.requests.length).toBe(0);
   });
@@ -1056,6 +1094,7 @@ describe("the agreement payment the agent approves", () => {
     return doc;
   }
   const approving = (required: object, option: object = OPTION): AgreeOptions => ({
+    ...AGREEING,
     approved: { url: AGREEMENT_URL, option: option as PaymentRequirements, required: required as PaymentRequired },
   });
   const LC = AG.required.extensions.legalContext;
@@ -1090,7 +1129,7 @@ describe("the agreement payment the agent approves", () => {
     const required = challenge(patch, accepts);
     const read = exactEip3009.read(required as unknown as PaymentRequired);
     if (!("refused" in read)) throw new Error("the protocol package's read refuses the challenge");
-    const unpaid = await agree(A, AGREEMENT_URL, counting(), challenging(base64Json(required), RECORDED));
+    const unpaid = await agree(A, AGREEMENT_URL, counting(), challenging(base64Json(required), RECORDED), AGREEING);
     expect(isDeclined(unpaid) && unpaid.decline).toEqual({ code: "offer-unreadable", detail: read.code });
     const signer = counting();
     const fetch = challenging(base64Json(required), RECORDED);
@@ -1133,7 +1172,7 @@ describe("the agreement payment the agent approves", () => {
     const required = challenge(patch, [OPTION]);
     const read = exactEip3009.read(required as unknown as PaymentRequired);
     if (!("refused" in read)) throw new Error("the protocol package's read refuses the challenge");
-    const unpaid = await agree(A, AGREEMENT_URL, counting(), challenging(base64Json(required), RECORDED));
+    const unpaid = await agree(A, AGREEMENT_URL, counting(), challenging(base64Json(required), RECORDED), AGREEING);
     expect(isDeclined(unpaid) && unpaid.decline).toEqual({ code: "offer-unreadable", detail: read.code });
     const signer = counting();
     const fetch = challenging(base64Json(required), RECORDED);
@@ -1169,14 +1208,14 @@ describe("the agreement payment the agent approves", () => {
     expect(text).toContain(`"k":${value}}`);
     const signer = counting();
     const fetch = challenging(Buffer.from(text, "utf8").toString("base64"), RECORDED);
-    const first = await agree(A, AGREEMENT_URL, signer, fetch);
+    const first = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
     expect(typeof canonicalJson(first.approve.option)).not.toBe("string");
     const copy = { ...first.approve, option: { ...first.approve.option } };
-    const declinedCopy = await agree(A, AGREEMENT_URL, signer, fetch, { approved: copy });
+    const declinedCopy = await agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, approved: copy });
     expect(isDeclined(declinedCopy) && declinedCopy.decline).toEqual(NOT_IN_DOCUMENT);
     expect([signer.requests.length, fetch.paid().length]).toEqual([0, 0]);
-    expect(await agree(A, AGREEMENT_URL, signer, fetch, { approved: first.approve })).toEqual({ receipt: AG.receipt });
+    expect(await agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, approved: first.approve })).toEqual({ receipt: AG.receipt });
     expect([signer.requests.length, fetch.paid().length]).toEqual([1, 1]);
   });
 });
@@ -1186,7 +1225,7 @@ describe("the agreement payment the agent approves", () => {
 describe("the caller's signal", () => {
   it("a signal already aborted: agreement-failed with no request", async () => {
     const fetch = seller(row("BA1").input.agreement);
-    const out = await agree(A, AGREEMENT_URL, counting(), fetch, { signal: AbortSignal.abort() });
+    const out = await agree(A, AGREEMENT_URL, counting(), fetch, { ...AGREEING, signal: AbortSignal.abort() });
     expect(code(out)).toBe("agreement-failed");
     expect(fetch.calls.length).toBe(0);
   });
@@ -1196,7 +1235,7 @@ describe("the caller's signal", () => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 3_000);
     const signer = counting();
-    const { value, elapsed } = await drive(agree(A, AGREEMENT_URL, signer, fetch, { signal: controller.signal }));
+    const { value, elapsed } = await drive(agree(A, AGREEMENT_URL, signer, fetch, { ...AGREEING, signal: controller.signal }));
     expect(code(value)).toBe("agreement-failed");
     expect(elapsed).toBe(3_000);
     expect(signer.requests.length).toBe(0);
@@ -1205,7 +1244,7 @@ describe("the caller's signal", () => {
   it("aborted after the payment is sent, while it settles: agreement-pending with the payment kept as moved", async () => {
     const fetch = seller(row("BA3").input.agreement);
     const signer = counting();
-    const first = await agree(A, AGREEMENT_URL, signer, fetch);
+    const first = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
     const controller = new AbortController();
     // The caller aborts while the second paid request is in flight, 2 s after the payment was first sent.
@@ -1215,7 +1254,7 @@ describe("the caller's signal", () => {
       return answer;
     }) as Fetch;
     const { value, elapsed } = await drive(
-      agree(A, AGREEMENT_URL, signer, aborting, { approved: first.approve, signal: controller.signal }),
+      agree(A, AGREEMENT_URL, signer, aborting, { ...AGREEING, approved: first.approve, signal: controller.signal }),
     );
     expect(code(value)).toBe("agreement-pending");
     expect(elapsed).toBe(Number(row("BA3").input.agreement[1].retryAfter) * 1000);
@@ -1227,7 +1266,7 @@ describe("the caller's signal", () => {
   it("aborted while waiting to send the payment again: agreement-pending at that moment, with the payment as moved", async () => {
     const fetch = seller(row("BA3").input.agreement);
     const signer = counting();
-    const first = await agree(A, AGREEMENT_URL, signer, fetch);
+    const first = await agree(A, AGREEMENT_URL, signer, fetch, AGREEING);
     if (!("approve" in first)) throw new Error("the agreement payment is returned for approval");
     const controller = new AbortController();
     // The caller aborts 1 s into the 2 s wait that follows the first 202.
@@ -1237,7 +1276,7 @@ describe("the caller's signal", () => {
       return answer;
     }) as Fetch;
     const { value, elapsed } = await drive(
-      agree(A, AGREEMENT_URL, signer, aborting, { approved: first.approve, signal: controller.signal }),
+      agree(A, AGREEMENT_URL, signer, aborting, { ...AGREEING, approved: first.approve, signal: controller.signal }),
     );
     expect(code(value)).toBe("agreement-pending");
     expect(elapsed).toBe(1_000);
@@ -1327,7 +1366,7 @@ describe("a header value read without its surrounding HTTP whitespace", () => {
       got.push([
         label(c),
         outcome(await confirm(D, exactEip3009, ACCOUNT, atr, CONFIRMING)),
-        outcome(await agree(A, AGREEMENT_URL, counting(), receipt)),
+        outcome(await agree(A, AGREEMENT_URL, counting(), receipt, AGREEING)),
       ]);
     }
     expect(got).toEqual(want);
@@ -1349,7 +1388,7 @@ describe("a header value read without its surrounding HTTP whitespace", () => {
       got.push([
         label(c),
         outcome(await confirm(D, exactEip3009, ACCOUNT, atr, CONFIRMING)),
-        outcome(await agree(A, AGREEMENT_URL, counting(), receipt)),
+        outcome(await agree(A, AGREEMENT_URL, counting(), receipt, AGREEING)),
       ]);
     }
     expect(got).toEqual(want);

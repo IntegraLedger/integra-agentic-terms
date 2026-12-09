@@ -29,7 +29,7 @@ from integraledger_terms.bindings._mpp import parse_challenges
 
 import ed25519
 from mpp_docs import place
-from support import BUYER, EthAccountSigner, load
+from support import AGREEMENT_PAIRINGS, BUYER, EthAccountSigner, load
 from test_buyer_gate import SERVES_X402_0, V as GV, agreement_first, resource_request, APPROVED
 
 RET = load("legal-context-return.json")
@@ -120,7 +120,8 @@ def run(doc: Any, seller: Seller, monkeypatch: pytest.MonkeyPatch, **options: An
     async def go() -> Any:
         async with seller.client:
             return await terms.transact(
-                doc, TRANSACTION, signer, seller.client, approver=approver, resource_request=resource_request(APPROVED), **options  # type: ignore[arg-type]
+                doc, TRANSACTION, signer, seller.client, approver=approver, resource_request=resource_request(APPROVED),  # type: ignore[arg-type]
+                agreement_pairings=AGREEMENT_PAIRINGS, **options,
             )
 
     out = asyncio.run(go())
@@ -224,6 +225,7 @@ def test_an_mpp_lightning_charge_without_its_invoice_is_chosen_by_its_own_checks
             return await terms.transact(
                 [agreement], terms.MPP_CHARGE_LIGHTNING, Node(), seller.client, approver=approver,
                 resource_request=resource_request(APPROVED), agreement_signer=payer,  # type: ignore[arg-type]
+                agreement_pairings=AGREEMENT_PAIRINGS,
             )
 
     out = asyncio.run(go())
@@ -261,6 +263,7 @@ def test_an_lnbtc_charge_without_its_invoice_is_chosen_by_its_own_checks(monkeyp
             return await terms.transact(
                 doc, terms.X402_EXACT_LNBTC_PAYMENT_HASH, Node(), client, approver=approver,
                 resource_request=resource_request(APPROVED), agreement_signer=payer,  # type: ignore[arg-type]
+                agreement_pairings=AGREEMENT_PAIRINGS,
             )
 
     out = asyncio.run(go())
@@ -322,12 +325,13 @@ def test_a_card_sale_whose_agreement_is_an_x402_option_is_paid_through_the_retur
             first = await terms.transact(
                 copy.deepcopy(row["document"]), terms.CARD_VISA_TAP, Tap(), client, approver=approver,
                 resource_request=resource_request(APPROVED), agreement_signer=payer,  # type: ignore[arg-type]
+                agreement_pairings=AGREEMENT_PAIRINGS,
             )
             if not isinstance(first, ToReturn):
                 return first, None
             second = await terms.transact(
                 shown, terms.CARD_VISA_TAP, Tap(), client, approver=approver, resource_request=resource_request(APPROVED),  # type: ignore[arg-type]
-                legal_context=first.legal_context, ceilings={"card/visa-tap": "no-end"},
+                legal_context=first.legal_context, ceilings={"card/visa-tap": "no-end"}, agreement_pairings=AGREEMENT_PAIRINGS,
             )
             return first, second
 

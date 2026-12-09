@@ -17,7 +17,7 @@ from support import confirm
 from integraledger_terms.bindings._lcp import is_agreement_url, is_https_link
 
 from breadth import run
-from support import A, ACCOUNT, HASH_A, EthAccountSigner, Link, document
+from support import AGREEMENT_PAIRINGS, A, ACCOUNT, HASH_A, EthAccountSigner, Link, document
 
 REFUSED = ["xn--zz", "xn--a", "xn--ls8h"]
 CONTROL = "xn--bcher-kva"
@@ -56,7 +56,7 @@ def test_confirm_with_an_atr_link_on_such_a_host_is_atr_unfetchable_and_nothing_
 def test_agree_with_an_agreement_url_on_such_a_host_is_agreement_failed_and_nothing_is_fetched(label: str) -> None:
     stub = Link(lambda _r: httpx.Response(402))
     signer = EthAccountSigner()
-    out = run(lambda c: agree(A, agreement_url(label), signer, c), stub)
+    out = run(lambda c: agree(A, agreement_url(label), signer, c, agreement_pairings=AGREEMENT_PAIRINGS), stub)
     assert isinstance(out, Declined) and out.code == "agreement-failed" and out.moved is None, out
     assert (stub.calls, signer.calls) == (0, 0)
 
@@ -66,5 +66,5 @@ def test_the_control_host_is_fetched_by_confirm_and_by_agree() -> None:
     assert isinstance(run(lambda c: confirm(document(link=atr_link(CONTROL)), X402_EXACT_EIP155_EIP3009, ACCOUNT, c), stub), Confirmed)
     assert stub.calls == 1
     agreement = Link(lambda _r: httpx.Response(402))
-    run(lambda c: agree(A, agreement_url(CONTROL), EthAccountSigner(), c), agreement)
+    run(lambda c: agree(A, agreement_url(CONTROL), EthAccountSigner(), c, agreement_pairings=AGREEMENT_PAIRINGS), agreement)
     assert agreement.calls == 1

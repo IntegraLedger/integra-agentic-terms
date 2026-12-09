@@ -411,7 +411,9 @@ binary's fetch does all of this.
 | --- | --- |
 | `createBuyerServer(options)` | An `McpServer` with the tools registered. `options`: `fetch` (required; WHATWG `fetch` or its call shape, and the server's whole network policy), `signer?`, `agreementSigner?`, `ceilings?` (terms' `Ceilings`), `floors?` (`Floors`). |
 | `Floors` | `(pairing, network) => inputs \| undefined`, or a promise of either: the floor inputs a rail's payment service serves for the pairing on the account's CAIP-2 network. |
-| `BINDINGS` | Every pairing the tools accept, as bindings from `@integraledger/lcp`. |
+
+The tools accept every pairing of `@integraledger/lcp`, by its id: the server holds each binding itself, and pays an
+agreement with lcp's x402 pairings, in that package's order.
 
 The binary `terms-mcp` serves `createBuyerServer` over stdio, with a `fetch` that connects only to public addresses.
 

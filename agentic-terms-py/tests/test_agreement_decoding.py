@@ -20,7 +20,7 @@ import pytest
 
 from integraledger_terms import Agreed, Declined, ToApprove, agree
 
-from support import A, BUYER, EthAccountSigner
+from support import AGREEMENT_PAIRINGS, A, BUYER, EthAccountSigner
 
 AG: dict[str, Any] = BUYER["fixed"]["agreement"]
 BOM = b"\xef\xbb\xbf"
@@ -52,10 +52,10 @@ def exchange(header: str, paid: bytes) -> tuple[Any, int, int]:
 
     async def go() -> Any:
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
-            first = await agree(A, AG["url"], signer, client)
+            first = await agree(A, AG["url"], signer, client, agreement_pairings=AGREEMENT_PAIRINGS)
             if not isinstance(first, ToApprove):
                 return first
-            return await agree(A, AG["url"], signer, client, approved=first.approve)
+            return await agree(A, AG["url"], signer, client, agreement_pairings=AGREEMENT_PAIRINGS, approved=first.approve)
 
     out = asyncio.run(go())
     return out, fetches, signer.calls

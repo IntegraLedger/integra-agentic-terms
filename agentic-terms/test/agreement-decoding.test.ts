@@ -15,6 +15,7 @@ import { hashTypedData } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { Eip3009TypedData } from "@integraledger/lcp/x402";
 import { agree, type Declined, type Fetch, type Signer, type SigningRequest } from "../src/index.js";
+import { AGREEING } from "./support.js";
 
 const B = JSON.parse(readFileSync(new URL("../node_modules/@integraledger/lcp/vectors/buyer.json", import.meta.url), "utf8"));
 const AG = B.fixed.agreement;
@@ -60,8 +61,8 @@ function signer(): Signer & { calls: number } {
 async function exchange(header: string, paid: Uint8Array) {
   const f = seller(header, paid);
   const s = signer();
-  const first = await agree(A, AG.url, s, f);
-  const out = "approve" in first ? await agree(A, AG.url, s, f, { approved: first.approve }) : first;
+  const first = await agree(A, AG.url, s, f, AGREEING);
+  const out = "approve" in first ? await agree(A, AG.url, s, f, { ...AGREEING, approved: first.approve }) : first;
   return { out, fetches: f.fetches, calls: s.calls };
 }
 

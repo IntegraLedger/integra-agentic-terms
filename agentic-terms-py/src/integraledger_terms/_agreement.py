@@ -1,23 +1,25 @@
 """The agreement payment, in two calls. Called without an approved payment, agree asks the agreement URL for its
 challenge and returns the agreement payment for the buyer's agent to approve, signing nothing: the challenge's first
-option, in document order, that the signer can pay with a pairing whose payment can itself be the agreement: a pairing
-at coverage full whose registry data holds agreement, and, for transact, one the charge's agreementOn admits. The payment is built and checked for the act agreement, so on a
-pairing whose single-use value is H itself it carries the agreement's own value. Called with the payment the agent approved, it builds exactly that payment, holds it to
-its summary and its own pairing's ceiling, signs it, sends it, and returns the resource's receipt once the payment is
-recorded. Nothing is signed when the challenge advertises another hash, and nothing is sent
-unless the pairing reads the hash from the completed payment. Once sent, the same signed payment is sent again after
-each 202, 5xx or timeout, each paid request bounded by min(maxTimeoutSeconds, 120) + 60 + 10 seconds and the whole
-exchange by the paid option's maxTimeoutSeconds + 180 seconds; no second agreement payment is signed, and every decline
-after it was sent carries it as moved. Setting the caller's signal ends the exchange at its next step."""
+option, in document order, that the signer can pay with one of the agreement pairings the caller gives, whose payment
+can itself be the agreement (a pairing at coverage full whose registry data holds agreement), and that the charge's
+agreementOn admits, where the charge is given. The payment is built and checked for the act agreement, so on a pairing
+whose single-use value is H itself it carries the agreement's own value. Called with the payment the agent approved, it
+builds exactly that payment, holds it to its summary and its own pairing's ceiling, signs it, sends it, and returns the
+resource's receipt once the payment is recorded. Nothing is signed when the challenge advertises another hash, and
+nothing is sent unless the pairing reads the hash from the completed payment. Once sent, the same signed payment is sent
+again after each 202, 5xx or timeout, each paid request bounded by min(maxTimeoutSeconds, 120) + 60 + 10 seconds and the
+whole exchange by the paid option's maxTimeoutSeconds + 180 seconds; no second agreement payment is signed, and every
+decline after it was sent carries it as moved. Setting the caller's signal ends the exchange at its next step. The
+exchange's bound ends that one attempt and nothing else: asked again without the approved payment, the gate reads from
+the agreement URL whether the payment is recorded, and signs nothing."""
 
 import asyncio
 import base64
 import re
-import sys
 import time
 from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, TypeVar, cast
+from typing import Any, TypeVar
 
 import httpx
 
@@ -224,64 +226,11 @@ def _receipt(body: bytes | None, h: AtrHash, unpaid: bool = False) -> Agreed | D
     return Agreed(AgreementReceipt(atr_hash=atr_hash, agreed=True, network=network, transaction=transaction, unpaid=unpaid))
 
 
-def _x402_bindings() -> tuple[Binding, ...]:
-    """The x402 pairings the gate serves, in the protocol package's order."""
-    from . import (
-        X402_AUTH_CAPTURE_EIP155_EIP3009,
-        X402_AUTH_CAPTURE_EIP155_PERMIT2,
-        X402_BATCH_SETTLEMENT_CLOUDFLARE,
-        X402_BATCH_SETTLEMENT_EIP155,
-        X402_BATCH_SETTLEMENT_SOLANA,
-        X402_EXACT_ALGORAND,
-        X402_EXACT_APTOS,
-        X402_EXACT_CARDANO,
-        X402_EXACT_CASPER,
-        X402_EXACT_CCD,
-        X402_EXACT_EIP155_EIP3009,
-        X402_EXACT_EIP155_ERC7710,
-        X402_EXACT_EIP155_ERC7710_SALT,
-        X402_EXACT_EIP155_PERMIT2,
-        X402_EXACT_HEDERA,
-        X402_EXACT_HEDERA_TRANSFER_EXECUTOR,
-        X402_EXACT_NEAR,
-        X402_EXACT_POLKADOT_LCP_ASSETS_REMARK,
-        X402_EXACT_SOLANA,
-        X402_EXACT_STARKNET,
-        X402_EXACT_SUI,
-        X402_EXACT_TRON_LCP_TRC20_MEMO,
-        X402_EXACT_TVM,
-        X402_EXACT_XRPL,
-        X402_UPTO_EIP155_PERMIT2,
-        X402_UPTO_SOLANA,
-    )
-
-    return (
-        X402_EXACT_EIP155_EIP3009,
-        X402_AUTH_CAPTURE_EIP155_EIP3009,
-        X402_AUTH_CAPTURE_EIP155_PERMIT2,
-        X402_BATCH_SETTLEMENT_CLOUDFLARE,
-        X402_BATCH_SETTLEMENT_EIP155,
-        X402_BATCH_SETTLEMENT_SOLANA,
-        X402_EXACT_ALGORAND,
-        X402_EXACT_APTOS,
-        X402_EXACT_CARDANO,
-        X402_EXACT_CASPER,
-        X402_EXACT_CCD,
-        X402_EXACT_EIP155_ERC7710,
-        X402_EXACT_EIP155_ERC7710_SALT,
-        X402_EXACT_EIP155_PERMIT2,
-        X402_EXACT_HEDERA,
-        X402_EXACT_HEDERA_TRANSFER_EXECUTOR,
-        X402_EXACT_NEAR,
-        X402_EXACT_POLKADOT_LCP_ASSETS_REMARK,
-        X402_EXACT_SOLANA,
-        X402_EXACT_STARKNET,
-        X402_EXACT_SUI,
-        X402_EXACT_TRON_LCP_TRC20_MEMO,
-        X402_EXACT_TVM,
-        X402_EXACT_XRPL,
-        X402_UPTO_EIP155_PERMIT2,
-        X402_UPTO_SOLANA,
+def is_agreement_pairings(value: object) -> bool:
+    """Whether value is a list of the agreement pairings a caller gives: a list or a tuple, each entry the binding of an
+    x402 pairing the gate has a buyer piece for. The list may be empty, and then no x402 agreement option is payable."""
+    return isinstance(value, (list, tuple)) and all(
+        _gate._piece(binding) is not None and str(binding.id).startswith("x402/") for binding in value
     )
 
 
@@ -343,6 +292,7 @@ class _Selected:
 
 
 def _select(
+    pairings: Sequence[Binding],
     required: Mapping[str, Any],
     account: str,
     inputs: Inputs,
@@ -351,11 +301,11 @@ def _select(
 ) -> _Selected | Declined:
     """The option the agreement is paid with, by the main payment's rule: the options in document order, and the first
     one the signer can pay whose pairing's payment can itself be the agreement (agreement_of) and which the charge can
-    follow (admits). An option's pairing is
-    the first x402 pairing, in the protocol package's order, whose read accepts the challenge holding only that option. An option
-    whose maxTimeoutSeconds gives no deadline (_bounds) is not payable, whichever pairing reads it. An accepts that is
-    not a list, holds more than 32 entries or holds no mapping serves no option, and is declined offer-unreadable with
-    the code the read gives the whole challenge (_unserved_code). With approved, the challenge is checked whole in the
+    follow (admits). An option's pairing is the first of the caller's agreement pairings, pairings, in the order given,
+    whose read accepts the challenge holding only that option. An option whose maxTimeoutSeconds gives no deadline
+    (_bounds) is not payable, whichever pairing reads it. An accepts that is not a list, holds more than 32 entries or
+    holds no mapping serves no option, and is declined offer-unreadable with the code the reads of pairings give the
+    whole challenge (_unserved_code). With approved, the challenge is checked whole in the
     same way and for a fault of its own (_challenge_fault), declined offer-unreadable with that code; then approved
     must be one of accepts (is_offered: by identity or by equal RFC 8785 form), else it is declined offer-unreadable
     with x402/option-not-in-document; and it is the one option read and chosen."""
@@ -366,9 +316,9 @@ def _select(
         or len(accepts) > MAX_OPTIONS
         or not any(isinstance(option, Mapping) for option in accepts)
     ):
-        return Declined("offer-unreadable", _unserved_code(required))
+        return Declined("offer-unreadable", _unserved_code(pairings, required))
     if approved is not None:
-        fault = _challenge_fault(required)
+        fault = _challenge_fault(pairings, required)
         if fault is not None:
             return Declined("offer-unreadable", fault)
         if not is_offered(accepts, approved):
@@ -381,7 +331,7 @@ def _select(
             continue
         only = {**required, "accepts": [option]}
         found: tuple[Binding, Advertised] | None = None
-        for binding in _x402_bindings():
+        for binding in pairings:
             read = binding.read(only)
             if isinstance(read, Advertised):
                 found = (binding, read)
@@ -407,24 +357,24 @@ def _select(
     return Declined("no-payable-option", unpayable if unpayable is not None else "x402/no-payable-option")
 
 
-def _unserved_code(required: Mapping[str, Any]) -> str:
-    """The code the x402 reads give a challenge that serves no option: the first refusal, in the protocol package's
-    order, that is not x402/no-payable-option (a fault of the whole challenge, such as its version or legal context, or
-    an accepts that is not a list of at most 32 entries), else x402/no-payable-option."""
-    for binding in _x402_bindings():
+def _unserved_code(pairings: Sequence[Binding], required: Mapping[str, Any]) -> str:
+    """The code the reads of pairings give a challenge that serves no option: the first refusal, in the order given,
+    that is not x402/no-payable-option (a fault of the whole challenge, such as its version or legal context, or an
+    accepts that is not a list of at most 32 entries), else x402/no-payable-option."""
+    for binding in pairings:
         read = binding.read(required)
         if isinstance(read, Refusal) and read.code != "x402/no-payable-option":
             return read.code
     return "x402/no-payable-option"
 
 
-def _challenge_fault(required: Mapping[str, Any]) -> str | None:
-    """The code the x402 reads give a challenge that none of them serves for a fault of its own beside its options, such
-    as its version, legal context or agreement URL (_unserved_code); None when a read serves it, or when none refuses it
-    with a code other than x402/no-payable-option."""
-    if any(isinstance(binding.read(required), Advertised) for binding in _x402_bindings()):
+def _challenge_fault(pairings: Sequence[Binding], required: Mapping[str, Any]) -> str | None:
+    """The code the reads of pairings give a challenge that none of them serves for a fault of its own beside its
+    options, such as its version, legal context or agreement URL (_unserved_code); None when a read serves it, or when
+    none refuses it with a code other than x402/no-payable-option."""
+    if any(isinstance(binding.read(required), Advertised) for binding in pairings):
         return None
-    code = _unserved_code(required)
+    code = _unserved_code(pairings, required)
     return None if code == "x402/no-payable-option" else code
 
 
@@ -448,6 +398,7 @@ def _is_agreement_payment(value: object) -> bool:
 
 
 def _paying(
+    pairings: Sequence[Binding],
     required: Mapping[str, Any],
     h: AtrHash,
     account: str,
@@ -455,9 +406,9 @@ def _paying(
     approved: Mapping[str, Any] | None = None,
     admits: _Admits = _any,
 ) -> tuple[_Selected, tuple[int, int]] | Declined:
-    """The option chosen from required for h, approved when given, with its bounds, once the challenge is found to
-    advertise h."""
-    selected = _select(required, account, inputs, approved, admits)
+    """The option chosen from required for h with pairings, approved when given, with its bounds, once the challenge is
+    found to advertise h."""
+    selected = _select(pairings, required, account, inputs, approved, admits)
     if isinstance(selected, Declined):
         return selected
     if not hash_equals(selected.read.h, h):
@@ -471,11 +422,13 @@ async def agree(
     signer: Signer,
     fetch: httpx.AsyncClient,
     *,
+    agreement_pairings: Sequence[Binding],
     approved: AgreementPayment | None = None,
     inputs: Inputs | None = None,
     ceilings: Ceilings | None = None,
     signal: asyncio.Event | None = None,
     chosen: Chosen | None = None,
+    charge: Binding | None = None,
 ) -> ToApprove | AgreementChallenges | Agreed | Declined:
     """Without approved: ask the agreement URL for its challenge and return the agreement payment to approve, signing
     nothing, or, where the agreement URL answers that unpaid request with a receipt, that receipt, marked unpaid=True: no
@@ -491,31 +444,45 @@ async def agree(
     ceiling past-ceiling or no-end, and a wallet that picks its expiry is handed the latest deadline it may sign and
     held to it. ceilings raises that ceiling as it does in transact. agree calls no approver: showing the agreement
     payment before it is approved is the caller's step.
-    atr_bytes are the ATR the gate compared, whose hash the agreement payment carries; inputs are the buyer's own chain
-    values; setting signal ends the exchange; chosen is the charge the agreement is for, exactly as confirm returned
-    it, and only an option its pairing's agreementOn admits is paid (any option where chosen is not given). An approved
-    value that is not of the agreement payment's form, inputs or ceilings that are not a mapping, a signal that is not
-    an asyncio.Event, a chosen that is not a Chosen naming a pairing of this package, or a signer whose account is not
-    a string is declined no-payable-option with x402/input-malformed before any fetch or signer call; a ceilings value
-    not of the profile's rule 8 form for the pairing paid is declined so before the signer is called. A url that is not an https URL is
-    declined link-not-https with x402/link-not-https for an absolute URL of another scheme and
-    x402/legal-context-malformed for any other value, before any fetch."""
+    atr_bytes are the ATR the gate compared, whose hash the agreement payment carries; agreement_pairings are the x402
+    pairings the agreement may be paid with, the bindings the caller imports from this package, and an option's pairing
+    is the first of them, in the order given, whose read accepts the challenge holding only that option; inputs are the
+    buyer's own chain values; setting signal ends the exchange; chosen is the charge the agreement is for, exactly as
+    confirm returned it, and charge the binding it was chosen through, and only an option that pairing's agreementOn
+    admits is paid (any option where chosen is not given). An agreement_pairings that is not a list or a tuple of
+    bindings of x402 pairings the gate has a buyer piece for, an approved value that is not of the agreement payment's
+    form, inputs or ceilings that are not a mapping, a signal that is not an asyncio.Event, a chosen that is not a
+    Chosen or is given without a charge that is the binding of the pairing it names, a charge given without chosen, or a
+    signer whose account is not a string is declined no-payable-option with x402/input-malformed before any fetch or
+    signer call; a ceilings value not of the profile's rule 8 form for the pairing paid is declined so before the
+    signer is called. A url that is not an https URL is declined link-not-https with x402/link-not-https for an
+    absolute URL of another scheme and x402/legal-context-malformed for any other value, before any fetch.
+
+    The bound on the exchange is one attempt, and ends nothing: the agreement payment, kept as moved, may settle yet.
+    Ask again without approved, at any time and as often as needed, with no clock of the caller's own: while the
+    agreement URL answers the unpaid request 202, an agreement payment for this ATR settling, the call declines
+    agreement-pending and signs nothing, and once it answers 200 it returns the receipt. A call with approved signs and
+    sends a new agreement payment, so it is never made again for the same agreement."""
     return await exchange(
-        atr_bytes, url, signer, fetch, approved=approved, inputs=inputs, ceilings=ceilings, signal=signal, ns=None, chosen=chosen
+        atr_bytes,
+        url,
+        signer,
+        fetch,
+        agreement_pairings=agreement_pairings,
+        approved=approved,
+        inputs=inputs,
+        ceilings=ceilings,
+        signal=signal,
+        ns=None,
+        chosen=chosen,
+        charge=charge,
     )
 
 
-def _charge_binding(chosen: object) -> Binding | None:
-    """The binding of this package for the pairing chosen names, or None."""
-    pairing = chosen.pairing if isinstance(chosen, Chosen) else None
-    if not isinstance(pairing, str):
-        return None
-    package = sys.modules[__name__.rpartition(".")[0]]
-    for name in getattr(package, "__all__", ()):
-        binding = getattr(package, name, None)
-        if getattr(binding, "id", None) == pairing and callable(getattr(binding, "read", None)):
-            return cast(Binding, binding)
-    return None
+def _charged_through(charge: Binding, chosen: Chosen | None) -> bool:
+    """Whether charge is the binding chosen was chosen through: chosen is a Chosen, and charge the binding of the
+    pairing it names, one the gate has a buyer piece for."""
+    return isinstance(chosen, Chosen) and _gate._piece(charge) is not None and charge.id == chosen.pairing
 
 
 async def exchange(
@@ -524,6 +491,7 @@ async def exchange(
     signer: Signer,
     fetch: httpx.AsyncClient,
     *,
+    agreement_pairings: Sequence[Binding],
     approved: AgreementPayment | None,
     inputs: Inputs | None,
     signal: asyncio.Event | None,
@@ -537,33 +505,35 @@ async def exchange(
     declines link-not-https, its detail the protocol package's code in that namespace, link-not-https for an absolute
     URL of another scheme and legal-context-malformed for any other value. The agreement payment is held to its summary
     and its own pairing's ceiling before it is signed, ceilings raising it: approval's, transact's, which also asks its
-    approver, as the act agreement; else ceilings, agree's, with no approver. With chosen, the charge the agreement is for as confirm chose it, paid through charge, or where no
-    charge is given through this package's binding of the pairing chosen names, only an agreement option the charge's
-    agreementOn admits is paid (_admitting)."""
+    approver, as the act agreement; else ceilings, agree's, with no approver. An option is paid with the first of
+    agreement_pairings, in the order given, whose read accepts the challenge holding only that option. With chosen, the
+    charge the agreement is for as confirm chose it, and charge, the binding it was chosen through, only an agreement
+    option that pairing's agreementOn admits is paid (_admitting)."""
     if not is_https_link(url):
         fault = "link-not-https" if is_other_scheme_link(url) else "legal-context-malformed"
         return Declined("link-not-https", f"{ns if ns is not None else 'x402'}/{fault}")
-    through = None if chosen is None else (charge if charge is not None else _charge_binding(chosen))
     if (
-        (approved is not None and not _is_agreement_payment(approved))
+        not is_agreement_pairings(agreement_pairings)
+        or (approved is not None and not _is_agreement_payment(approved))
         or (inputs is not None and not isinstance(inputs, Mapping))
         or not is_ceilings(ceilings)
         or (signal is not None and not isinstance(signal, asyncio.Event))
         or not isinstance(_gate._account(signer), str)
-        or (chosen is not None and (not isinstance(chosen, Chosen) or through is None))
+        or (chosen is None) != (charge is None)
+        or (charge is not None and not _charged_through(charge, chosen))
     ):
         return Declined("no-payable-option", f"{ns if ns is not None else 'x402'}/input-malformed")
     given: Inputs = inputs if inputs is not None else {}
-    admits = _any if chosen is None or through is None else _admitting(through, chosen)
+    admits = _any if chosen is None or charge is None else _admitting(charge, chosen)
     if _is_ended(signal):
         return _ended()
     h = hash_of(atr_bytes)
     if approved is None:
-        return await _offer(atr_bytes, h, url, signer, fetch, given, signal, admits)
+        return await _offer(agreement_pairings, atr_bytes, h, url, signer, fetch, given, signal, admits)
     if approved.url != url:
         return _failed("The approved agreement payment names another agreement URL.")
 
-    found = _paying(approved.required, h, _gate._account(signer), given, approved.option, admits)
+    found = _paying(agreement_pairings, approved.required, h, _gate._account(signer), given, approved.option, admits)
     if isinstance(found, Declined):
         return found
     selected, (request_s, exchange_s) = found
@@ -629,6 +599,7 @@ def _mpp_only(fields: tuple[str, ...], atr_bytes: bytes, h: AtrHash) -> Agreemen
 
 
 async def _offer(
+    pairings: Sequence[Binding],
     atr_bytes: bytes,
     h: AtrHash,
     url: str,
@@ -639,7 +610,8 @@ async def _offer(
     admits: _Admits = _any,
 ) -> ToApprove | AgreementChallenges | Agreed | Declined:
     """The unpaid request: the agreement payment to approve; the receipt the agreement URL answered it with,
-    unpaid=True, no agreement payment having been made or read; or a decline."""
+    unpaid=True, no agreement payment having been made or read; or a decline. The option is paid with pairings, the
+    caller's agreement pairings."""
     unpaid = await _until(signal, _get(fetch, url, None, UNPAID_DEADLINE_S))
     if isinstance(unpaid, _Ended) or _is_ended(signal):
         return _ended()
@@ -660,7 +632,7 @@ async def _offer(
     required = None if unpaid.payment_required is None else _from_base64_json(unpaid.payment_required)
     if not isinstance(required, Mapping):
         return _failed("The agreement URL answered 402 without a readable PAYMENT-REQUIRED.")
-    found = _paying(required, h, _gate._account(signer), inputs, None, admits)
+    found = _paying(pairings, required, h, _gate._account(signer), inputs, None, admits)
     if isinstance(found, Declined):
         return found
     selected, _limits = found

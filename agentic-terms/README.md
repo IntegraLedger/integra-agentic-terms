@@ -241,6 +241,7 @@ result is `AgreementChallenges`, `{ agreementChallenges, bytes, h }`, and nothin
 | `ceilings` | The raised ceilings: a pairing id mapped to seconds, or to `"no-end"`. See [Ceilings and floors](#ceilings-and-floors). |
 | `legalContext` | The first response's `Legal-Context` value, as received, where it carried one. |
 | `agreementSigner` | The wallet that pays the agreement, where it is not `signer`. |
+| `agreementPairings` | The x402 pairings the agreement may be paid with, imported from the protocol package's entry points, tried in the order given. Without it, no x402 agreement option is payable. See [Pay the agreement first](#pay-the-agreement-first). |
 | `approved` | The agreement payment your agent approved, exactly as a previous call returned it in `approve`. |
 | `signal` | An `AbortSignal` that ends the agreement exchange. |
 | `chosen` | The payment `confirm` chose, unchanged: `transact` then builds that exact request rather than choosing anew. |
@@ -314,10 +315,12 @@ over a channel you trust.
 
 `confirm` and `finish` neither pay nor check the agreement; only `transact` and `agree` do. When `chosen.agreement` is
 set, the pairing's payment is not itself a public proof of H: do not sign yet. Call
-`agree(bytes, chosen.agreement, signer, fetch, { chosen })`, have your agent approve the `approve` it returns, call
-`agree` again with `{ approved, chosen }`, and sign `request` only with its `receipt` in hand. Given `chosen`, `agree`
-pays only an agreement option the charge's pairing admits (its `agreementOn` in the protocol package's registry: any
-network, or the charge's own).
+`agree(bytes, chosen.agreement, signer, fetch, { agreementPairings, chosen, charge: binding })`, have your agent approve
+the `approve` it returns, call `agree` again with `{ agreementPairings, approved, chosen, charge: binding }`, and sign
+`request` only with its `receipt` in hand. `agreementPairings` are the x402 pairings the agreement may be paid with
+(see [Pay the agreement first](#pay-the-agreement-first)). Given `chosen` and `charge`, the binding you passed
+`confirm`, `agree` pays only an agreement option the charge's pairing admits (its `agreementOn` in the protocol
+package's registry: any network, or the charge's own).
 
 ```ts
 import { confirm, finish, type Fetch } from "@integraledger/terms";
@@ -410,16 +413,21 @@ before anything is signed:
 }
 ```
 
-- The option paid is the first, in document order, that your signer can pay with an x402 pairing whose payment can
-  itself be an agreement (coverage `full` in the protocol package's registry, with an agreement form, `agreement`) and
-  that the main payment's pairing admits: its `agreementOn` says whether an agreement on any network will do, or only
-  one on the payment's own network.
+- `agreementPairings`, in `transact`'s options, are the x402 pairings the agreement may be paid with: the bindings you
+  import from the protocol package's entry points, such as `exactEip3009` from `@integraledger/lcp/x402`, so that your
+  bundle holds only these. An option's pairing is the first of them, in the order given, whose read accepts the payment
+  request holding only that option. Without them, no x402 agreement option is payable, and where the agreement URL
+  answers with an x402 payment request the call declines `no-payable-option`.
+- The option paid is the first, in document order, that your signer can pay with one of those pairings whose payment
+  can itself be an agreement (coverage `full` in the protocol package's registry, with an agreement form, `agreement`)
+  and that the main payment's pairing admits: its `agreementOn` says whether an agreement on any network will do, or
+  only one on the payment's own network.
 - The agreement payment is built with the act `agreement`: on a pairing whose agreement has its own single-use value,
   the payment carries that value, computed from H, where a payment for the resource would carry H itself.
 - The agreement URL's `402` must advertise the same H, or nothing is signed (`hash-mismatch`).
 - Once the agreement payment is sent, the gate sends the same payment again after each `202`, `5xx` or timeout, within
-  the paid option's `maxTimeoutSeconds` plus 180 seconds. Within one call it never signs a second agreement payment.
-  `signal` ends the exchange sooner.
+  the paid option's `maxTimeoutSeconds` plus 180 seconds. That bound ends one attempt and nothing else: the payment may
+  settle yet. Within one call it never signs a second agreement payment. `signal` ends the exchange sooner.
 - The receipt is the agreement URL's statement: the gate checks its form and that its `atrHash` is H, and does not
   look up the transaction it names. A `200` to the first, unpaid request is the agreement URL's word alone: the gate
   made no agreement payment and read none, returns that receipt marked `unpaid: true`, and the first call goes straight
@@ -429,16 +437,18 @@ before anything is signed:
   (`WWW-Authenticate: Payment`), the gate signs nothing and returns `AgreementChallenges`, `{ agreementChallenges,
   bytes, h }`, the challenges in the seller's order: terms does not send an MPP credential to the agreement URL, so
   your own MPP client pays one there, and a later call finds the agreement recorded and pays the charge.
-- `agree(bytes, url, signer, fetch, { approved, inputs, ceilings, signal, chosen })` runs the exchange on its own, in
-  the same two calls, for an agent that drives each step. It takes no approver: showing the agreement payment before it
-  is approved is then your step. It holds the agreement payment to its summary and its own pairing's ceiling before it
-  is signed, as `transact` does, `ceilings` raising it.
+- `agree(bytes, url, signer, fetch, { agreementPairings, approved, inputs, ceilings, signal, chosen, charge })` runs the
+  exchange on its own, in the same two calls, for an agent that drives each step. `agreementPairings` is required, and
+  `charge`, the binding `chosen` was chosen through, is given with `chosen` and only with it. It takes no approver:
+  showing the agreement payment before it is approved is then your step. It holds the agreement payment to its summary
+  and its own pairing's ceiling before it is signed, as `transact` does, `ceilings` raising it.
 
 Once the agreement payment is sent, every decline carries it as `moved`: `agreement-pending` when it may settle yet,
 and `agreement-failed` when the agreement URL answered otherwise. Either way, it has left your wallet. To collect the
-receipt, call again without `approved`: the gate asks the agreement URL unpaid and goes on once it answers `200` with
-the receipt, or declines `agreement-pending` again while it answers `202`, signing nothing. Never call again with
-`approved` for the same agreement: every call with `approved` signs and sends a new agreement payment.
+receipt, call again without `approved`, at any time and as often as needed, with no clock of your own: while the
+agreement URL answers the unpaid request `202`, the gate signs nothing and declines `agreement-pending`, and once it
+answers `200` with the receipt, the call goes on. Never call again with `approved` for the same agreement: every call
+with `approved` signs and sends a new agreement payment.
 
 ### Paid after its agreement
 
@@ -450,8 +460,9 @@ holds (`x402/<i>`, `mpp/<i>`, `ack/<i>`, `acp/<i>`, `ap2/<i>`, `card/<i>` or `uc
 against the ATR's bytes once it has fetched them, and declines `offer-unreadable`, `return/serves-malformed`, an
 option one of whose names is of another slot than the ATR's binding slot or past the options it holds. `transact` then
 chooses the charge from the options the ATR's binding slot holds, pays the agreement
-option that serves it as soon as your approver approves it with `act` `"agreement"`, without returning it to your agent
-first, ends at the agreement's receipt, signs no charge, and returns `ToReturn`.
+option that serves it, through the first of your `agreementPairings` that reads it, as soon as your approver approves it
+with `act` `"agreement"`, without returning it to your agent first, ends at the agreement's receipt, signs no charge,
+and returns `ToReturn`.
 
 Where the slot holds the charge in the form the first response would offer it, the charge is built with H and held to
 its summary and its ceiling before its agreement is paid. Where the seller writes part of it only when it serves the charge, the charge
@@ -610,7 +621,7 @@ calling again without `approved`, as [Pay the agreement first](#pay-the-agreemen
 | --- | --- | --- |
 | `pairing-not-supported` | The binding names no pairing the gate serves; `chosen` or a hold belongs to another pairing; or the pairing has no channel. | Pass the binding of the pairing the option is (`pairingOf` in `@integraledger/lcp` names an x402 option's), or the hold's own. |
 | `offer-unreadable` | The seller's document, the chosen option or a build could not be read, or a recorded charge is out of range. `detail` carries the reason. | Do not pay. `detail` is the protocol package's code: an x402 version-1 document, for example, is `x402/not-v2`. |
-| `no-payable-option` | No option is payable by this account (for the agreement, with an x402 pairing that can pay one), an input the build needs is missing or malformed, the options of `transact` or `agree` are malformed, or a later channel challenge asks for a payment in a channel the hold did not open. | Use a signer on a network the offer names; for `<namespace>/input-malformed` fix the call's options; for `<namespace>/input-missing` give the input the build reads, or at the ceiling `ledgerIndex`, `currentSlot` or `currentEpoch`. |
+| `no-payable-option` | No option is payable by this account (for the agreement, with one of the `agreementPairings` given that can pay one), an input the build needs is missing or malformed, the options of `transact` or `agree` are malformed, or a later channel challenge asks for a payment in a channel the hold did not open. | Use a signer on a network the offer names; for `<namespace>/input-malformed` fix the call's options; for `<namespace>/input-missing` give the input the build reads, or at the ceiling `ledgerIndex`, `currentSlot` or `currentEpoch`. |
 | `link-not-https` | The ATR link or the agreement URL is not an `https` URL. Nothing was fetched. | Do not pay. |
 | `atr-unfetchable` | The link did not answer `200` with the bytes within 10 seconds (a redirect counts as a failure), or answered `200` with a `Content-Encoding` other than `identity`. | Nothing was signed. A later call may fetch it. |
 | `atr-too-large` | The ATR is larger than 1 MiB (1,048,576 bytes). | Do not pay. |
@@ -618,7 +629,7 @@ calling again without `approved`, as [Pay the agreement first](#pay-the-agreemen
 | `signer-failed` | Your signer threw. | Your signer's own error. Keep `moved` where it is present. |
 | `signed-not-bound` | The pairing does not read the hash of the compared bytes from the payment. The payment is not returned. | Never send what was signed. Keep `moved` where it is present. |
 | `agreement-not-offered` | The pairing's payment is not a public proof, and the offer names no agreement URL. | None: the seller's offer must name an agreement URL. |
-| `agreement-pending` | The agreement payment was sent and is not yet recorded, or another is already settling. | Keep `moved`, and call again without `approved` to collect the receipt; never again with `approved`. |
+| `agreement-pending` | The agreement payment was sent and is not yet recorded, or another is already settling. | Keep `moved`, and call again without `approved`, at any time and as often as needed, to collect the receipt; never again with `approved`. |
 | `agreement-failed` | The agreement URL could not be reached, answered `200` or `402` with a `Content-Encoding` other than `identity`, or answered with something other than a receipt for this H; the approved payment names another agreement URL; or `signal` ended the exchange before the payment was sent. | Where `moved` is present, the agreement payment has left your wallet: keep it, and call again without `approved` to learn whether it is recorded. |
 | `not-approved` | Your approver answered anything but `true`, threw or rejected, for the signing it was asked about. The signer was not called for it. | Your approver's own answer. |
 | `atr-malformed` | The ATR's bytes are not one JSON text the gate reads alike in both languages: not UTF-8, a byte-order mark, a repeated member name, a number past a double or an integer past 2^53 − 1, or nesting past 64 levels. | Do not pay. |
@@ -644,7 +655,7 @@ Everything below is exported from `@integraledger/terms`.
 | `confirm` | `(doc, binding, account, fetch, options) => Promise<{ chosen, request, summary?, bytes, h } \| Declined>` | Read, fetch, compare and check, and build the signing request with H, with its summary. `options` holds `resourceRequest`, and `inputs` and `ceilings` where given. `request` is `null` when there is nothing to sign; `chosen.agreement` is the agreement URL, where the pairing needs one. |
 | `finish` | `(bytes, chosen, signature, binding, options?) => Promise<{ signed, h, landed? } \| { next, summary, h } \| Declined>` | Rebuild from `chosen` and the bytes, join the signature, and return the payment only when the pairing reads H from the completed payment, or, where the proof is the agreement payment, without that reading. A later step is returned with its summary, held to the ceiling (`options.ceilings`). |
 | `check` | `(bytes, presented, binding, landed?, act?) => Promise<{ h } \| Declined>` | Confirm a held payment carries the hash of the kept bytes, as the act it was paid as. |
-| `agree` | `(bytes, url, signer, fetch, options?) => Promise<ToApprove \| AgreementChallenges \| { receipt } \| Declined>` | Without `options.approved`, return the agreement payment to approve, signing nothing; with it, pay that payment and return the receipt, with no approver, summary or ceiling. Where the agreement URL offers only MPP agreement challenges, return them, signing nothing. |
+| `agree` | `(bytes, url, signer, fetch, options) => Promise<ToApprove \| AgreementChallenges \| { receipt } \| Declined>` | Without `options.approved`, return the agreement payment to approve, signing nothing; with it, hold that payment to its summary and its pairing's ceiling, which `options.ceilings` raises, pay it and return the receipt; `agree` asks no approver. Where the agreement URL offers only MPP agreement challenges, return them, signing nothing. `options` holds `agreementPairings`, the x402 pairings the agreement may be paid with. |
 | `openChannel` | `(bytes, opened, binding, landed?) => Promise<ChannelHold \| Declined>` | Hold a channel opened for the compared ATR. |
 | `within` | `(doc, hold, binding, signer, refund?, inputs?, approver?) => Promise<{ signed, hold } \| Declined>` | Sign a later voucher, or a refund with `refund`, in a held channel: a voucher of the held channel with no approver, and no summary or ceiling of its own, the gate holding an opening it builds to both; any other build, a Tempo v2 close's `CloseAuthorization` and a Solana refund's `request_close` among them, first shown to `approver`. |
 | `recordCharge` | `(hold, chargedCumulativeAmount) => ChannelHold \| Declined` | Record the seller's cumulative charge, between the last recorded and the most signed. |
@@ -666,10 +677,10 @@ Everything below is exported from `@integraledger/terms`.
 | `Signature` | The signer's answer, as JSON, in the form the [signers guide](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/guides/signers.md) names for its kind. |
 | `Fetch` | WHATWG `fetch`, or anything with its call shape. |
 | `Inputs` | The buyer's own values a build needs: `{ [name]: Json }`. |
-| `TransactOptions` | `{ approver, resourceRequest, inputs?, ceilings?, legalContext?, agreementSigner?, approved?, signal?, chosen? }`. |
+| `TransactOptions` | `{ approver, resourceRequest, inputs?, ceilings?, legalContext?, agreementSigner?, agreementPairings?, approved?, signal?, chosen? }`. |
 | `ConfirmOptions` | `{ resourceRequest, inputs?, ceilings? }`. |
 | `FinishOptions` | `{ ceilings? }`. |
-| `AgreeOptions` | `{ approved?, inputs?, signal?, chosen? }`. |
+| `AgreeOptions` | `{ agreementPairings, approved?, inputs?, ceilings?, signal?, chosen?, charge? }`: `charge`, the binding `chosen` was chosen through, is given with `chosen` and only with it. |
 | `Approver` | `(toSign: ToSign) => boolean \| Promise<boolean>`. |
 | `ToSign` | `{ act, pairing, request, summary, step }`: what the approver is asked about. |
 | `SigningStep` | `{ index, count }`: which signing of the payment, from 0, of the number the pairing's payment takes. |
@@ -702,10 +713,11 @@ it (`confirmed`); the gate builds and reads the others exactly as their profiles
 the protocol package has yet shown those forms: `x402/exact/casper` and `x402/exact/ccd`, for example, are not built by
 the stock Casper and Concordium clients, which draw a random nonce and write no memo. "Agreement payment first" marks
 the pairings paid after an agreement payment, and on which network that agreement may be. "Pays an agreement" marks
-the pairings through which the gate pays the agreement payment another pairing follows, the x402 pairings whose
-registry data holds an agreement form, and `only` where a payment is never a charge, only an agreement. An MPP pairing
-whose registry data holds an agreement form reads `no`: the gate pays no agreement over MPP, and returns the seller's
-MPP agreement challenges to you as `agreementChallenges`, for your own MPP client to pay. The
+the x402 pairings whose registry data holds an agreement form, through which the gate pays the agreement payment
+another pairing follows where you give them in `agreementPairings`, and `only` where a payment is never a charge, only
+an agreement. An MPP pairing whose registry data holds an agreement form reads `no`: the gate pays no
+agreement over MPP, and returns the seller's MPP agreement challenges to you as `agreementChallenges`, for your own MPP
+client to pay. The
 [pairings reference](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/reference/pairings.md) adds
 what each payment proves, and the [rails guide](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/guides/rails.md)
 the inputs each build reads.

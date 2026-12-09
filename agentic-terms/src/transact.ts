@@ -9,7 +9,7 @@
 import { fromLegalContextHeader, servesOf, toLegalContextHeader, type LegalContextReturn } from "@integraledger/lcp";
 import { hash, hashEquals, isHttpsLink, isOtherSchemeLink, type AtrHash } from "@integraledger/lcp/core";
 import { pairingsOf, type MppChallenge } from "@integraledger/lcp/mpp";
-import { agreementOptions, exchange, mppAgreementOptions } from "./agreement.js";
+import { agreementOptions, exchange, isAgreementPairings, mppAgreementOptions } from "./agreement.js";
 import { floorMissing, isCeilings, LISTING, parseAtr, requestHeld, servedBy, type Approval } from "./checks.js";
 import {
   charged,
@@ -86,6 +86,7 @@ export async function transact(
   const ns = namespaceOf(binding);
   if (!optionsOk(options, String(binding.id)) || !hasAccount(signer)) return declined("no-payable-option", `${ns}/input-malformed`);
   const { approver, resourceRequest, inputs = {}, ceilings, legalContext, agreementSigner, approved, signal, chosen: given } = options;
+  const agreementPairings = options.agreementPairings ?? [];
   const floor = floorMissing(String(binding.id), inputs);
   if (floor !== undefined) return floor;
   let returned: LegalContextReturn | undefined;
@@ -96,10 +97,10 @@ export async function transact(
   }
   const approval = { approver, ceilings, inputs };
 
-  const offered = isFullCoverage(binding) ? undefined : agreementOffered(doc, ns);
+  const offered = isFullCoverage(binding) ? undefined : agreementOffered(doc, ns, agreementPairings);
   if (offered !== undefined && "decline" in offered) return offered;
   if (offered !== undefined) {
-    const o = { signer: agreementSigner ?? signer, account: signer.account, fetch, resourceRequest, returned, approval, signal };
+    const o = { signer: agreementSigner ?? signer, account: signer.account, fetch, resourceRequest, returned, approval, signal, agreementPairings };
     return toReturn(doc, binding, offered.offers, offered.via, o);
   }
 
@@ -117,9 +118,8 @@ export async function transact(
       chosen.agreement,
       agreementSigner ?? signer,
       fetch,
-      { approved, inputs, signal, chosen },
+      { agreementPairings, approved, inputs, signal, chosen, charge: binding },
       ns,
-      binding,
       approval,
     );
     if (!("receipt" in agreed)) return agreed;
@@ -148,6 +148,8 @@ interface ReturnArgs {
   returned: LegalContextReturn | undefined;
   approval: Approval;
   signal: AbortSignal | undefined;
+  /** The x402 pairings an agreement may be paid with, `transact`'s `agreementPairings`. */
+  agreementPairings: readonly Binding[];
 }
 
 /** The namespaces of the pairings whose own document offers no agreement option and whose charge an agreement serves. */
@@ -159,13 +161,17 @@ const SERVED_SLOTS: readonly string[] = ["card", "acp", "ap2", "ucp", "ack"];
  * or `ack` the first of the two that reads the response. Undefined where neither reads it; a decline where the read
  * declines it.
  */
-function agreementOffered(doc: unknown, ns: string): { offers: Offered[]; via: "x402" | "mpp" } | Declined | undefined {
+function agreementOffered(
+  doc: unknown,
+  ns: string,
+  pairings: readonly Binding[],
+): { offers: Offered[]; via: "x402" | "mpp" } | Declined | undefined {
   const of = (read: ReturnType<typeof agreementOptions> | ReturnType<typeof mppAgreementOptions>, via: "x402" | "mpp") =>
     read === undefined || "decline" in read ? read : { offers: read as Offered[], via };
-  if (ns === "x402") return of(agreementOptions(doc), "x402");
+  if (ns === "x402") return of(agreementOptions(doc, pairings), "x402");
   if (ns === "mpp") return of(mppAgreementOptions(doc), "mpp");
   if (!SERVED_SLOTS.includes(ns)) return undefined;
-  return of(agreementOptions(doc), "x402") ?? of(mppAgreementOptions(doc), "mpp");
+  return of(agreementOptions(doc, pairings), "x402") ?? of(mppAgreementOptions(doc), "mpp");
 }
 
 /**
@@ -237,16 +243,17 @@ async function toReturn(
       const returned = { legalContext: header, charge: name, bytes, h };
       if (via === "x402") {
         const approved = { url, option: option as never, required: doc as never };
-        const agreed = await exchange(bytes, url, o.signer, o.fetch, { approved, inputs: o.approval.inputs, signal: o.signal, chosen }, "x402", binding, o.approval);
+        const paid = { agreementPairings: o.agreementPairings, approved, inputs: o.approval.inputs, signal: o.signal, chosen, charge: binding };
+        const agreed = await exchange(bytes, url, o.signer, o.fetch, paid, "x402", o.approval);
         if (!("receipt" in agreed)) return "decline" in agreed ? agreed : declined("agreement-failed", "The agreement was not paid.");
         return { agreement: agreed.receipt, ...returned };
       }
-      const given = { inputs: o.approval.inputs, signal: o.signal, chosen };
-      const offered = await exchange(bytes, url, o.signer, o.fetch, given, "mpp", binding, o.approval);
+      const given = { agreementPairings: o.agreementPairings, inputs: o.approval.inputs, signal: o.signal, chosen, charge: binding };
+      const offered = await exchange(bytes, url, o.signer, o.fetch, given, "mpp", o.approval);
       if ("decline" in offered) return offered;
       if ("receipt" in offered) return { agreement: offered.receipt, ...returned };
       if ("agreementChallenges" in offered) return { agreementChallenges: offered.agreementChallenges, ...returned };
-      const agreed = await exchange(bytes, url, o.signer, o.fetch, { ...given, approved: offered.approve }, "mpp", binding, o.approval);
+      const agreed = await exchange(bytes, url, o.signer, o.fetch, { ...given, approved: offered.approve }, "mpp", o.approval);
       if (!("receipt" in agreed)) return "decline" in agreed ? agreed : declined("agreement-failed", "The agreement was not paid.");
       return { agreement: agreed.receipt, ...returned };
     }
@@ -311,6 +318,7 @@ const OPTION_KEYS: readonly string[] = [
   "ceilings",
   "legalContext",
   "agreementSigner",
+  "agreementPairings",
   "approved",
   "signal",
   "chosen",
@@ -319,8 +327,9 @@ const OPTION_KEYS: readonly string[] = [
 /**
  * Whether `transact`'s options are an object holding `approver` (a function) and `resourceRequest` (an object), and
  * only these optional members: `inputs` (an object), `ceilings` (rule 8's form for `pairing`), `legalContext` (a
- * string), `agreementSigner` (an object with a `sign` function and a string `account`), `approved` (an object),
- * `signal` (an `AbortSignal`) and `chosen` (of `confirm`'s `chosen` form for `pairing`).
+ * string), `agreementSigner` (an object with a `sign` function and a string `account`), `agreementPairings`
+ * (`isAgreementPairings`), `approved` (an object), `signal` (an `AbortSignal`) and `chosen` (of `confirm`'s `chosen`
+ * form for `pairing`).
  */
 function optionsOk(options: unknown, pairing: string): options is TransactOptions {
   if (!isObject(options) || !Object.keys(options).every((k) => OPTION_KEYS.includes(k))) return false;
@@ -332,6 +341,7 @@ function optionsOk(options: unknown, pairing: string): options is TransactOption
   if (legalContext !== undefined && typeof legalContext !== "string") return false;
   if (approved !== undefined && !isObject(approved)) return false;
   if (signal !== undefined && !(signal instanceof AbortSignal)) return false;
+  if (options.agreementPairings !== undefined && !isAgreementPairings(options.agreementPairings)) return false;
   if (agreementSigner === undefined) return true;
   return isObject(agreementSigner) && typeof agreementSigner["sign"] === "function" && hasAccount(agreementSigner);
 }

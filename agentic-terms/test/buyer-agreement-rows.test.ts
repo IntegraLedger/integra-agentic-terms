@@ -14,7 +14,7 @@ import { exactEip3009, type Eip3009Payment, type Eip3009TypedData, type PaymentR
 import { agree, transact, type Binding, type Declined, type Fetch, type Signer, type SigningRequest } from "../src/index.js";
 import { coverageNone, vectors } from "./support.js";
 
-import { GATE } from "./support.js";
+import { AGREEING, GATE } from "./support.js";
 type Step = {
   status: number;
   paymentRequired?: string;
@@ -189,7 +189,7 @@ async function exchange(name: string, input: Input, expected: Expect, entry = "t
   type Out = Awaited<ReturnType<typeof transact>> | Awaited<ReturnType<typeof agree>>;
   const call = (more: object): Promise<Out> =>
     entry === "agree"
-      ? agree(input.atr === undefined ? A : fromHex(named(input.atr)), url, signer, fetch, { ...given, ...more })
+      ? agree(input.atr === undefined ? A : fromHex(named(input.atr)), url, signer, fetch, { ...AGREEING, ...given, ...more })
       : entry === "transact"
         ? transact(doc, binding, signer, fetch, { ...GATE, ...given, ...more })
         : Promise.reject(new Error(`${name}: no entry ${entry}`));

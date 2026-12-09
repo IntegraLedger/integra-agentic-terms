@@ -271,8 +271,8 @@ export type Approver = (toSign: ToSign) => boolean | Promise<boolean>;
 /**
  * `transact`'s options: the approval callback and the buyer's own request, required; the buyer's own chain values and
  * the floor inputs a rail's service serves; the raised ceilings; the first response's return value; the signer that
- * pays the agreement; the agreement payment the agent approved, exactly as `transact` or `agree` returned it in
- * `approve`; and a signal that ends the agreement exchange.
+ * pays the agreement and the x402 pairings it may be paid with; the agreement payment the agent approved, exactly as
+ * `transact` or `agree` returned it in `approve`; and a signal that ends the agreement exchange.
  */
 export interface TransactOptions {
   readonly approver: Approver;
@@ -281,6 +281,14 @@ export interface TransactOptions {
   readonly ceilings?: Ceilings | undefined;
   readonly legalContext?: string | undefined;
   readonly agreementSigner?: Signer | undefined;
+  /**
+   * The x402 pairings an agreement payment may be paid with, as `agree` takes them: the bindings the caller imports
+   * from the protocol package, tried in the order given. Read where the pairing paid is paid after its agreement, or
+   * the first response offers the agreement first. Absent, the gate pays no x402 agreement option: a payment after its
+   * agreement is declined `no-payable-option`, and a first response whose agreement options are x402 ones is read as
+   * one that offers no option the gate pays, `offer-unreadable` with `x402/no-payable-option`.
+   */
+  readonly agreementPairings?: readonly Binding[] | undefined;
   readonly approved?: AgreementPayment | undefined;
   readonly signal?: AbortSignal | undefined;
   /**
@@ -332,17 +340,25 @@ export interface ToReturn {
 }
 
 /**
- * `agree`'s optional members: the agreement payment the agent approved, exactly as it was returned in `approve`; the
- * buyer's own chain values; the raised ceilings, which the agreement payment's pairing is held to as `transact` holds it;
- * a signal that ends the exchange; and the charge the agreement is for, as `confirm` returned it in `chosen`, so that
- * only an agreement option its pairing's `agreementOn` admits is paid.
+ * `agree`'s options: the x402 pairings the agreement may be paid with, required; the agreement payment the agent
+ * approved, exactly as it was returned in `approve`; the buyer's own chain values; the raised ceilings, which the
+ * agreement payment's pairing is held to as `transact` holds it; a signal that ends the exchange; and the charge the
+ * agreement is for, as `confirm` returned it in `chosen`, with the binding it was chosen through, so that only an
+ * agreement option that pairing's `agreementOn` admits is paid.
  */
 export interface AgreeOptions {
+  /**
+   * The x402 pairings the agreement may be paid with: the bindings the caller imports from the protocol package, each
+   * of an x402 pairing the gate has a buyer piece for, tried in the order given. A buyer's bundle holds only these.
+   */
+  readonly agreementPairings: readonly Binding[];
   readonly approved?: AgreementPayment | undefined;
   readonly inputs?: Inputs | undefined;
   readonly ceilings?: Ceilings | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly chosen?: Chosen | undefined;
+  /** The binding `chosen` was chosen through, the pairing it names: given with `chosen`, and only with it. */
+  readonly charge?: Binding | undefined;
 }
 
 /** The next request of a pairing signed in steps. */
