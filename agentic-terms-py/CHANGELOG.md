@@ -40,6 +40,14 @@ This is a breaking release: a caller passes `agree` and `transact` the pairings 
   one attempt and ends nothing: asked again without `approved`, at any time, it signs nothing while the agreement URL
   answers `202` and returns the receipt once it answers `200`. What the gate does is unchanged.
 
+### Fixed
+
+- Every MPP binding's `bound`, and `check` through it, reads a credential whose echoed challenge carries `opaque` as the
+  object of its members, as mppx 0.6.3's `Credential.serialize` writes it, where it was declined
+  `mpp/credential-malformed`: an object of string members of at most 8 KiB as RFC 8785 text is read as the base64url of
+  that text, and any other object is `mpp/opaque-malformed`, as `@integraledger/lcp`'s `bound` reads it for the
+  TypeScript gate. The protocol package's `mpp-server-checks.json` `opaqueObject` rows hold it.
+
 ### Documentation
 
 - The upgrading guide is removed; the changelogs record each release.

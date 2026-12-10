@@ -12,7 +12,7 @@ from typing import Any, ParamSpec, TypeVar
 from .._core import AtrHash, hash_equals
 from .._keccak import keccak256
 from .._types import Advertised, Broadcaster, Refusal
-from ._codec import b64u_decode, b64u_encode, js_json, to_hex
+from ._codec import b64u_decode, b64u_encode, canonical_or_none, js_json, to_hex
 from ._evm import ZERO_ADDRESS
 from ._jose import js_length, within_depth
 from ._lcp import (
@@ -28,6 +28,7 @@ from ._lcp import (
 )
 from ._mpp_checks import (
     CARRIED_PAIRING_CHECKS,
+    MAX_DECODED,
     MAX_JSON_DEPTH,
     PAIRING_CHECKS,
     decode_object,
@@ -139,6 +140,41 @@ def is_challenge_shape(c: object) -> bool:
         if k in c and not isinstance(c[k], str):
             return False
     return True
+
+
+def opaque_members(v: object) -> dict[str, str] | None:
+    """lcp's opaqueMembers: the flat string map an opaque string decodes to, or, where a credential echoes opaque as
+    the object of its members (mppx 0.6.3's Credential.serialize), that object's members, each a string, at most 8 KiB
+    as RFC 8785 text. None for any other value."""
+    if isinstance(v, str):
+        return decode_string_map(v)
+    if not is_object(v) or not all(isinstance(x, str) for x in v.values()):
+        return None
+    text = canonical_or_none(dict(v))
+    if text is None or len(text.encode("utf-8")) > MAX_DECODED:
+        return None
+    return dict(v)
+
+
+def is_echoed_shape(c: object) -> bool:
+    """lcp's isEchoedShape: a challenge's shape, its opaque absent, a string, or an object opaque_members reads."""
+    if not is_object(c):
+        return False
+    if "opaque" not in c or isinstance(c["opaque"], str):
+        return is_challenge_shape(c)
+    return opaque_members(c["opaque"]) is not None and is_challenge_shape({k: v for k, v in c.items() if k != "opaque"})
+
+
+def as_wire(c: Mapping[str, Any]) -> Mapping[str, Any]:
+    """lcp's asWire: an echoed challenge whose opaque is an object opaque_members reads, with opaque the base64url of
+    that object's RFC 8785 form, as the Payment scheme carries it; any other challenge as given."""
+    if not is_object(c.get("opaque")):
+        return c
+    members = opaque_members(c["opaque"])
+    text = None if members is None else canonical_or_none(members)
+    if text is None:
+        return c
+    return {**c, "opaque": b64u_encode(text.encode("utf-8"))}
 
 
 @dataclass(frozen=True, slots=True)
@@ -661,25 +697,35 @@ def measuring(read: Callable[_P, _R]) -> Callable[_P, _R | Refusal]:
     return member
 
 
-def credential_of(c: object) -> Mapping[str, Any] | Refusal:
-    """A credential's shape: an echoed challenge with an id, an optional string source, and a payload object. A
-    credential that carries a refused member, the member refusals use, is mpp/credential-malformed."""
+def _shape_gate(c: object, measure: bool) -> Mapping[str, Any] | Refusal:
+    """lcp's shapeGate, in its order: the shape, where an opaque object may be any object; the string source; with
+    measure, the size; and last an opaque object that opaque_members does not read, mpp/opaque-malformed. A credential
+    that carries a refused member, the member refusals use, is mpp/credential-malformed."""
     if not is_object(c) or "refused" in c or not is_object(c.get("challenge")) or not is_object(c.get("payload")):
         return Refusal("mpp/credential-malformed")
-    if not is_challenge_shape(c["challenge"]) or not isinstance(c["challenge"].get("id"), str):
+    challenge = c["challenge"]
+    shape = {k: v for k, v in challenge.items() if k != "opaque" or not is_object(v)}
+    if not is_echoed_shape(shape) or not isinstance(challenge.get("id"), str):
         return Refusal("mpp/credential-malformed")
     if "source" in c and not isinstance(c["source"], str):
         return Refusal("mpp/credential-malformed")
-    return c
+    if measure and not _json_within(c, MAX_CREDENTIAL):
+        return Refusal("mpp/credential-malformed")
+    return c if is_echoed_shape(challenge) else Refusal("mpp/opaque-malformed")
+
+
+def credential_of(c: object) -> Mapping[str, Any] | Refusal:
+    """A credential's shape: an echoed challenge with an id (is_echoed_shape), an optional string source, and a payload
+    object. Any other value is mpp/credential-malformed, but that a credential whose only fault is an opaque object
+    that opaque_members does not read is mpp/opaque-malformed."""
+    return _shape_gate(c, False)
 
 
 def credential_shape(c: object) -> Mapping[str, Any] | Refusal:
     """The shape gate challenge_bound applies before any other check: credential_of's shape, at most 64 KiB as JSON, and
-    at most 16 arrays and objects deep. Any other value is mpp/credential-malformed."""
-    shaped = credential_of(c)
-    if isinstance(shaped, Refusal):
-        return shaped
-    return shaped if _json_within(shaped, MAX_CREDENTIAL) else Refusal("mpp/credential-malformed")
+    at most 16 arrays and objects deep. Any other value is mpp/credential-malformed, but that one whose only fault is
+    an opaque object that opaque_members does not read is mpp/opaque-malformed, as credential_of gives."""
+    return _shape_gate(c, True)
 
 
 # Who broadcasts a credential within credential_shape's gate, or the refusal of what reads it.
@@ -757,8 +803,8 @@ class Bound:
 
 
 def challenge_bound(c: object) -> Bound | Refusal:
-    """H from an echoed challenge: its id derives from H in the form its intent and method take, its opaque names H,
-    and its request decodes. A realm with no UTF-8 form is mpp/challenge-malformed."""
+    """H from an echoed challenge: its id derives from H in the form its intent and method take, its opaque, in either
+    form opaque_members reads, names H, and its request decodes. A realm with no UTF-8 form is mpp/challenge-malformed."""
     shaped = credential_shape(c)
     if isinstance(shaped, Refusal):
         return shaped
@@ -770,7 +816,7 @@ def challenge_bound(c: object) -> Bound | Refusal:
         return h
     if "opaque" not in challenge:
         return Refusal("mpp/opaque-not-this-hash")
-    present = decode_string_map(challenge["opaque"])
+    present = opaque_members(challenge["opaque"])
     if present is None:
         return Refusal("mpp/opaque-malformed")
     lc = from_lcp_string(present["legalContext"]) if "legalContext" in present else None
@@ -818,12 +864,12 @@ def echoed_of(challenge: Mapping[str, Any], request: dict[str, Any]) -> EchoedCh
 
 def held_for(c: object, pairing: str) -> tuple[Bound, Checked] | Refusal:
     """challenge_bound's checks, then the challenge's intent and method, which must be pairing's, and the challenge
-    held to pairing's filter (checked_for), whose refusal it gives."""
+    held to pairing's filter (checked_for), whose refusal it gives, each read in wire form (as_wire)."""
     b = challenge_bound(c)
     if isinstance(b, Refusal):
         return b
     assert is_object(c)
-    challenge = c["challenge"]
+    challenge = as_wire(c["challenge"])
     _, intent, method = pairing.split("/")[:3]
     if challenge["intent"] != intent or challenge["method"] != method:
         return Refusal("mpp/not-this-pairing")
@@ -835,12 +881,13 @@ def held_for(c: object, pairing: str) -> tuple[Bound, Checked] | Refusal:
 
 def echoed_for(c: object, pairing: str) -> Echoed | Refusal:
     """The echoed challenge of a credential for pairing: H from challenge_bound, the challenge's intent and method,
-    which must be pairing's, and the challenge held to pairing's filter (checked_for), whose refusal it gives."""
+    which must be pairing's, and the challenge held to pairing's filter (checked_for), whose refusal it gives. The
+    challenge is held in wire form (as_wire)."""
     held = held_for(c, pairing)
     if isinstance(held, Refusal):
         return held
     assert is_object(c)
-    echoed = echoed_of(c["challenge"], held[0].request)
+    echoed = echoed_of(as_wire(c["challenge"]), held[0].request)
     if isinstance(echoed, Refusal):
         return echoed
     return Echoed(held[0].h, echoed, c["payload"])

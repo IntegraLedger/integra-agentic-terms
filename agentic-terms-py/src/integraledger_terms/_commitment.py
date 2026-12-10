@@ -9,17 +9,16 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ._types import Refusal
-from .bindings._codec import b64u_encode, canonical_or_none
+from .bindings._codec import canonical_or_none
 from .bindings._jose import js_length
 from .bindings._lcp import is_object
-from .bindings._mpp import challenge_id_h, is_challenge_shape, same_bytes
-from .bindings._mpp_checks import decode_object, decode_string_map
+from .bindings._mpp import as_wire, challenge_id_h, is_challenge_shape, is_echoed_shape, opaque_members, same_bytes
+from .bindings._mpp_checks import decode_object
 
 # lcp's MAX_REQUEST_BYTES: a body, the RFC 8785 form of a tool call's arguments, and a named header field's value, its
 # lines joined, each at most this many bytes.
 MAX_REQUEST_BYTES = 1_048_576
 MAX_TARGET = 8192
-MAX_DECODED = 8192
 
 # RFC 9110 section 5.6.2: a token, 1*tchar, as a method (section 9.1) and a field name (section 5.1) are.
 _TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
@@ -248,44 +247,16 @@ def _as_issued(c: Mapping[str, Any], request: Mapping[str, Any]) -> Mapping[str,
     return _without(request, path)
 
 
-def _opaque_members(v: object) -> dict[str, str] | None:
-    """lcp's opaqueMembers: the flat string map an opaque string decodes to, or an object of string members whose RFC
-    8785 form is at most 8 KiB, as a credential may echo it."""
-    if isinstance(v, str):
-        return decode_string_map(v)
-    if not is_object(v) or not all(isinstance(x, str) for x in v.values()):
-        return None
-    text = canonical_or_none(dict(v))
-    if text is None or len(text.encode("utf-8")) > MAX_DECODED:
-        return None
-    return dict(v)
-
-
-def _is_echoed_shape(c: object) -> bool:
-    """lcp's isEchoedShape: a challenge's shape, its opaque absent, a string, or an object _opaque_members reads."""
-    if not is_object(c):
-        return False
-    opaque = c.get("opaque")
-    if opaque is None and "opaque" not in c or isinstance(opaque, str):
-        return is_challenge_shape(c)
-    return _opaque_members(opaque) is not None and is_challenge_shape({k: v for k, v in c.items() if k != "opaque"})
-
-
 def issued_form(given: object) -> str | None:
     """The RFC 8785 text lcp's issuedDigest hashes for an MPP challenge: realm, method and intent; request decoded as the
     seller issued it, written after H removed for the pairings whose seller writes it (a NEAR Intents charge's quote and
     expires); expires, digest and header; and opaque without the LCP members, omitted when that leaves it empty. A value
     that does not decode is its string. None where the challenge is not of an echoed challenge's shape or the members are
     not JSON."""
-    if not _is_echoed_shape(given):
+    if not is_echoed_shape(given):
         return None
     assert is_object(given)
-    c: dict[str, Any] = dict(given)
-    if is_object(c.get("opaque")):
-        members = _opaque_members(c["opaque"])
-        text = None if members is None else canonical_or_none(members)
-        if text is not None:
-            c["opaque"] = b64u_encode(text.encode("utf-8"))
+    c: dict[str, Any] = dict(as_wire(given))
     key = (c["intent"], c["method"])
     # unplacedChallenge reads only a challenge of the wire's shape, its opaque a string.
     nearintents = key == ("charge", "nearintents") and is_challenge_shape(c)
@@ -303,7 +274,7 @@ def issued_form(given: object) -> str | None:
         if k in c and not (k == "expires" and nearintents):
             out[k] = c[k]
     if "opaque" in c:
-        members = _opaque_members(c["opaque"])
+        members = opaque_members(c["opaque"])
         if members is None:
             out["opaque"] = c["opaque"]
         else:
