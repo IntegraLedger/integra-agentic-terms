@@ -2,9 +2,8 @@
 
 Every notable change to `@integraledger/terms-mcp`, which is released with `@integraledger/terms` under the same
 version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The package is at 0.x: a minor
-release may change the tools, their arguments and their results, so pin the exact version. A change a caller must make
-is marked **Breaking**; [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md)
-shows each call before and after.
+release may change the tools, their arguments and their results, so pin the exact version. A change to the tools, their
+arguments or their results is marked **Breaking**.
 
 ## [Unreleased]
 

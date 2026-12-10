@@ -79,8 +79,8 @@ pairings it serves.
 
 The [documentation](./docs) goes further: [concepts](./docs/concepts.md), a
 [getting-started walk-through](./docs/getting-started.md), a guide for each flow, the
-[security model](./docs/security-model.md), [upgrading from 0.4.x](./docs/upgrading.md) and the full reference,
-including [every pairing](./docs/reference/pairings.md) and [every decline code](./docs/reference/declines.md). It is also
+[security model](./docs/security-model.md) and the full reference, including
+[every pairing](./docs/reference/pairings.md) and [every decline code](./docs/reference/declines.md). It is also
 published at [agenticterms.integraledger.com](https://agenticterms.integraledger.com).
 
 ## Building and testing

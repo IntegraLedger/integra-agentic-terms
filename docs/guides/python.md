@@ -119,15 +119,9 @@ uv run --locked --python 3.14 pytest -q
 uv run --locked --python 3.14 mypy --strict src tests
 ```
 
-## Versions and upgrading
+## Versions
 
 `integraledger-terms` is at 0.x: a minor release may change the public API. Pin the exact version, as the install line
-above does. 0.6.x builds and reads the forms of `@integraledger/lcp` 0.7.0 (0.5.0 and 0.5.1: 0.6.0; 0.5.2: 0.6.2; 0.5.3: 0.6.3) and needs
-Python `>=3.11`.
-
-From 0.4.x, `confirm` takes `resource_request=` (required) and `inputs=` as keywords, and `transact` requires
-`approver=` and `resource_request=`: a 0.4.x call raises `TypeError`. `transact` may also return `ToReturn` and
-`AgreementChallenges`, `Next` carries `summary`, every payment `transact`, `confirm` or `finish` builds is held to its
-pairing's ceiling, 600 seconds unless `ceilings` raises it, and `DeclineCode` has eight new codes. The package's
-[CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-py/CHANGELOG.md) lists every
-change.
+above does. 0.6.x builds and reads the forms of `@integraledger/lcp` 0.7.0 and needs Python `>=3.11`. The package's
+[CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-py/CHANGELOG.md) records each
+release.

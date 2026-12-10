@@ -869,16 +869,13 @@ file (the request it builds and the payment it completes). The gate's own checks
 `profiles/buyer-gate.md`. This package's tests run every one, and the Python gate runs the same files, so both
 languages compute the same hashes, build the same requests and give the same declines.
 
-## Versioning and upgrading
+## Versioning
 
 The packages are at 0.x: a minor release may change the public API, so pin the exact version, as the install line does.
-0.6.x takes `@integraledger/lcp` `~0.7.0` as its peer (0.5.3 took `~0.6.3`, 0.5.2 `~0.6.2`, 0.5.0 and 0.5.1 `~0.6.0`, 0.4.x `~0.5.1`) and Node.js `>=24.22.1` (0.4.x `>=24`).
-Security fixes are released for the latest version only. 0.5.0 changed every call from 0.4.x: `transact` requires
-`approver` and `resourceRequest`, `confirm` takes `{ resourceRequest, inputs?, ceilings? }` in place of `inputs`, and
-every signed payment is held to a 600-second ceiling unless you raise it. The
-[changelog](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms/CHANGELOG.md) lists every
-change, and [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md) each call to
-change, before and after.
+0.6.x takes `@integraledger/lcp` `~0.7.0` as its peer and Node.js `>=24.22.1`. Security fixes are released for the
+latest version only. The
+[changelog](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms/CHANGELOG.md) records each
+release.
 
 ## Requirements
 

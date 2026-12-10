@@ -2,9 +2,7 @@
 
 Every notable change to `@integraledger/terms`, and to `@integraledger/terms-mcp` and `integraledger-terms`, which are
 released with it under the same version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-The packages are at 0.x: a minor release may change the public API. A change a caller must make is marked
-**Breaking**; [Upgrading](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/upgrading.md) shows each
-call before and after.
+The packages are at 0.x: a minor release may change the public API. A change to the public API is marked **Breaking**.
 
 ## [Unreleased]
 
@@ -62,7 +60,7 @@ This is a breaking release: a caller passes `agree` and `transact` the pairings 
 ### Changed
 
 - **Breaking:** the peer dependency `@integraledger/lcp` is `~0.7.0`, 0.7.0 or a later 0.7.x release; the package is
-  built and tested against 0.7.0. Install `@integraledger/lcp@0.7.0` beside it.
+  built and tested against 0.7.0.
 - `within` signs with no approver only a voucher of the held channel: a build of one request of the form the pairing's
   in-channel build writes for a voucher, naming the held channel, which the profile `buyer-gate.md` (rule 13) lists by
   pairing. Every other build is shown first, on the x402 channels as on the MPP sessions: the approver is asked once,

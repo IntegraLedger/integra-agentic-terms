@@ -259,15 +259,10 @@ drops from a tool's `inputs` every floor input the gate's `FLOOR_INPUTS` names: 
 
 The [tools reference](../reference/mcp.md) lists every tool's arguments, results and annotations.
 
-## Versions and upgrading
+## Versions
 
 `@integraledger/terms-mcp` is at 0.x: a minor release may change the tools, their arguments and their results. Pin the
 exact version, as the configuration above does. 0.6.x takes `@integraledger/terms` of the same version and the peer
-`@integraledger/lcp` `~0.7.0` (0.5.0 and 0.5.1: `~0.6.0`; 0.5.2: `~0.6.2`; 0.5.3: `~0.6.3`), and needs Node.js `>=24.22.1`.
-
-From 0.4.x, `atr_confirm` and `atr_transact` require `resourceRequest`; `atr_transact` returns `approve`,
-`{ agreement?, signings }`, before each signing and takes it back as `approved` (in 0.4.x both were the agreement
-payment alone); a payment `atr_confirm`, `atr_finish`, `atr_transact` or `atr_agree` builds is held to its pairing's
-ceiling, 600 seconds unless the host raises it; and the tools return the gate's new decline codes. The package's
-[CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-mcp/CHANGELOG.md) lists every
-change.
+`@integraledger/lcp` `~0.7.0`, and needs Node.js `>=24.22.1`. The package's
+[CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-mcp/CHANGELOG.md) records
+each release.

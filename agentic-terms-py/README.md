@@ -938,29 +938,12 @@ places it in a checkout, so they run from a checkout after `pnpm install`, not f
 - `httpx` (`>=0.28.1,<0.29`) and `cryptography` (`==50.0.2`, an exact pin), installed with the package.
 - A signer for the pairings you pay.
 
-## Versions and upgrading
+## Versions
 
 This package is at 0.x: a minor release may change the public API. Pin the exact version, as the install line above
-does. 0.6.x builds and reads the forms of `@integraledger/lcp` 0.7.0 (0.5.0 and 0.5.1: 0.6.0; 0.5.2: 0.6.2; 0.5.3: 0.6.3), whose vectors
-its tests run, and needs Python `>=3.11`.
-
-From 0.4.x, a caller changes this:
-
-- `confirm` takes `resource_request=` (required) and `inputs=` as keywords:
-  `confirm(doc, binding, account, fetch, *, resource_request, inputs=None, ceilings=None)`. A 0.4.x call that passes
-  `inputs` fifth, or no `resource_request`, raises `TypeError`.
-- `transact` requires `approver=` and `resource_request=`, and may return `ToReturn` and `AgreementChallenges` as well
-  as `Transacted`, `ToApprove` and `Declined`. `agree` may return `AgreementChallenges`.
-- `Next` is `Next(next, summary, h)`, and `Confirmed` carries `summary`.
-- A payment `transact`, `confirm` or `finish` builds is held to its pairing's ceiling, 600 seconds unless `ceilings`
-  raises it: one payable longer is declined `past-ceiling`, and a form that signs no end `no-end`. The two Gateway
-  rails need their floor inputs (`FLOOR_INPUTS`), else `floor-missing`.
-- `DeclineCode` has eight new codes: `not-approved`, `atr-malformed`, `option-not-in-atr`, `request-mismatch`,
-  `summary-missing`, `past-ceiling`, `no-end` and `floor-missing`.
-- Some binding constants were removed, with their pairings, and others added.
-
-The [CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-py/CHANGELOG.md) lists
-every change.
+does. 0.6.x builds and reads the forms of `@integraledger/lcp` 0.7.0, whose vectors its tests run, and needs Python
+`>=3.11`. The [CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-py/CHANGELOG.md)
+records each release.
 
 ## Contributing
 

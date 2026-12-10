@@ -560,29 +560,13 @@ expect the gate's own results.
 - An MCP client that speaks stdio.
 - To call `createBuyerServer` in your own code: `@integraledger/lcp` `~0.7.0` beside it, a peer dependency.
 
-## Versions and upgrading
+## Versions
 
 This package is at 0.x: a minor release may change the tools, their arguments and their results. Pin the exact version,
 as the configuration above does. 0.6.x takes `@integraledger/terms` of the same version and the peer
-`@integraledger/lcp` `~0.7.0` (0.5.0 and 0.5.1: `~0.6.0`; 0.5.2: `~0.6.2`; 0.5.3: `~0.6.3`), and needs Node.js `>=24.22.1`.
-
-From 0.4.x, an agent or a host changes this:
-
-- `atr_confirm` and `atr_transact` require `resourceRequest`, the request the 402 answered. A call without it fails
-  the input schema.
-- `atr_transact` returns `approve`, `{ agreement?, signings }`, before each signing, and signs it only when called
-  again with `approved` set to that `approve`, unchanged. In 0.4.x, `approve` and `approved` were the agreement payment
-  alone; such an `approved` now fails the input schema.
-- A payment `atr_confirm`, `atr_finish`, `atr_transact` or `atr_agree` builds is held to its pairing's ceiling, 600
-  seconds unless the host raises it with `ceilings`: one payable longer is declined `past-ceiling`, and a form that signs no end
-  `no-end`. `x402/exact/eip155/gateway-batched` is paid only with the host's `floors` (`floor-missing`).
-- `request` and `next` come with `summary`, and the tools return the gate's new decline codes: `not-approved`,
-  `atr-malformed`, `option-not-in-atr`, `request-mismatch`, `summary-missing`, `past-ceiling`, `no-end` and
-  `floor-missing`.
-- Some pairings were retired and others added.
-
-The [CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-mcp/CHANGELOG.md) lists
-every change.
+`@integraledger/lcp` `~0.7.0`, and needs Node.js `>=24.22.1`. The
+[CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-mcp/CHANGELOG.md) records
+each release.
 
 ## Contributing
 

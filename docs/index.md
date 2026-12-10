@@ -48,7 +48,6 @@ the same payments.
 - [MCP server](./guides/mcp.md): give an agent the gate as tools.
 - [Pairings](./reference/pairings.md): every protocol and rail the gate pays, and what each payment proves.
 - [Security model](./security-model.md): what the gate defends against, what it trusts, and what it leaves to you.
-- [Upgrading](./upgrading.md): what 0.x means, and each call to change from 0.4.x.
 
 ## For AI agents
 
