@@ -6,7 +6,7 @@
  * anything is signed: the first call returns it in `approve`, and a second call with that payment as `approved` pays it
  * and then the resource.
  */
-import { fromLegalContextHeader, servesOf, toLegalContextHeader, type LegalContextReturn } from "@integraledger/lcp";
+import { fromLegalContextHeader, servesOf, toLegalContextHeader, type LegalContextReturn } from "@integraledger/lcp/legal-context-return";
 import { hash, hashEquals, isHttpsLink, isOtherSchemeLink, type AtrHash } from "@integraledger/lcp/core";
 import { pairingsOf, type MppChallenge } from "@integraledger/lcp/mpp";
 import { agreementOptions, exchange, isAgreementPairings, mppAgreementOptions } from "./agreement.js";

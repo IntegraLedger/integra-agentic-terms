@@ -4,7 +4,7 @@ The buyer gate for agents that pay, in Python: before your wallet signs anything
 serves hashes to the value the payment will carry, and builds the payment with that hash.
 
 ```sh
-pip install integraledger-terms==0.6.0
+pip install integraledger-terms==0.7.0
 ```
 
 ## What it is
@@ -63,7 +63,7 @@ the profile
 ## Install
 
 ```sh
-pip install integraledger-terms==0.6.0
+pip install integraledger-terms==0.7.0
 ```
 
 Python `>=3.11`. The package depends on `httpx` (`>=0.28.1,<0.29`) and `cryptography` (`==50.0.2`, an exact pin:
@@ -941,7 +941,7 @@ places it in a checkout, so they run from a checkout after `pnpm install`, not f
 ## Versions
 
 This package is at 0.x: a minor release may change the public API. Pin the exact version, as the install line above
-does. 0.6.x builds and reads the forms of `@integraledger/lcp` 0.7.0, whose vectors its tests run, and needs Python
+does. 0.7.x builds and reads the forms of `@integraledger/lcp` 0.8.0, whose vectors its tests run, and needs Python
 `>=3.11`. The [CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-py/CHANGELOG.md)
 records each release.
 

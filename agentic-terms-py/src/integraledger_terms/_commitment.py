@@ -262,12 +262,13 @@ def _opaque_members(v: object) -> dict[str, str] | None:
 
 
 def _is_echoed_shape(c: object) -> bool:
+    """lcp's isEchoedShape: a challenge's shape, its opaque absent, a string, or an object _opaque_members reads."""
     if not is_object(c):
         return False
     opaque = c.get("opaque")
     if opaque is None and "opaque" not in c or isinstance(opaque, str):
         return is_challenge_shape(c)
-    return is_object(opaque) and is_challenge_shape({k: v for k, v in c.items() if k != "opaque"})
+    return _opaque_members(opaque) is not None and is_challenge_shape({k: v for k, v in c.items() if k != "opaque"})
 
 
 def issued_form(given: object) -> str | None:

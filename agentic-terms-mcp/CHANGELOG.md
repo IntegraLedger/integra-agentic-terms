@@ -2,12 +2,13 @@
 
 Every notable change to `@integraledger/terms-mcp`, which is released with `@integraledger/terms` under the same
 version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The package is at 0.x: a minor
-release may change the tools, their arguments and their results, so pin the exact version. A change to the tools, their
-arguments or their results is marked **Breaking**.
+release may change the tools, their arguments and their results, so pin the exact version. A change that breaks a caller
+is marked **Breaking**.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-10
 
-This is a breaking release: the package no longer exports `BINDINGS`, marked **Breaking** below.
+This is a breaking release: the peer `@integraledger/lcp` is `~0.8.0`, and the package does not export `BINDINGS`, each
+marked **Breaking** below.
 
 ### Added
 
@@ -18,11 +19,17 @@ This is a breaking release: the package no longer exports `BINDINGS`, marked **B
 
 ### Changed
 
-- **Breaking:** the package no longer exports `BINDINGS`. Its tools still take every pairing of `@integraledger/lcp` by
-  id, and pay an agreement with its x402 pairings, which the server hands the gate as `agreementPairings`. Import
-  `BINDINGS` from `@integraledger/lcp` where you need the registry.
-- The server imports from `@integraledger/lcp`'s root only `BINDINGS` and `LEGAL_CONTEXT_META`, which 0.7.0 exports
-  there alone, and `hashEquals` and the type `Json` from `@integraledger/lcp/core`.
+- **Breaking:** the peer dependency `@integraledger/lcp` is `~0.8.0`, 0.8.0 or a later 0.8.x release, for a caller of
+  `createBuyerServer`; the package is built and tested against 0.8.0.
+- **Breaking:** the package does not export `BINDINGS`. Its tools take every pairing of `@integraledger/lcp` by id, and
+  pay an agreement with its x402 pairings, which the server hands the gate as `agreementPairings`.
+- The server imports from `@integraledger/lcp`'s root only `BINDINGS`, which the root alone exports. It takes
+  `LEGAL_CONTEXT_META` from `@integraledger/lcp/legal-context-return`, and `canonicalJson`, `fromBase64`, `hash`,
+  `hashEquals`, `toBase64` and the type `Json` from `@integraledger/lcp/core`.
+
+### Documentation
+
+- The upgrading guide is removed; the changelogs record each release.
 
 ## [0.6.0] - 2026-12-05
 

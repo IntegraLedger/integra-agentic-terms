@@ -15,7 +15,7 @@
  * without the approved payment, the gate reads from the agreement URL whether the payment is recorded, and signs
  * nothing.
  */
-import { servesOf } from "@integraledger/lcp";
+import { servesOf } from "@integraledger/lcp/legal-context-return";
 import {
   canonicalJson,
   fromBase64,

@@ -2,12 +2,12 @@
 
 Every notable change to `@integraledger/terms`, and to `@integraledger/terms-mcp` and `integraledger-terms`, which are
 released with it under the same version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-The packages are at 0.x: a minor release may change the public API. A change to the public API is marked **Breaking**.
+The packages are at 0.x: a minor release may change the public API. A change that breaks a caller is marked **Breaking**.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-10
 
-This is a breaking release: a caller passes `agree` and `transact` the pairings an agreement may be paid with, and
-`Chosen.choice` is narrower. Each change a caller must make is marked **Breaking** below.
+This is a breaking release: the peer `@integraledger/lcp` is `~0.8.0`, a caller passes `agree` and `transact` the
+pairings an agreement may be paid with, and `Chosen.choice` is narrower. Each is marked **Breaking** below.
 
 ### Added
 
@@ -24,6 +24,8 @@ This is a breaking release: a caller passes `agree` and `transact` the pairings 
 
 ### Changed
 
+- **Breaking:** the peer dependency `@integraledger/lcp` is `~0.8.0`, 0.8.0 or a later 0.8.x release; the package is
+  built and tested against 0.8.0, and its tests run that release's vectors.
 - **Breaking:** `agree` and `transact` take the pairings an agreement payment may be paid with from the caller, and read
   no registry of every pairing, so a buyer's bundle holds only the pairings it pays. `agree`'s `options` is required
   and holds `agreementPairings`, the x402 pairings the agreement may be paid with: bindings the caller imports from the
@@ -31,22 +33,27 @@ This is a breaking release: a caller passes `agree` and `transact` the pairings 
   With `chosen` it holds `charge`, the binding `chosen` was chosen through. `transact`'s options take
   `agreementPairings` too, read where the pairing paid is paid after its agreement or the first response offers the
   agreement first; without it no x402 agreement option is paid: a payment after its agreement is declined
-  `no-payable-option`, and a first response offering x402 agreement options `offer-unreadable`.
-  Before, both read `@integraledger/lcp`'s `BINDINGS`, every pairing, in its order, and `agree` found `chosen`'s
-  pairing there, so a bundle of the package held every pairing and the optional peers they load. An `agreementPairings`
-  that is not such a list, or `chosen` and `charge` not given together for one pairing, is declined
+  `no-payable-option`, and a first response offering x402 agreement options `offer-unreadable`. An
+  `agreementPairings` that is not such a list, or `chosen` and `charge` not given together for one pairing, is declined
   `no-payable-option` with `<namespace>/input-malformed` before any fetch.
 - **Breaking:** `Chosen.choice` is typed `{ readonly [member: string]: Json }`, the JSON object every pairing's choice
   is, its members named by the pairing: an x402 pairing's `accepted` and `required`, an MPP pairing's `challenge`, a
-  protocol group's offer, and the values the build takes beside them (was `Json`). Code that reads it needs no check
-  that it is an object. Code that writes a `Chosen` gives `choice` an object, which `finish` and `transact` already
-  required of a `chosen` passed back.
-- The package imports from `@integraledger/lcp`'s root only what 0.7.0 exports there alone: `servesOf`,
-  `fromLegalContextHeader`, `toLegalContextHeader`, `MAX_JSON_DEPTH`, and the types `Act`, `Binding`, `Presented` and
-  `LegalContextReturn`. It imports every other name from `@integraledger/lcp/core`, the entry point that exports it.
+  protocol group's offer, and the values the build takes beside them (was `Json`). `finish` and `transact` take back
+  only a `chosen` whose `choice` is such an object.
+- The package imports nothing from `@integraledger/lcp`'s root. It takes `servesOf`, `fromLegalContextHeader`,
+  `toLegalContextHeader` and the type `LegalContextReturn` from `@integraledger/lcp/legal-context-return`,
+  `MAX_JSON_DEPTH` from `@integraledger/lcp/bounds` and the types `Act`, `Binding` and `Presented` from
+  `@integraledger/lcp/registry`, entry points that import no pairing, and every other name from the entry point that
+  exports it, `@integraledger/lcp/core` among them.
 - `agree` states that the bound on the agreement exchange, the paid option's `maxTimeoutSeconds` plus 180 seconds, is
   one attempt and ends nothing: asked again without `approved`, at any time, it signs nothing while the agreement URL
   answers `202` and returns the receipt once it answers `200`. What the gate does is unchanged.
+
+### Documentation
+
+- The pairing tables are generated from `@integraledger/lcp` 0.8.0's registry: `x402/exact/near` and
+  `x402/exact/polkadot/lcp-assets-remark` state what their payments prove as 0.8.0 reads them.
+- The upgrading guide is removed; the changelogs record each release.
 
 ## [0.6.0] - 2026-12-05
 

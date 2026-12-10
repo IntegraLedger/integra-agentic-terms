@@ -4,7 +4,7 @@ The buyer gate for agents that pay: before your wallet signs anything, it confir
 hashes to the value the payment will carry, and builds the payment with that hash.
 
 ```sh
-npm install @integraledger/terms@0.6.0 @integraledger/lcp@0.7.0
+npm install @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0
 ```
 
 ## What it is
@@ -61,11 +61,11 @@ Python gate alike, by the profile [`profiles/buyer-gate.md`](./profiles/buyer-ga
 ## Install
 
 ```sh
-npm install @integraledger/terms@0.6.0 @integraledger/lcp@0.7.0
+npm install @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0
 ```
 
 - Node.js `>=24.22.1`. ESM only.
-- `@integraledger/lcp` is a peer dependency of this package (`~0.7.0`, 0.7.0 or a later 0.7.x release): install it beside it, so
+- `@integraledger/lcp` is a peer dependency of this package (`~0.8.0`, 0.8.0 or a later 0.8.x release): install it beside it, so
   your application and the gate share one copy, and import from it the bindings you pass in.
 - Chain libraries are optional peers of `@integraledger/lcp`: `@mysten/sui`, `@solana/kit`, `@stellar/stellar-sdk`,
   `@ton/core`, `algosdk`, `borsh` and `ripple-binary-codec`, at the versions `@integraledger/lcp` names. Install the
@@ -872,7 +872,7 @@ languages compute the same hashes, build the same requests and give the same dec
 ## Versioning
 
 The packages are at 0.x: a minor release may change the public API, so pin the exact version, as the install line does.
-0.6.x takes `@integraledger/lcp` `~0.7.0` as its peer and Node.js `>=24.22.1`. Security fixes are released for the
+0.7.x takes `@integraledger/lcp` `~0.8.0` as its peer and Node.js `>=24.22.1`. Security fixes are released for the
 latest version only. The
 [changelog](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms/CHANGELOG.md) records each
 release.

@@ -3,7 +3,7 @@
  * bytes (rule 5), the option chosen against the binding slot (rule 6), the buyer's request against the slot's request
  * commitment (rule 7), the ceiling and the served floor (rules 8 and 9), and the approval of each signing (rule 11).
  */
-import { MAX_JSON_DEPTH } from "@integraledger/lcp";
+import { MAX_JSON_DEPTH } from "@integraledger/lcp/bounds";
 import { canonicalJson } from "@integraledger/lcp/core";
 import { issuedDigest as mppIssuedDigest, type MppChallenge } from "@integraledger/lcp/mpp";
 import { requestCommitment, toolCallCommitment, type HttpRequest, type ToolCall } from "@integraledger/lcp/x402";

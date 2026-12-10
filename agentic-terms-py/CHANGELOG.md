@@ -2,9 +2,9 @@
 
 Every notable change to `integraledger-terms`, which is released with `@integraledger/terms` under the same version. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The package is at 0.x: a minor release may
-change the public API, so pin the exact version. A change to the public API is marked **Breaking**.
+change the public API, so pin the exact version. A change that breaks a caller is marked **Breaking**.
 
-## [Unreleased]
+## [0.7.0] - 2026-12-10
 
 This is a breaking release: a caller passes `agree` and `transact` the pairings an agreement may be paid with, marked
 **Breaking** below.
@@ -24,19 +24,25 @@ This is a breaking release: a caller passes `agree` and `transact` the pairings 
 
 ### Changed
 
+- The package builds and reads the forms of `@integraledger/lcp` 0.8.0, and runs that release's vectors. The comparison
+  of an MPP challenge with the ATR's `mpp` slot reads a member whose `opaque` is an object only where that object is a
+  map of strings of at most 8 KiB, as 0.8.0's `issuedDigest` does.
 - **Breaking:** `agree` and `transact` take the pairings an agreement payment may be paid with from the caller, and read
   no registry of the package's pairings, as the TypeScript gate does. `agree` takes the keyword `agreement_pairings`,
   required: a list or a tuple of this package's x402 bindings, such as `X402_EXACT_EIP155_EIP3009`, tried in the order
   given; with `chosen` it takes `charge`, the binding `chosen` was chosen through. `transact` takes
   `agreement_pairings=`, read where the pairing paid is paid after its agreement or the first response offers the
   agreement first; without it no x402 agreement option is paid: a payment after its agreement is declined
-  `no-payable-option`, and a first response offering x402 agreement options `offer-unreadable`. Before, both read the
-  package's own x402 bindings in its order, and `agree` found `chosen`'s binding among the package's. An
+  `no-payable-option`, and a first response offering x402 agreement options `offer-unreadable`. An
   `agreement_pairings` that is not such a list, or `chosen` and `charge` not given together for one pairing, is
   declined `no-payable-option` with `<namespace>/input-malformed` before any fetch.
 - `agree` states that the bound on the agreement exchange, the paid option's `maxTimeoutSeconds` plus 180 seconds, is
   one attempt and ends nothing: asked again without `approved`, at any time, it signs nothing while the agreement URL
   answers `202` and returns the receipt once it answers `200`. What the gate does is unchanged.
+
+### Documentation
+
+- The upgrading guide is removed; the changelogs record each release.
 
 ## [0.6.0] - 2026-12-05
 

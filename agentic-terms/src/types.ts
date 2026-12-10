@@ -1,4 +1,4 @@
-import type { Act, Binding as LcpBinding, Presented as LcpPresented } from "@integraledger/lcp";
+import type { Act, Binding as LcpBinding, Presented as LcpPresented } from "@integraledger/lcp/registry";
 import type { AtrHash, Json, Refusal } from "@integraledger/lcp/core";
 import type { AptosUnsigned } from "@integraledger/lcp/aptos";
 import type { AvmUnsigned } from "@integraledger/lcp/avm";

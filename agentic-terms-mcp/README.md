@@ -4,7 +4,7 @@ The buyer gate as Model Context Protocol tools, with a skill that teaches an age
 it pays.
 
 ```sh
-npx -y @integraledger/terms-mcp@0.6.0
+npx -y @integraledger/terms-mcp@0.7.0
 ```
 
 ## What it is
@@ -54,7 +54,7 @@ Add the server to your MCP client. Most clients take a configuration like this:
   "mcpServers": {
     "terms": {
       "command": "npx",
-      "args": ["-y", "@integraledger/terms-mcp@0.6.0"]
+      "args": ["-y", "@integraledger/terms-mcp@0.7.0"]
     }
   }
 }
@@ -67,7 +67,7 @@ Then give your agent the skill. The package ships it at
 Claude Code, `.claude/skills/`), or paste the file into your agent's instructions:
 
 ```sh
-npm install @integraledger/terms-mcp@0.6.0
+npm install @integraledger/terms-mcp@0.7.0
 cp -r node_modules/@integraledger/terms-mcp/skills/confirming-the-atr-hash-before-paying .claude/skills/
 ```
 
@@ -92,10 +92,10 @@ To call `createBuyerServer` in your own code, as the [Quickstart](#quickstart) a
 [Serving with your own signer](#serving-with-your-own-signer) do, install the packages their samples import:
 
 ```sh
-npm install @integraledger/terms-mcp@0.6.0 @integraledger/terms@0.6.0 @integraledger/lcp@0.7.0 @modelcontextprotocol/server@2.3.1
+npm install @integraledger/terms-mcp@0.7.0 @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0 @modelcontextprotocol/server@2.3.1
 ```
 
-`@integraledger/lcp` is a peer dependency (`~0.7.0`). `createBuyerServer` returns an `McpServer` of
+`@integraledger/lcp` is a peer dependency (`~0.8.0`). `createBuyerServer` returns an `McpServer` of
 `@modelcontextprotocol/server` 2.3.1, the version this package depends on: serve it with that version's `serveStdio`.
 
 ## Quickstart
@@ -558,13 +558,13 @@ expect the gate's own results.
 
 - Node.js `>=24.22.1`.
 - An MCP client that speaks stdio.
-- To call `createBuyerServer` in your own code: `@integraledger/lcp` `~0.7.0` beside it, a peer dependency.
+- To call `createBuyerServer` in your own code: `@integraledger/lcp` `~0.8.0` beside it, a peer dependency.
 
 ## Versions
 
 This package is at 0.x: a minor release may change the tools, their arguments and their results. Pin the exact version,
-as the configuration above does. 0.6.x takes `@integraledger/terms` of the same version and the peer
-`@integraledger/lcp` `~0.7.0`, and needs Node.js `>=24.22.1`. The
+as the configuration above does. 0.7.x takes `@integraledger/terms` of the same version and the peer
+`@integraledger/lcp` `~0.8.0`, and needs Node.js `>=24.22.1`. The
 [CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-mcp/CHANGELOG.md) records
 each release.
 

@@ -5,7 +5,7 @@
  * completed payment, or, for a pairing at coverage `none`, whose proof is the agreement payment, completes it without
  * that reading. `check` confirms a payment held later against kept bytes, as the act it was paid as.
  */
-import type { Act } from "@integraledger/lcp";
+import type { Act } from "@integraledger/lcp/registry";
 import {
   hash,
   hashEquals,
