@@ -12,3 +12,6 @@ minimumReleaseAgeExclude:
 permissions:
   esbuild: {build: false}
   secp256k1: {build: false}
+
+overrides:
+  "ws@>=8.0.0 <8.23.0": 8.23.1  # GHSA-58qx-3vcg-4xpx, -96hv-2xvq-fx4p, -37g9-w4hg-h9qr; viem 2.57.4 pins ws 8.21.0, and the Solana and XRPL ranges took 8.21.3
