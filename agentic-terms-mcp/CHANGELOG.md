@@ -5,6 +5,24 @@ version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
 release may change the tools, their arguments and their results, so pin the exact version. A change that breaks a caller
 is marked **Breaking**.
 
+## [0.8.0] - 2026-12-11
+
+This is a breaking release: the peer `@integraledger/lcp` is `~0.9.0`, and a Polkadot payment needs the host's
+`floors`, each marked **Breaking** below.
+
+### Added
+
+- The tools pay `x402/exact/eip155/tempo-settlement`, x402's `exact` scheme settled by Tempo's facilitator.
+- `atr_confirm` declines `agreement-failed`, and gives no request for, an offer whose `legalContextAgreement` states
+  another transaction than the `receipt` it is given; `atr_transact` declines it before signing.
+
+### Changed
+
+- **Breaking:** the peer dependency `@integraledger/lcp` is `~0.9.0`, 0.9.0 or a later 0.9.x release, for a caller of
+  `createBuyerServer`; the package is built and tested against 0.9.0.
+- **Breaking:** `x402/exact/polkadot/lcp-assets-remark` is paid only where the host's `floors` answers `runtime`, the
+  value the protocol package's `polkadotRuntime` read for the network, which no JSON a tool carries can stand for.
+
 ## [0.7.0] - 2026-12-10
 
 This is a breaking release: the peer `@integraledger/lcp` is `~0.8.0`, and the package does not export `BINDINGS`, each

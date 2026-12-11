@@ -11,7 +11,7 @@ This guide is for a developer who pays from Python. By its end you know where th
 TypeScript one, how to write a signer, and which call runs each flow.
 
 ```sh
-pip install integraledger-terms==0.7.0
+pip install integraledger-terms==0.8.0
 ```
 
 Python `>=3.11`. It depends on `httpx` (`>=0.28.1,<0.29`) and `cryptography` (`==50.0.2`, an exact pin: install it in an
@@ -122,6 +122,6 @@ uv run --locked --python 3.14 mypy --strict src tests
 ## Versions
 
 `integraledger-terms` is at 0.x: a minor release may change the public API. Pin the exact version, as the install line
-above does. 0.7.x builds and reads the forms of `@integraledger/lcp` 0.8.0 and needs Python `>=3.11`. The package's
+above does. 0.8.x builds and reads the forms of `@integraledger/lcp` 0.9.0 and needs Python `>=3.11`. The package's
 [CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-py/CHANGELOG.md) records each
 release.

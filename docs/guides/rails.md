@@ -40,6 +40,7 @@ The signer's `account` is CAIP-10. Its namespace selects the pairings it can pay
 | Pairing | Request | Inputs |
 | --- | --- | --- |
 | `x402/exact/eip155/eip3009` | `eip712` | none |
+| `x402/exact/eip155/tempo-settlement` | `eip712`: an EIP-3009 `TransferWithAuthorization` to Tempo's deposit address, for an option that asks `extra.tempoSettlementBinding` `"nonce-v1"`, its nonce made from H and the seller's address on Tempo, `extra.tempoSettlement` | none |
 | `x402/exact/eip155/permit2` | `eip712` | none |
 | `x402/exact/eip155/erc7710` | `erc7710` | none |
 | `x402/exact/eip155/erc7710-salt` | `erc7710` | none |
@@ -56,6 +57,13 @@ The signer's `account` is CAIP-10. Its namespace selects the pairings it can pay
 | `x402/exact/eip155/gateway-batched` | `eip712`: an EIP-3009 `TransferWithAuthorization` under the Gateway Wallet's `GatewayWalletBatched` domain, with H as its nonce, which Circle Gateway settles in batches; no public ledger shows it, so the agreement is paid first, on the payment's own network | the floor input, required: `minValiditySeconds` (positive integer: what Circle Gateway's `/supported` serves for the network) |
 | `mpp/session/evm` | two steps: the funding (`eip712`, a transfer authorization or a Permit2 transfer), then the first voucher (`eip712`) | `deposit` (decimal, required); `authorizedSigner` (address, optional); `credentialType` (`authorization` or `permit2`, optional); `tokenDomain` (object, optional) |
 | `spend-permissions/eip155` | the account's approval of a Spend Permission whose `salt` is H, the sale's agreement and never a charge: `eip712`, the permission's typed data, where the offer accepts the route `"signature"`; otherwise `evm-call` with `broadcast: true`, the manager's `approve` call, which the account sends itself | none |
+
+On `x402/exact/eip155/tempo-settlement`, `settled` shows that your payment reached Tempo's deposit address, which every
+seller shares, and nothing more: that Tempo then pays the seller is Tempo's act. An option that names
+`extra.tempoSettlement` without the binding is paid through `x402/exact/eip155/eip3009` or `x402/exact/eip155/permit2`.
+
+An EVM address whose letters mix cases must be spelled in its EIP-55 checksum, yours included: a payment from an
+account that is not is declined with `eip155/address-checksum`. One in a single case is taken.
 
 ## Tempo
 
@@ -131,7 +139,7 @@ sign, point or leading zero, does not offer the pairing (`mpp/request-malformed`
 | `x402/exact/near` | `near-delegate` | `publicKey` (string), `accessKeyNonce` (decimal), `finalHeight` (decimal): from your RPC |
 | `mpp/charge/nearintents` | none: the comparison is the buyer's whole step | none |
 | `x402/exact/starknet` | `starknet-snip12` | none |
-| `x402/exact/polkadot/lcp-assets-remark` | `substrate-call`, with `maxEraPeriod`, the longest mortal era the wallet may sign | none |
+| `x402/exact/polkadot/lcp-assets-remark` | `substrate-call`, with `maxEraPeriod`, the longest mortal era the wallet may sign, and in TypeScript `runtime`, the runtime its call is built for | TypeScript: `runtime`, the value `polkadotRuntime(reader, block)` of `@integraledger/lcp/polkadot` answers for the latest block you know, read with your own node; its refusal `polkadot/runtime-unsupported` means the payment cannot be built there. Python: none |
 | `x402/exact/tron/lcp-trc20-memo` | `tron-txid` | `refBlock` (object: `{ number, id }` of a recent block), `feeLimit` (decimal) |
 | `x402/exact/tvm` | `ton-w5` | `walletId` (integer), `seqno` (integer), `jettonWallet` (string), `attachNanotons` (decimal); `stateInit` (base64 BoC, for a wallet not yet deployed) |
 | `x402/exact/cardano` | `cardano-transaction`, with `maxTtl`, the latest TTL the wallet may set | `currentSlot` (integer: the slot you read) |

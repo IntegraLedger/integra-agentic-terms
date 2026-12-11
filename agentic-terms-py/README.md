@@ -4,7 +4,7 @@ The buyer gate for agents that pay, in Python: before your wallet signs anything
 serves hashes to the value the payment will carry, and builds the payment with that hash.
 
 ```sh
-pip install integraledger-terms==0.7.0
+pip install integraledger-terms==0.8.0
 ```
 
 ## What it is
@@ -63,7 +63,7 @@ the profile
 ## Install
 
 ```sh
-pip install integraledger-terms==0.7.0
+pip install integraledger-terms==0.8.0
 ```
 
 Python `>=3.11`. The package depends on `httpx` (`>=0.28.1,<0.29`) and `cryptography` (`==50.0.2`, an exact pin:
@@ -684,7 +684,7 @@ as needed, never with `approved`.
 | `signed-not-bound` | The pairing does not read the hash of the compared bytes from the payment. The payment is not returned. |
 | `agreement-not-offered` | The pairing's payment is not a public proof, and the offer names no agreement URL. |
 | `agreement-pending` | The agreement payment is sent and not yet recorded, or the agreement URL answered `202` to the unpaid request: another is already settling. |
-| `agreement-failed` | The unpaid request: the agreement URL could not be reached, or answered a status other than `200`, `202` or `402`, or a `402` without a readable `PAYMENT-REQUIRED`. The paid request: any answer but `200`, `202` or `5xx`, a `402` included. Either request: a `200` or `402` with a `Content-Encoding` other than `identity`, or a `200` that is not a receipt for this H (a receipt over 64 KiB included). Also: the approved payment names another agreement URL, or `signal` ended the exchange before the payment is sent. |
+| `agreement-failed` | The unpaid request: the agreement URL could not be reached, or answered a status other than `200`, `202` or `402`, or a `402` without a readable `PAYMENT-REQUIRED`. The paid request: any answer but `200`, `202` or `5xx`, a `402` included. Either request: a `200` or `402` with a `Content-Encoding` other than `identity`, or a `200` that is not a receipt for this H (a receipt over 64 KiB included). Also: the approved payment names another agreement URL, the offer states another agreement transaction than the receipt's, or `signal` ended the exchange before the payment is sent. |
 | `not-approved` | Your approver answered anything but `True`, raised or failed, for the signing it was asked about. The signer was not called for it. |
 | `atr-malformed` | The ATR's bytes are not one JSON text the gate reads alike in both languages: not UTF-8, a byte-order mark, `NaN` or `Infinity`, a repeated member name, a number past a double or an integer past 2^53 − 1, or nesting past 64 levels. |
 | `option-not-in-atr` | The ATR's binding slot lists the options offered (`accepts` in `x402`, `challenges` in `mpp`, `options` in `acp`, `ap2`, `card` and `ucp`, `paymentOptions` in `ack`), and none is the option chosen. |
@@ -714,6 +714,7 @@ Everything below is exported from `integraledger_terms`.
 | `open_channel` | `(atr_bytes, opened, binding, landed=None) -> ChannelHold \| Declined` | Hold a channel opened for the compared ATR. Pass `landed` where `transact` returned one. |
 | `within` | `async (doc, hold, binding, signer, refund=None, inputs=None, approver=None) -> Within \| Declined` | Sign a later voucher, or a refund with `refund`, in a held channel: a voucher of the held channel with no approver, and no summary or ceiling of its own, the gate holding an opening it builds to both; any other build, a Tempo v2 close's `CloseAuthorization` and a Solana refund's `request_close` among them, first shown to `approver`. |
 | `record_charge` | `(hold, charged_cumulative_amount) -> ChannelHold \| Declined` | Record the seller's cumulative charge, between the last recorded and the most signed. |
+| `states_another_agreement` | `(chosen, receipt) -> bool` | Whether the charge states, in `legalContextAgreement`, another agreement transaction than the receipt's: `transact` declines it `agreement-failed`; a caller that signs from `confirm` asks first. |
 | `vi_json` | `(value) -> str \| None` | The JSON text a Mastercard Verifiable Intent signer signs for a value (the protocol package's profile `card-mastercard-vi.md`, rule 7); `None` for a value that is not JSON. |
 | `atr_hash` | `(data: bytes) -> AtrHash` | SHA-256 of the bytes, `0x` and 64 lower-case hex digits. |
 | `hash_equals` | `(a: str, b: str) -> bool` | Compares two hashes as 32 decoded bytes, in either case; `False` when either is malformed. |
@@ -808,6 +809,7 @@ the seller's MPP agreement challenges in `AgreementChallenges` for your own MPP 
 | EVM | `x402/exact/eip155/erc7710-salt` | `X402_EXACT_EIP155_ERC7710_SALT` | full | yes | no | no |
 | EVM | `x402/exact/eip155/gateway-batched` | `X402_EXACT_EIP155_GATEWAY_BATCHED` | none | yes | yes, its network | no |
 | EVM | `x402/exact/eip155/permit2` | `X402_EXACT_EIP155_PERMIT2` | full | yes | no | yes |
+| EVM | `x402/exact/eip155/tempo-settlement` | `X402_EXACT_EIP155_TEMPO_SETTLEMENT` | full | yes | no | no |
 | EVM | `x402/upto/eip155/permit2` | `X402_UPTO_EIP155_PERMIT2` | full | yes | no | no |
 | Tempo | `mpp/charge/tempo/split-memo` | `MPP_CHARGE_TEMPO_SPLIT_MEMO` | full | yes | no | no |
 | Tempo | `mpp/charge/tempo/split-memo/push` | `MPP_CHARGE_TEMPO_SPLIT_MEMO_PUSH` | full | yes | no | no |
@@ -941,7 +943,7 @@ places it in a checkout, so they run from a checkout after `pnpm install`, not f
 ## Versions
 
 This package is at 0.x: a minor release may change the public API. Pin the exact version, as the install line above
-does. 0.7.x builds and reads the forms of `@integraledger/lcp` 0.8.0, whose vectors its tests run, and needs Python
+does. 0.8.x builds and reads the forms of `@integraledger/lcp` 0.9.0, whose vectors its tests run, and needs Python
 `>=3.11`. The [CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-py/CHANGELOG.md)
 records each release.
 

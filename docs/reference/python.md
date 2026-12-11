@@ -19,6 +19,7 @@ raise.
 | `open_channel` | `open_channel(atr_bytes, opened, binding, landed=None)` | `ChannelHold \| Declined` |
 | `within` | `async within(doc, hold, binding, signer, refund=None, inputs=None, approver=None)` | `Within \| Declined` |
 | `record_charge` | `record_charge(hold, charged_cumulative_amount)` | `ChannelHold \| Declined` |
+| `states_another_agreement` | `states_another_agreement(chosen, receipt)` | `bool`: whether the charge states, in `legalContextAgreement`, another agreement transaction than the receipt's |
 | `atr_hash` | `atr_hash(data: bytes)` | `AtrHash`: SHA-256 as `0x` and 64 lower-case hex digits |
 | `hash_equals` | `hash_equals(a: str, b: str)` | `bool`: the two hashes as 32 decoded bytes, in either case; `False` when either is malformed |
 | `vi_json` | `vi_json(value)` | `str \| None`: the JSON text a Mastercard Verifiable Intent signer signs for the value, as TypeScript's `viJson` |

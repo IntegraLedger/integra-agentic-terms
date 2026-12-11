@@ -13,13 +13,13 @@ nothing the approver answers makes it throw. The checks, their order and their d
 
 ## Versions and compatibility
 
-This page documents `@integraledger/terms` 0.7.0:
+This page documents `@integraledger/terms` 0.8.0:
 
 ```sh
-npm install @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0
+npm install @integraledger/terms@0.8.0 @integraledger/lcp@0.9.0
 ```
 
-- `@integraledger/lcp` is a peer dependency, `~0.8.0`: 0.8.0 or a later 0.8.x release. Import the bindings you pass in from that one
+- `@integraledger/lcp` is a peer dependency, `~0.9.0`: 0.9.0 or a later 0.9.x release. Import the bindings you pass in from that one
   installed copy, the one the gate itself imports.
 - Node.js `>=24.22.1`.
 - At 0.x a minor release may change a public call, so pin the exact version. The
@@ -315,6 +315,18 @@ declare function recordCharge(hold: ChannelHold, chargedCumulativeAmount: string
 Records the seller's cumulative charge: a decimal no lower than the charge last recorded and no higher than the largest
 amount signed in the channel.
 
+### `statesAnotherAgreement`
+
+```ts no-run
+import type { AgreementReceipt, Chosen } from "@integraledger/terms";
+
+declare function statesAnotherAgreement(chosen: Chosen, receipt: AgreementReceipt): boolean;
+```
+
+Whether the charge `chosen` states, in `legalContextAgreement`, an agreement transaction other than the one `receipt`
+names. `transact` declines such a charge `agreement-failed`; a caller that signs from `confirm` and `finish` asks it
+before it signs.
+
 ## Types
 
 | Type | Definition |
@@ -325,7 +337,7 @@ amount signed in the channel.
 | `Signer` | `{ readonly account: string; sign(request: SigningRequest): Promise<Signature> }`. `account` is CAIP-10. |
 | `SigningRequest` | What a signer is handed: the union of every request kind. See [signers](../guides/signers.md). |
 | `Signature` | The signer's answer, as JSON, in the form [signers](../guides/signers.md) names for its kind; a list, in order, for `batch`. |
-| `Inputs` | `{ readonly [k: string]: Json }`: the buyer's own values a build needs. |
+| `Inputs` | `{ readonly [k: string]: Json \| PolkadotRuntime }`: the buyer's own values a build needs, each JSON but Polkadot's `runtime`, the value `@integraledger/lcp/polkadot`'s `polkadotRuntime` answered. |
 | `TransactOptions` | `{ approver: Approver; resourceRequest: ResourceRequest; inputs?: Inputs; ceilings?: Ceilings; legalContext?: string; agreementSigner?: Signer; agreementPairings?: readonly Binding[]; approved?: AgreementPayment; signal?: AbortSignal; chosen?: Chosen }`. |
 | `ConfirmOptions` | `{ resourceRequest: ResourceRequest; inputs?: Inputs; ceilings?: Ceilings }`. |
 | `FinishOptions` | `{ ceilings?: Ceilings }`. |

@@ -128,7 +128,8 @@ Returns `atrHash`, `atr`, `chosen`, `request` and `summary`: every authority sig
 other members, under the key the [channel holds](#channel-holds) use: pass `chosen` back exactly as returned. For a
 pairing that pays an agreement first, `chosen.agreement` is the agreement URL, and there is no `request` until
 `receipt` has the receipt's form: `atrHash` equal to this H, `agreed: true`, and string `network` and `transaction`. A
-receipt for another H is declined `agreement-failed`. The tool does not check that the agreement is recorded: the
+receipt for another H is declined `agreement-failed`, and so is an offer whose `legalContextAgreement` states another
+transaction than the receipt's. The tool does not check that the agreement is recorded: the
 receipt is the agreement URL's statement, and its proof is the transaction it names. Annotations: read-only,
 open-world.
 

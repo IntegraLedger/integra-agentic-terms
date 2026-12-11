@@ -22,7 +22,7 @@ Most MCP clients take a configuration like this:
   "mcpServers": {
     "terms": {
       "command": "npx",
-      "args": ["-y", "@integraledger/terms-mcp@0.7.0"]
+      "args": ["-y", "@integraledger/terms-mcp@0.8.0"]
     }
   }
 }
@@ -37,7 +37,7 @@ The skill is `skills/confirming-the-atr-hash-before-paying/SKILL.md` in the pack
 skills directory (for Claude Code, `.claude/skills/`), or paste the file into the agent's instructions:
 
 ```sh
-npm install @integraledger/terms-mcp@0.7.0
+npm install @integraledger/terms-mcp@0.8.0
 cp -r node_modules/@integraledger/terms-mcp/skills/confirming-the-atr-hash-before-paying .claude/skills/
 ```
 
@@ -191,11 +191,11 @@ present.
 
 A host that holds a wallet can serve the same tools with it. The server then also offers `atr_transact` (confirm, pay
 the agreement the agent approved, sign and finish), `atr_agree` and `atr_channel_within`. Install the packages the
-sample imports; `@integraledger/lcp` is a peer dependency (`~0.8.0`), and `createBuyerServer` returns an `McpServer` of
+sample imports; `@integraledger/lcp` is a peer dependency (`~0.9.0`), and `createBuyerServer` returns an `McpServer` of
 `@modelcontextprotocol/server` 2.3.1, the version to serve it with:
 
 ```sh
-npm install @integraledger/terms-mcp@0.7.0 @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0 @modelcontextprotocol/server@2.3.1
+npm install @integraledger/terms-mcp@0.8.0 @integraledger/terms@0.8.0 @integraledger/lcp@0.9.0 @modelcontextprotocol/server@2.3.1
 ```
 
 ```ts no-run
@@ -231,7 +231,10 @@ raises a ceiling, so no text the agent reads, the seller's among it, can. Withou
 end is declined `no-end`. The server sets what `floors` answers in the inputs it gives the gate, over a tool's own, and
 drops from a tool's `inputs` every floor input the gate's `FLOOR_INPUTS` names: `x402/exact/eip155/gateway-batched`'s
 `minValiditySeconds`, and `mpp/charge/usdc/gateway`'s `sourceNetwork`, `burnIntentExpirationHeight` and
-`withdrawalDelay`. Without `floors`, those pairings are declined `floor-missing`.
+`withdrawalDelay`. Without `floors`, those pairings are declined `floor-missing`. To pay on
+`x402/exact/polkadot/lcp-assets-remark`, have `floors` answer `runtime`, the value `@integraledger/lcp`'s
+`polkadotRuntime(reader, block)` read for that network: JSON a tool carries cannot stand for it, and a payment without
+it is declined.
 
 ## What the server guarantees
 
@@ -262,7 +265,7 @@ The [tools reference](../reference/mcp.md) lists every tool's arguments, results
 ## Versions
 
 `@integraledger/terms-mcp` is at 0.x: a minor release may change the tools, their arguments and their results. Pin the
-exact version, as the configuration above does. 0.7.x takes `@integraledger/terms` of the same version and the peer
-`@integraledger/lcp` `~0.8.0`, and needs Node.js `>=24.22.1`. The package's
+exact version, as the configuration above does. 0.8.x takes `@integraledger/terms` of the same version and the peer
+`@integraledger/lcp` `~0.9.0`, and needs Node.js `>=24.22.1`. The package's
 [CHANGELOG](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms-mcp/CHANGELOG.md) records
 each release.

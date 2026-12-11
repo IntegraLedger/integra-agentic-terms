@@ -127,7 +127,10 @@ sequenceDiagram
    `agreement-failed`, and the payment for the resource is never signed. The receipt is the agreement URL's statement:
    the gate checks its form and that its `atrHash` is H, and does not look up the transaction it names. A receipt
    answered to the first, unpaid request is marked `unpaid: true` (in Python `unpaid=True`): no agreement payment was made or read. The public
-   proof is that transaction on `network`, which anyone can read.
+   proof is that transaction on `network`, which anyone can read. Where the offer states, in `legalContextAgreement`, a
+   transaction other than the receipt's, the payment is declined `agreement-failed` and never signed: the seller would
+   not count it. If you sign from `confirm` and `finish`, ask `statesAnotherAgreement(chosen, receipt)` first (in Python
+   `states_another_agreement`).
 
 7. **Pay the resource.** Only then does the gate ask your approver about the payment the offer asked for, which it built,
    unsigned, at the comparison, and sign it on `true`. `transact` returns the receipt beside the payment as

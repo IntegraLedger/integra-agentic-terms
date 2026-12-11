@@ -16,13 +16,13 @@ values every time.
 ## Install
 
 ```sh
-npm install @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0
+npm install @integraledger/terms@0.8.0 @integraledger/lcp@0.9.0
 ```
 
 `@integraledger/terms` is the gate. `@integraledger/lcp` exports the bindings you pass to it, one per pairing.
 
 ```sh
-pip install integraledger-terms==0.7.0
+pip install integraledger-terms==0.8.0
 ```
 
 The Python package is self-contained: its bindings are part of it.

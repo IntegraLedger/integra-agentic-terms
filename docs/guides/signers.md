@@ -74,7 +74,7 @@ an answer's byte strings are `0x` hex, except where the row names another form: 
 | `cardano-transaction` | The option, the auxiliary data and `maxTtl`. The wallet builds the payment, or the lock, with a TTL no later, attaches exactly those auxiliary data, and signs without broadcasting. | `{ transaction, nonce }`, the transaction as base64. Metadata that holds label 674 again, or a label-674 map that repeats a key, is declined `signed-not-bound`. |
 | `near-delegate` | The NEP-461 hash of a delegate action whose `ft_transfer` memo carries H. | `{ keyType, bytes }`, the signature as `0x` hex. |
 | `starknet-snip12` | SNIP-12 typed data for a SNIP-9 outside execution. | The account's signature, a list of felts. |
-| `substrate-call` | The profile's call and `maxEraPeriod`, which the wallet signs as a v4 extrinsic with its own extensions and a mortal era no longer. | The extrinsic's bytes, `0x` hex. |
+| `substrate-call` | The profile's call, `maxEraPeriod` and, in TypeScript, `runtime`, the runtime the call is built for, which the wallet signs as a v4 extrinsic with its own extensions and a mortal era no longer. | The extrinsic's bytes, `0x` hex. |
 | `tron-txid` | The id of a TRC-20 transfer whose memo carries H. | The 65-byte secp256k1 signature `r ‖ s ‖ v`, `0x` hex. |
 | `ton-w5` | The representation hash of a W5 wallet request. | The 64-byte Ed25519 signature, `0x` hex. |
 | `casper-eip712` | CEP-3009 typed data whose nonce is H. | `{ publicKey, signature }`, each hex digits without `0x`, led by its one-byte algorithm tag (`01` or `02`). |

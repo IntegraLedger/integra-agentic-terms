@@ -44,6 +44,7 @@ const fail = (message) => {
 /** The rail each pairing pays on, as its section in the tables names it. */
 const RAILS = {
   "x402/exact/eip155/eip3009": "EVM",
+  "x402/exact/eip155/tempo-settlement": "EVM",
   "x402/exact/eip155/permit2": "EVM",
   "x402/exact/eip155/erc7710": "EVM",
   "x402/exact/eip155/erc7710-salt": "EVM",

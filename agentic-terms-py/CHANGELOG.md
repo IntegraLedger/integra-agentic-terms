@@ -4,6 +4,34 @@ Every notable change to `integraledger-terms`, which is released with `@integral
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The package is at 0.x: a minor release may
 change the public API, so pin the exact version. A change that breaks a caller is marked **Breaking**.
 
+## [0.8.0] - 2026-12-11
+
+### Added
+
+- `x402/exact/eip155/tempo-settlement` (`X402_EXACT_EIP155_TEMPO_SETTLEMENT`): the buyer pays an option that asks
+  `extra.tempoSettlementBinding` `"nonce-v1"` with an EIP-3009 authorization to Tempo's deposit address, its nonce made
+  from H and the option's `extra.tempoSettlement`. `settled` shows that the payment reached Tempo's deposit address,
+  and nothing more.
+- An offer may state `legalContextPosition` and, at coverage `none`, `legalContextAgreement`. An option or challenge
+  where one is malformed is not paid, and where no other can be the decline's detail is the protocol package's code
+  (`x402/issue-position-malformed`, `x402/agreement-malformed`, `mpp/issue-position-malformed`,
+  `mpp/agreement-malformed`). The gate reads no ledger for either.
+- A charge whose `legalContextAgreement` states another transaction than the agreement receipt `transact` holds is
+  declined `agreement-failed` before it is signed. `states_another_agreement(chosen, receipt)` answers the same for a
+  caller that signs from `confirm` and `finish`.
+
+### Changed
+
+- The package builds and reads the forms of `@integraledger/lcp` 0.9.0, and runs that release's vectors.
+- The ATR's `mpp` slot is compared with the challenge without the `legalContextAgreement` the seller writes after the
+  ATR is made, and an x402 option likewise.
+- An EVM address whose letters mix cases and are not its EIP-55 checksum is refused `eip155/address-checksum`, in an
+  offer, a payment, a return, a build's input or the buyer's account.
+- A Tempo charge whose `methodDetails.feePayer` is `true` names no `mpp/charge/tempo/split-memo/push`.
+- A Tempo transaction or key authorization signed by a configurable account (`0x05`), or through an access key by one,
+  is read by its owners' approvals reaching its threshold; an expiring nonce that signs no `validBefore` is refused
+  `tempo/tx-malformed`; and `mpp/subscription/tempo` writes a secp256k1 signature's `v` as 27 or 28.
+
 ## [0.7.0] - 2026-12-10
 
 This is a breaking release: a caller passes `agree` and `transact` the pairings an agreement may be paid with, marked

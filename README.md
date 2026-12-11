@@ -27,7 +27,7 @@ H. The gate serves every pairing of [`@integraledger/lcp`](https://github.com/In
 MPP, Spend Permissions, card, AP2, UCP, ACP and ACK, on EVM chains, Tempo, Solana, Stellar, the XRP Ledger, Hedera,
 Algorand, Aptos, Sui, NEAR, Starknet, Polkadot, TRON, TON, Cardano, Casper, Concordium, Stacks and Lightning, and over
 Cloudflare's batch settlement. Each pairing's registry data also states `confirmed`: whether anything outside the
-protocol package has shown the form as its profile defines it. 19 of the 77 are confirmed; the gate builds the others
+protocol package has shown the form as its profile defines it. 41 of the 78 are confirmed; the gate builds the others
 exactly as their profiles define them, though no seller is yet known to offer them.
 
 ## How the packages fit together
@@ -57,9 +57,9 @@ flowchart LR
 
 | Package | Folder | What it is | Install |
 | --- | --- | --- | --- |
-| [`@integraledger/terms`](./agentic-terms) | `agentic-terms/` | The buyer gate for TypeScript agents. | `npm install @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0` |
-| [`@integraledger/terms-mcp`](./agentic-terms-mcp) | `agentic-terms-mcp/` | The gate as MCP tools (`terms-mcp`), and the skill `confirming-the-atr-hash-before-paying`. | `npx -y @integraledger/terms-mcp@0.7.0` |
-| [`integraledger-terms`](./agentic-terms-py) | `agentic-terms-py/` | The buyer gate for Python agents (module `integraledger_terms`). | `pip install integraledger-terms==0.7.0` |
+| [`@integraledger/terms`](./agentic-terms) | `agentic-terms/` | The buyer gate for TypeScript agents. | `npm install @integraledger/terms@0.8.0 @integraledger/lcp@0.9.0` |
+| [`@integraledger/terms-mcp`](./agentic-terms-mcp) | `agentic-terms-mcp/` | The gate as MCP tools (`terms-mcp`), and the skill `confirming-the-atr-hash-before-paying`. | `npx -y @integraledger/terms-mcp@0.8.0` |
+| [`integraledger-terms`](./agentic-terms-py) | `agentic-terms-py/` | The buyer gate for Python agents (module `integraledger_terms`). | `pip install integraledger-terms==0.8.0` |
 
 Each package's README is complete on its own: concepts, a quickstart that runs as printed, every flow, the API and the
 pairings it serves.

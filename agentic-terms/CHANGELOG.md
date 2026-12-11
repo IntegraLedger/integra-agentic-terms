@@ -4,6 +4,40 @@ Every notable change to `@integraledger/terms`, and to `@integraledger/terms-mcp
 released with it under the same version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The packages are at 0.x: a minor release may change the public API. A change that breaks a caller is marked **Breaking**.
 
+## [0.8.0] - 2026-12-11
+
+This is a breaking release: the peer `@integraledger/lcp` is `~0.9.0`, and a Polkadot payment takes the runtime its
+caller read. Each is marked **Breaking** below.
+
+### Added
+
+- `x402/exact/eip155/tempo-settlement`: the buyer pays an option that asks `extra.tempoSettlementBinding` `"nonce-v1"`
+  with an EIP-3009 authorization to Tempo's deposit address, its nonce the protocol package's `tempoSettlementNonce` of
+  H and the option's `extra.tempoSettlement`. `settled` shows that the payment reached Tempo's deposit address, and
+  nothing more.
+- An offer may state `legalContextPosition` and, at coverage `none`, `legalContextAgreement`. An option or challenge
+  where one is malformed is not paid, and where no other can be the decline's detail is the protocol package's code
+  (`x402/issue-position-malformed`, `x402/agreement-malformed`, `mpp/issue-position-malformed`,
+  `mpp/agreement-malformed`). The gate reads no ledger for either.
+- A charge whose `legalContextAgreement` states another transaction than the agreement receipt `transact` holds is
+  declined `agreement-failed` before it is signed. `statesAnotherAgreement(chosen, receipt)` answers the same for a
+  caller that signs from `confirm` and `finish`.
+
+### Changed
+
+- **Breaking:** the peer dependency `@integraledger/lcp` is `~0.9.0`, 0.9.0 or a later 0.9.x release; the package is
+  built and tested against 0.9.0, and its tests run that release's vectors.
+- **Breaking:** `x402/exact/polkadot/lcp-assets-remark` takes the input `runtime`, the value the protocol package's
+  `polkadotRuntime(reader, block)` answered, for whose runtime the call is built; without it the payment is declined
+  `offer-unreadable` with `polkadot/input-missing`. The `substrate-call` request names that `runtime`, and the type
+  `Inputs` admits it.
+- The ATR's `mpp` slot is compared with the challenge as the pairing's `unplaced` gives it, so a challenge that states
+  its agreement, which the seller writes after the ATR is made, is held by the slot that lists it.
+- A buyer's EVM account whose letters mix cases and are not its EIP-55 checksum is declined with
+  `eip155/address-checksum`.
+- `mpp/subscription/tempo`: a challenge whose `subscriptionExpires` falls in Unix second 0 is refused, as the Python
+  gate refuses it.
+
 ## [0.7.0] - 2026-12-10
 
 This is a breaking release: the peer `@integraledger/lcp` is `~0.8.0`, a caller passes `agree` and `transact` the

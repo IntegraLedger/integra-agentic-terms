@@ -4,7 +4,7 @@ The buyer gate for agents that pay: before your wallet signs anything, it confir
 hashes to the value the payment will carry, and builds the payment with that hash.
 
 ```sh
-npm install @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0
+npm install @integraledger/terms@0.8.0 @integraledger/lcp@0.9.0
 ```
 
 ## What it is
@@ -61,11 +61,11 @@ Python gate alike, by the profile [`profiles/buyer-gate.md`](./profiles/buyer-ga
 ## Install
 
 ```sh
-npm install @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0
+npm install @integraledger/terms@0.8.0 @integraledger/lcp@0.9.0
 ```
 
 - Node.js `>=24.22.1`. ESM only.
-- `@integraledger/lcp` is a peer dependency of this package (`~0.8.0`, 0.8.0 or a later 0.8.x release): install it beside it, so
+- `@integraledger/lcp` is a peer dependency of this package (`~0.9.0`, 0.9.0 or a later 0.9.x release): install it beside it, so
   your application and the gate share one copy, and import from it the bindings you pass in.
 - Chain libraries are optional peers of `@integraledger/lcp`: `@mysten/sui`, `@solana/kit`, `@stellar/stellar-sdk`,
   `@ton/core`, `algosdk`, `borsh` and `ripple-binary-codec`, at the versions `@integraledger/lcp` names. Install the
@@ -630,7 +630,7 @@ calling again without `approved`, as [Pay the agreement first](#pay-the-agreemen
 | `signed-not-bound` | The pairing does not read the hash of the compared bytes from the payment. The payment is not returned. | Never send what was signed. Keep `moved` where it is present. |
 | `agreement-not-offered` | The pairing's payment is not a public proof, and the offer names no agreement URL. | None: the seller's offer must name an agreement URL. |
 | `agreement-pending` | The agreement payment was sent and is not yet recorded, or another is already settling. | Keep `moved`, and call again without `approved`, at any time and as often as needed, to collect the receipt; never again with `approved`. |
-| `agreement-failed` | The agreement URL could not be reached, answered `200` or `402` with a `Content-Encoding` other than `identity`, or answered with something other than a receipt for this H; the approved payment names another agreement URL; or `signal` ended the exchange before the payment was sent. | Where `moved` is present, the agreement payment has left your wallet: keep it, and call again without `approved` to learn whether it is recorded. |
+| `agreement-failed` | The agreement URL could not be reached, answered `200` or `402` with a `Content-Encoding` other than `identity`, or answered with something other than a receipt for this H; the approved payment names another agreement URL; the offer states another agreement transaction than the receipt's; or `signal` ended the exchange before the payment was sent. | Where `moved` is present, the agreement payment has left your wallet: keep it, and call again without `approved` to learn whether it is recorded. |
 | `not-approved` | Your approver answered anything but `true`, threw or rejected, for the signing it was asked about. The signer was not called for it. | Your approver's own answer. |
 | `atr-malformed` | The ATR's bytes are not one JSON text the gate reads alike in both languages: not UTF-8, a byte-order mark, a repeated member name, a number past a double or an integer past 2^53 − 1, or nesting past 64 levels. | Do not pay. |
 | `option-not-in-atr` | The ATR's binding slot lists the options offered (`accepts` in `x402`, `challenges` in `mpp`, `options` in `acp`, `ap2`, `card` and `ucp`, `paymentOptions` in `ack`), and none is the option chosen. | Do not pay. |
@@ -659,6 +659,7 @@ Everything below is exported from `@integraledger/terms`.
 | `openChannel` | `(bytes, opened, binding, landed?) => Promise<ChannelHold \| Declined>` | Hold a channel opened for the compared ATR. |
 | `within` | `(doc, hold, binding, signer, refund?, inputs?, approver?) => Promise<{ signed, hold } \| Declined>` | Sign a later voucher, or a refund with `refund`, in a held channel: a voucher of the held channel with no approver, and no summary or ceiling of its own, the gate holding an opening it builds to both; any other build, a Tempo v2 close's `CloseAuthorization` and a Solana refund's `request_close` among them, first shown to `approver`. |
 | `recordCharge` | `(hold, chargedCumulativeAmount) => ChannelHold \| Declined` | Record the seller's cumulative charge, between the last recorded and the most signed. |
+| `statesAnotherAgreement` | `(chosen, receipt) => boolean` | Whether the charge states, in `legalContextAgreement`, another agreement transaction than the receipt's: `transact` declines it `agreement-failed`; a caller that signs from `confirm` asks first. |
 | `viJson` | `(value) => string \| undefined` | The JSON text a Mastercard Verifiable Intent signer signs for a value (the protocol package's profile `card-mastercard-vi.md`, rule 7): compact, every character outside space to `~` escaped, members in the order the object holds them. Undefined for a value that is not JSON. |
 
 ### Constants
@@ -676,7 +677,7 @@ Everything below is exported from `@integraledger/terms`.
 | `SigningRequest` | What a signer is handed: one kind per signing scheme, such as `eip712`, `solana-message`, `xrpl-tx`, `bolt11-pay` or `batch`. |
 | `Signature` | The signer's answer, as JSON, in the form the [signers guide](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/docs/guides/signers.md) names for its kind. |
 | `Fetch` | WHATWG `fetch`, or anything with its call shape. |
-| `Inputs` | The buyer's own values a build needs: `{ [name]: Json }`. |
+| `Inputs` | The buyer's own values a build needs: `{ [name]: Json }`, and Polkadot's `runtime`, as `polkadotRuntime` answered it. |
 | `TransactOptions` | `{ approver, resourceRequest, inputs?, ceilings?, legalContext?, agreementSigner?, agreementPairings?, approved?, signal?, chosen? }`. |
 | `ConfirmOptions` | `{ resourceRequest, inputs?, ceilings? }`. |
 | `FinishOptions` | `{ ceilings? }`. |
@@ -741,6 +742,7 @@ the inputs each build reads.
 | EVM | `x402/exact/eip155/erc7710-salt` | `exactErc7710Salt` from `@integraledger/lcp/x402` | full | yes | no | no |
 | EVM | `x402/exact/eip155/gateway-batched` | `exactGatewayBatched` from `@integraledger/lcp/x402` | none | yes | yes, its network | no |
 | EVM | `x402/exact/eip155/permit2` | `exactPermit2` from `@integraledger/lcp/x402` | full | yes | no | yes |
+| EVM | `x402/exact/eip155/tempo-settlement` | `exactTempoSettlement` from `@integraledger/lcp/x402` | full | yes | no | no |
 | EVM | `x402/upto/eip155/permit2` | `uptoPermit2` from `@integraledger/lcp/x402` | full | yes | no | no |
 | Tempo | `mpp/charge/tempo/split-memo` | `tempoSplitMemo` from `@integraledger/lcp/mpp` | full | yes | no | no |
 | Tempo | `mpp/charge/tempo/split-memo/push` | `tempoSplitMemoPush` from `@integraledger/lcp/mpp` | full | yes | no | no |
@@ -872,7 +874,7 @@ languages compute the same hashes, build the same requests and give the same dec
 ## Versioning
 
 The packages are at 0.x: a minor release may change the public API, so pin the exact version, as the install line does.
-0.7.x takes `@integraledger/lcp` `~0.8.0` as its peer and Node.js `>=24.22.1`. Security fixes are released for the
+0.8.x takes `@integraledger/lcp` `~0.9.0` as its peer and Node.js `>=24.22.1`. Security fixes are released for the
 latest version only. The
 [changelog](https://github.com/IntegraLedger/integra-agentic-terms/blob/main/agentic-terms/CHANGELOG.md) records each
 release.

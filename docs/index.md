@@ -31,9 +31,9 @@ declines are fixed, for both languages, by the profile
 
 | Package | For | Install |
 | --- | --- | --- |
-| `@integraledger/terms` | TypeScript agents | `npm install @integraledger/terms@0.7.0 @integraledger/lcp@0.8.0` |
-| `@integraledger/terms-mcp` | Any agent with an MCP client: the gate as tools, and a skill | `npx -y @integraledger/terms-mcp@0.7.0` |
-| `integraledger-terms` | Python agents | `pip install integraledger-terms==0.7.0` |
+| `@integraledger/terms` | TypeScript agents | `npm install @integraledger/terms@0.8.0 @integraledger/lcp@0.9.0` |
+| `@integraledger/terms-mcp` | Any agent with an MCP client: the gate as tools, and a skill | `npx -y @integraledger/terms-mcp@0.8.0` |
+| `integraledger-terms` | Python agents | `pip install integraledger-terms==0.8.0` |
 
 The TypeScript and Python gates are two implementations of the same rules. They run the same shared vectors and build
 the same payments.
