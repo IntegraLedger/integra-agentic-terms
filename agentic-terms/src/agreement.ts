@@ -33,6 +33,7 @@ import type { PaymentRequired, PaymentRequirements } from "@integraledger/lcp/x4
 import type { Approval } from "./checks.js";
 import { hasAccount, IDENTITY, isAgreementPairing, isIdentity, newRef, pay, pieceOf, redirected, trimHttpWhitespace } from "./gate.js";
 import { isRefusal } from "./pairings/common.js";
+import { statedFault } from "./stated.js";
 import type {
   AgreeOptions,
   AgreementChallenges,
@@ -378,6 +379,7 @@ async function select(
       }
       if (read.code !== "x402/no-payable-option") unreadable ??= read.code;
     }
+    if (found === undefined) unreadable ??= statedFault("x402", [option]);
     if (found === undefined || !isAgreementPairing(found.binding) || !admits(found.binding, option)) continue;
     const limits = bounds(option as unknown as PaymentRequirements);
     if (limits === undefined) continue;

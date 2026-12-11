@@ -9,6 +9,7 @@ import {
   exactErc7710,
   exactErc7710Salt,
   exactPermit2,
+  exactTempoSettlement,
   uptoPermit2,
   type PaymentRequired,
   type PaymentRequirements,
@@ -205,6 +206,21 @@ const AGREED_FILES = [
 const agreed = AGREED_FILES.flatMap(([binding, name]) => {
   const v = vectors<AgreedFile>(name);
   return (v.agreedRefusals?.rows ?? []).map((row) => ({ binding, v, row, name }));
+});
+
+describe("x402/exact/eip155/tempo-settlement", () => {
+  const v = vectors<{ fixed: Omit<Fixed, "option"> & { O: PaymentRequirements; link: string }; client: { digest: string; payment: unknown }[] }>(
+    "x402-exact-eip155-tempo-settlement.json",
+  );
+  const f: Fixed = { ...v.fixed, option: v.fixed.O };
+  it("B6: the digest and the payment are those mppx's client makes with H for its random bytes", () =>
+    at(f.now, async () => {
+      const { signed } = await buildAndSign(eip712Pairing(exactTempoSettlement as unknown as Binding, f), (r) =>
+        expect(hashTypedData(typedDataOf(r))).toBe(v.client[0]!.digest),
+      );
+      const payment = v.client[0]!.payment as { payload: unknown; accepted: unknown };
+      expect({ payload: (signed as typeof payment).payload, accepted: (signed as typeof payment).accepted }).toEqual({ payload: payment.payload, accepted: payment.accepted });
+    }));
 });
 
 it("agreedRefusals: each file holds rows, and each row's input gives the row's refusal", async () => {

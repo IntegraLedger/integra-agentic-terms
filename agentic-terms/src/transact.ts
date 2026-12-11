@@ -28,6 +28,7 @@ import {
   unsupported,
 } from "./gate.js";
 import { isRefusal } from "./pairings/common.js";
+import { statesAnother } from "./stated.js";
 import type {
   AgreementChallenges,
   AgreementReceipt,
@@ -123,6 +124,9 @@ export async function transact(
       approval,
     );
     if (!("receipt" in agreed)) return agreed;
+    if (statesAnother(chosen, agreed.receipt)) {
+      return declined("agreement-failed", "The offer states another agreement transaction than the one recorded for this ATR.");
+    }
     receipt = { agreement: agreed.receipt };
   }
 

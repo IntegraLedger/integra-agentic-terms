@@ -134,6 +134,7 @@ function erc7710(request: SigningRequest): Shown | undefined {
 /** Each pairing's summary, by pairing id, as the profile's table fills its row. */
 export const SUMMARIES: ReadonlyMap<string, SummaryEntry> = new Map<string, SummaryEntry>([
   ["x402/exact/eip155/eip3009", { show: transferWithAuthorization }],
+  ["x402/exact/eip155/tempo-settlement", { show: transferWithAuthorization }],
   ["x402/exact/eip155/erc7710", { show: erc7710 }],
   ["x402/exact/eip155/erc7710-salt", { show: erc7710 }],
   ["x402/exact/eip155/permit2", { show: exactPermit2 }],

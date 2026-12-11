@@ -30,6 +30,7 @@ import {
 import { heldToDeadline, withDeadline } from "./deadline.js";
 import { fetchedOf, held, isRefusal, jsonSafe, refuse } from "./pairings/common.js";
 import { PIECES } from "./pairings/index.js";
+import { statedFault } from "./stated.js";
 import { summaryOf, type Opened } from "./summary.js";
 import {
   MAX_ATR_BYTES,
@@ -357,7 +358,10 @@ export async function gate(doc: unknown, binding: Binding, account: string, fetc
   if (floor !== undefined) return floor;
 
   const read = b.read(doc);
-  if (isRefusal(read)) return declined("offer-unreadable", read.code);
+  if (isRefusal(read)) {
+    const fault = read.code === "x402/no-payable-option" && isObject(doc) ? statedFault(namespaceOf(binding), doc["accepts"]) : undefined;
+    return declined("offer-unreadable", fault ?? read.code);
+  }
   const agreement: unknown = isFullCoverage(binding) ? undefined : (read as { agreement?: unknown }).agreement;
   if (agreement !== undefined && typeof agreement !== "string") {
     return declined("offer-unreadable", "The offer names an agreement URL that is not a string.");
@@ -366,7 +370,11 @@ export async function gate(doc: unknown, binding: Binding, account: string, fetc
   const given = args.chosen === undefined ? undefined : givenChoice(args.chosen, b.id);
   if (args.chosen !== undefined && given === undefined) return declined("no-payable-option", `${namespaceOf(binding)}/input-malformed`);
   const choice = given ?? (await piece.choose(read, account, inputs, Math.floor(Date.now() / 1000), newRef(), doc));
-  if (isRefusal(choice)) return declined("no-payable-option", choice.code);
+  if (isRefusal(choice)) {
+    const challenges = isObject(read.offer) ? read.offer["challenges"] : undefined;
+    const fault = choice.code === "mpp/no-payable-option" ? statedFault("mpp", challenges) : undefined;
+    return declined("no-payable-option", fault ?? choice.code);
+  }
   const chosen: Chosen = agreement === undefined ? choice : { ...choice, agreement };
 
   if (!isHttpsLink(read.link)) return declined("link-not-https", linkRefusal(binding, read.link));

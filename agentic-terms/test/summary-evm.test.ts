@@ -21,7 +21,7 @@ interface Row {
 interface BuyerRow {
   name: string;
   pairing: string;
-  input: { doc: unknown; account: string; inputs?: Inputs; now?: number };
+  input: { doc: unknown; account?: string; from?: string; accepted?: { network: string }; inputs?: Inputs; now?: number };
 }
 
 const ROWS: Row[] = JSON.parse(readFileSync(new URL("./summary-evm.json", import.meta.url), "utf8")).rows;
@@ -51,7 +51,9 @@ describe("summary-evm.json: the summary of the request each pairing's piece buil
         if (option === undefined) throw new Error(`${row.file} has no ${row.accepts}`);
         doc.accepts = [structuredClone(option)];
       }
-      const built = await pieceConfirm(doc, bindingOf(row.pairing), b2.input.account, b2.input.inputs ?? {});
+      // The Tempo settlement's B2 names the build's payer and option in place of an account.
+      const account = b2.input.account ?? `${b2.input.accepted!.network}:${b2.input.from!}`;
+      const built = await pieceConfirm(doc, bindingOf(row.pairing), account, b2.input.inputs ?? {});
       if (isDeclined(built)) throw new Error(`${built.decline.code}: ${built.decline.detail}`);
       if (built.request === null) throw new Error("nothing to sign");
       expect(await summaryOf(row.pairing, built.request, ABC)).toEqual({ ...row.expect, atr: ABC });

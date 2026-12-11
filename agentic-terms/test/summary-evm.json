@@ -14,6 +14,18 @@
       }
     },
     {
+      "pairing": "x402/exact/eip155/tempo-settlement",
+      "file": "x402-exact-eip155-tempo-settlement.json",
+      "from": "buyer B6 input.presented.payload.authorization",
+      "expect": {
+        "amount": "10000",
+        "payees": [{ "account": "0xB2da9082b7f98E189Fc6Ad3bF137C8F22F44f309", "amount": "10000" }],
+        "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "network": "eip155:8453",
+        "validity": { "notBefore": "1789999400", "notAfter": "1790000300", "unit": "seconds" }
+      }
+    },
+    {
       "pairing": "x402/upto/eip155/permit2",
       "file": "x402-upto-eip155-permit2.json",
       "from": "buyer B6 input.presented.payload.permit2Authorization",
