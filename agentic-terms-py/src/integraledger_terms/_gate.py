@@ -18,6 +18,7 @@ from ._checks import Approval, approves, ceilings_ok, floor_missing, network_of,
 from ._core import MAX_ATR_BYTES, AtrHash, atr_hash, hash_equals
 from ._deadline import held_to_deadline, with_deadline
 from ._parse import parse_atr
+from ._stated import stated_fault, states_another_agreement
 from ._summary import Opened, summary_of
 from ._types import (
     AgreementChallenges,
@@ -345,13 +346,19 @@ async def _gate(
         return floor
     advertised = binding.read(doc)
     if isinstance(advertised, Refusal):
-        return Declined("offer-unreadable", advertised.code)
+        fault = None
+        if advertised.code == "x402/no-payable-option" and isinstance(doc, Mapping):
+            fault = stated_fault(_namespace(binding), doc.get("accepts"))
+        return Declined("offer-unreadable", advertised.code if fault is None else fault)
     agreement = None if _full(binding) else advertised.agreement
     if agreement is not None and not isinstance(agreement, str):
         return Declined("offer-unreadable", "The offer names an agreement URL that is not a string.")
     choice = given if given is not None else piece.choose(advertised, account, inputs, _now(), _ref(), doc)
     if isinstance(choice, Refusal):
-        return Declined("no-payable-option", choice.code)
+        fault = None
+        if choice.code == "mpp/no-payable-option" and isinstance(advertised.offer, Mapping):
+            fault = stated_fault("mpp", advertised.offer.get("challenges"))
+        return Declined("no-payable-option", choice.code if fault is None else fault)
     chosen = choice if agreement is None else replace(choice, agreement=agreement)
     if act == "agreement":
         chosen = replace(chosen, act="agreement")
@@ -769,6 +776,10 @@ async def transact(
         )
         if isinstance(agreed, (Declined, ToApprove, AgreementChallenges)):
             return agreed
+        if states_another_agreement(chosen, agreed.receipt):
+            return Declined(
+                "agreement-failed", "The offer states another agreement transaction than the one recorded for this ATR."
+            )
         receipt = agreed.receipt
 
     done = await _sign_steps(binding, chosen, confirmed.request, signer, atr_bytes, confirmed.h, approval, count)

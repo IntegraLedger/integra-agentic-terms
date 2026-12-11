@@ -63,7 +63,9 @@ def test_the_summary_of_the_request_each_pairing_s_piece_builds_from_its_b2_row(
         for key in row["accepts"].split("."):
             option = option[key]
         doc["accepts"] = [copy.deepcopy(option)]
-    built = piece_confirm(doc, BINDINGS[row["pairing"]], given["account"], given.get("inputs") or {})
+    # The Tempo settlement's B2 names the build's payer and option in place of an account.
+    account = given["account"] if "account" in given else f"{given['accepted']['network']}:{given['from']}"
+    built = piece_confirm(doc, BINDINGS[row["pairing"]], account, given.get("inputs") or {})
     assert not isinstance(built, Declined), built
     assert built.request is not None
     assert summary_of(row["pairing"], built.request, STAND_IN) == expected(row["expect"])

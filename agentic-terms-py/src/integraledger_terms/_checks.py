@@ -9,7 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
-from ._commitment import issued_form, request_commitment, tool_call_commitment, x402_unplaced
+from ._commitment import issued_form, mpp_unplaced, request_commitment, tool_call_commitment, x402_unplaced
 from ._summary import Opened, start_of, summary_of
 from ._types import (
     Act,
@@ -96,11 +96,12 @@ def _chosen_option(pairing: str, protocol: str, choice: Mapping[str, Any]) -> ob
 def slot_holds(binding: Binding, chosen: Chosen, atr: object) -> Declined | None:
     """Where the ATR's binding slot lists the options offered, option-not-in-atr for an option chosen that equals none
     of them. An x402 option, and the option chosen on acp, ap2, ucp and ack (_chosen_option), as the pairing's unplaced
-    gives it, against each member as the slot holds it, by RFC 8785 form; an MPP challenge and each member by their
-    bound members (issuedDigest's, without id and the protocol package's opaque members). On card, whose option
-    {scheme, checkout} names the seller's own checkout id, which no card document shows the buyer, a member that is a
-    mapping whose scheme is the pairing's holds it. The x402 option chosen is the choice's accepted, and the MPP one its
-    challenge: an x402 or MPP choice that holds neither is not compared."""
+    gives it, against each member as the slot holds it, by RFC 8785 form; an MPP challenge as the pairing's unplaced
+    gives it (mpp_unplaced), and each member, by their bound members (issuedDigest's, without id and the protocol
+    package's opaque members that carry H). On card, whose option {scheme, checkout} names the seller's own checkout id,
+    which no card document shows the buyer, a member that is a mapping whose scheme is the pairing's holds it. The x402
+    option chosen is the choice's accepted, and the MPP one its challenge: an x402 or MPP choice that holds neither is
+    not compared."""
     pairing = str(binding.id)
     protocol = pairing.split("/", 1)[0]
     listing = _LISTING.get(protocol)
@@ -117,7 +118,7 @@ def slot_holds(binding: Binding, chosen: Chosen, atr: object) -> Declined | None
         if "challenge" not in choice:
             return None
         try:
-            want = issued_form(choice["challenge"])
+            want = issued_form(mpp_unplaced(pairing, choice["challenge"]))
             if want is None:
                 return not_held
             return None if any(issued_form(m) == want for m in members) else not_held

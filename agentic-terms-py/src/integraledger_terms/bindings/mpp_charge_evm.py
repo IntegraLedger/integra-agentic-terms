@@ -10,7 +10,7 @@ from typing import Any
 from .._core import AtrHash
 from .._types import Act, Advertised, AgreementData, Broadcaster, Coverage, Refusal
 from ._evm import PERMIT2, Witness, permit2_typed_data
-from ._lcp import is_address, is_list, is_object, normal_hash, uint256_of
+from ._lcp import checksum_refusal, is_address, is_list, is_object, normal_hash, uint256_of
 from ._mpp import (
     MppUnsigned,
     by_type,
@@ -159,8 +159,7 @@ def _permit2_build(choice: Any, h: AtrHash) -> MppUnsigned | Refusal:
         return o
     spender = choice.get("spender")
     if not is_address(spender):
-        return Refusal("mpp/input-malformed")
-    assert isinstance(spender, str)
+        return checksum_refusal(spender) or Refusal("mpp/input-malformed")
     chain_id = chain_of(o)
     currency = text(o.request.get("currency"))
     recipient = text(o.request.get("recipient"))

@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from typing import Any, TypeGuard
 
 from .._core import AtrHash, is_hash
+from .._keccak import keccak256
+from .._types import Refusal
 from ._jose import js_length
 from ._url import read_url
 
@@ -63,8 +65,37 @@ def is_well_formed(value: object) -> TypeGuard[str]:
     return True
 
 
-def is_address(value: object) -> TypeGuard[str]:
+def eip55(digits: str) -> str:
+    """EIP-55's spelling of 40 lower-case hex digits: each letter in upper case where its nibble of keccak-256 of the
+    digits' ASCII is 8 or more."""
+    digest = keccak256(digits.encode("ascii")).hex()
+    return "".join(c.upper() if c in "abcdef" and int(digest[i], 16) >= 8 else c for i, c in enumerate(digits))
+
+
+def is_hex_address(value: object) -> TypeGuard[str]:
+    """0x and 40 hex digits in any case."""
     return isinstance(value, str) and _ADDRESS.fullmatch(value) is not None
+
+
+def is_address(value: object) -> TypeGuard[str]:
+    """An EVM address as a party writes one, as the protocol package's isAddress reads it: 0x and 40 hex digits, all in
+    lower case, all in upper case, or mixed in the address's EIP-55 checksummed spelling. A mixed case that is not the
+    checksum is no address: it marks a corrupted or mistyped one, and paying the 20 bytes it spells can pay a
+    stranger."""
+    if not is_hex_address(value):
+        return False
+    digits = value[2:]
+    if digits == digits.lower() or digits == digits.upper():
+        return True
+    return eip55(digits.lower()) == digits
+
+
+def checksum_refusal(*values: object) -> Refusal | None:
+    """The protocol package's checksumRefusal: eip155/address-checksum where the first of values that is no address is
+    0x and 40 hex digits whose letters mix cases and are not its EIP-55 checksum; None where it is malformed some other
+    way, which keeps the check's own code, or where every value is an address."""
+    wrong = next((v for v in values if not is_address(v)), None)
+    return Refusal("eip155/address-checksum") if is_hex_address(wrong) else None
 
 
 def chain_id_of(network: object) -> int | None:

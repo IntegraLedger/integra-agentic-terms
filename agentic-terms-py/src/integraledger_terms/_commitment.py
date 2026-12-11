@@ -1,6 +1,7 @@
 """What the gate compares with the ATR's binding slot, in the forms the protocol package writes them: the commitment to
 the buyer's request over HTTP and over MCP (lcp profile x402-request-commitment.md), an x402 option as its pairing's
-unplaced gives it, and an MPP challenge by its bound members as lcp's issuedDigest reads them. Each is held by lcp's own
+unplaced gives it, and an MPP challenge, as its pairing's unplaced leaves it, by its bound members as lcp's
+issuedDigest reads them. Each is held by lcp's own
 vectors (x402-request-commitment.json, mpp-server-checks.json)."""
 
 import hashlib
@@ -12,8 +13,17 @@ from ._types import Refusal
 from .bindings._codec import canonical_or_none
 from .bindings._jose import js_length
 from .bindings._lcp import is_object
-from .bindings._mpp import as_wire, challenge_id_h, is_challenge_shape, is_echoed_shape, opaque_members, same_bytes
+from .bindings._mpp import (
+    as_wire,
+    challenge_id_h,
+    is_challenge_shape,
+    is_echoed_shape,
+    opaque_members,
+    same_bytes,
+    without_agreement,
+)
 from .bindings._mpp_checks import decode_object
+from .bindings._position import LEGAL_CONTEXT_AGREEMENT
 
 # lcp's MAX_REQUEST_BYTES: a body, the RFC 8785 form of a tool call's arguments, and a named header field's value, its
 # lines joined, each at most this many bytes.
@@ -146,13 +156,31 @@ def _without_extra(option: Mapping[str, Any], key: str, keep_empty: bool) -> Map
     return {**base, "extra": rest} if rest or keep_empty else base
 
 
+# The x402 pairings whose unplaced leaves out extra.legalContextAgreement, which the seller writes after H.
+_AGREEMENT_LEFT_OUT = frozenset(
+    {
+        "x402/exact/eip155/eip3009",
+        "x402/exact/eip155/permit2",
+        "x402/exact/eip155/erc7710",
+        "x402/exact/eip155/erc7710-salt",
+        "x402/upto/eip155/permit2",
+        "x402/auth-capture/eip155/eip3009",
+        "x402/auth-capture/eip155/permit2",
+        "x402/exact/aptos",
+        "x402/exact/hedera",
+        "x402/exact/hedera/transfer-executor",
+        "x402/upto/xrpl",
+    }
+)
+
+
 def x402_unplaced(pairing: str, option: object) -> object:
     """The option as lcp's unplaced for the pairing gives it, for a binding that carries no unplaced of its own (the
-    protocol package: src/x402-exact-solana.ts:134, src/x402-upto-solana.ts:144 and
-    src/x402-batch-settlement.ts:1706 drop extra.memo, src/x402-exact-xrpl.ts:154 drops extra.invoiceId, each through
-    src/internal/x402.ts:308's withoutExtra, which removes an extra the removal empties; src/tvm.ts:1937 drops
-    extra.forwardPayload and keeps the extra; every other x402 pairing's leaves the option, src/x402.ts:513), an option
-    that carries a refused member being x402/option-malformed."""
+    protocol package: src/x402-exact-solana.ts:134, src/x402-upto-solana.ts:144 and src/x402-batch-settlement.ts:1706
+    drop extra.memo, src/x402-exact-xrpl.ts:154 drops extra.invoiceId, each through src/internal/x402.ts:308's
+    withoutExtra, which removes an extra the removal empties; src/tvm.ts:1937 drops extra.forwardPayload and keeps the
+    extra; those of _AGREEMENT_LEFT_OUT drop extra.legalContextAgreement; every other x402 pairing's leaves the option),
+    an option that carries a refused member being x402/option-malformed."""
     if not isinstance(option, Mapping):
         return option
     if "refused" in option:
@@ -163,6 +191,8 @@ def x402_unplaced(pairing: str, option: object) -> object:
         return _without_extra(option, "invoiceId", keep_empty=False)
     if pairing == "x402/exact/tvm":
         return _without_extra(option, "forwardPayload", keep_empty=True)
+    if pairing in _AGREEMENT_LEFT_OUT:
+        return _without_extra(option, LEGAL_CONTEXT_AGREEMENT, keep_empty=False)
     return option
 
 
@@ -247,12 +277,34 @@ def _as_issued(c: Mapping[str, Any], request: Mapping[str, Any]) -> Mapping[str,
     return _without(request, path)
 
 
+# The MPP pairings whose unplaced leaves out the opaque's legalContextAgreement, which the seller writes after H.
+_MPP_AGREEMENT_LEFT_OUT = frozenset(
+    {
+        "mpp/charge/evm/authorization",
+        "mpp/charge/evm/permit2",
+        "mpp/charge/evm/transaction",
+        "mpp/charge/evm/hash",
+        "mpp/session/solana/memo",
+        "mpp/session/solana/stock",
+        "mpp/session/xrpl",
+        "mpp/session/xrpl/stock",
+        "mpp/session/hedera/stock",
+    }
+)
+
+
+def mpp_unplaced(pairing: str, challenge: object) -> object:
+    """The challenge as lcp's unplaced for the pairing gives it, but for the carrier issued_form leaves out of every
+    challenge: those of _MPP_AGREEMENT_LEFT_OUT drop the opaque's legalContextAgreement (without_agreement)."""
+    return without_agreement(challenge) if pairing in _MPP_AGREEMENT_LEFT_OUT else challenge
+
+
 def issued_form(given: object) -> str | None:
-    """The RFC 8785 text lcp's issuedDigest hashes for an MPP challenge: realm, method and intent; request decoded as the
-    seller issued it, written after H removed for the pairings whose seller writes it (a NEAR Intents charge's quote and
-    expires); expires, digest and header; and opaque without the LCP members, omitted when that leaves it empty. A value
-    that does not decode is its string. None where the challenge is not of an echoed challenge's shape or the members are
-    not JSON."""
+    """The RFC 8785 text lcp's issuedDigest hashes for an MPP challenge: realm, method and intent; request decoded as
+    the seller issued it, written after H removed for the pairings whose seller writes it (a NEAR Intents charge's quote
+    and expires); expires, digest and header; and opaque without the LCP members that carry H, omitted when that leaves
+    it empty. A value that does not decode is its string. None where the challenge is not of an echoed challenge's shape
+    or the members are not JSON."""
     if not is_echoed_shape(given):
         return None
     assert is_object(given)

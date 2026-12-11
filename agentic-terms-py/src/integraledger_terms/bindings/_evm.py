@@ -14,7 +14,7 @@ from typing import Any, TypeGuard
 from .._core import AtrHash
 from .._keccak import keccak256
 from .._types import Refusal
-from ._lcp import UINT256_LIMIT, chain_id_of, is_address, normal_hash, uint256_of
+from ._lcp import UINT256_LIMIT, checksum_refusal, chain_id_of, eip55, is_address, normal_hash, uint256_of
 
 PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3"
 EXACT_PERMIT2_PROXY = "0x402085c248EeA27D92E8b30b2C58ed07f9E20001"
@@ -91,11 +91,7 @@ def signable_address(address: str) -> str:
     writes it: as given when it is all lower case, else its EIP-55 checksummed form, the form the stock x402 client
     writes. viem refuses an address that is neither lower case nor correctly checksummed. The caller has checked it is
     an address."""
-    if address == address.lower():
-        return address
-    lower = address[2:].lower()
-    digest = keccak256(lower.encode("ascii")).hex()
-    return "0x" + "".join(c.upper() if c in "abcdef" and int(digest[i], 16) >= 8 else c for i, c in enumerate(lower))
+    return address if address == address.lower() else "0x" + eip55(address[2:].lower())
 
 
 def is_uint256(value: object) -> bool:
@@ -163,7 +159,7 @@ def eip3009_typed_data(
     if amount is None:
         return Refusal("evm/amount-malformed")
     if not is_address(asset) or not is_address(from_) or not is_address(to):
-        return Refusal("evm/field-malformed")
+        return checksum_refusal(asset, from_, to) or Refusal("evm/field-malformed")
     if not is_uint256(valid_after) or not is_uint256(valid_before):
         return Refusal("evm/field-malformed")
     h = normal_hash(nonce)
@@ -218,14 +214,17 @@ def _witness_of(w: object) -> Witness | None:
     return Witness(kind, read, dict(value))
 
 
-def _signable_witness(fields: Sequence[Field], value: Mapping[str, Any]) -> dict[str, Any]:
-    """A copy of a witness's value with each member whose field type is address, where it is one, as signable_address
-    gives it."""
+def _signable_witness(fields: Sequence[Field], value: Mapping[str, Any]) -> dict[str, Any] | Refusal:
+    """A copy of a witness's value with each member whose field type is address as signable_address gives it; one that
+    is no address is evm/field-malformed, or eip155/address-checksum where its checksum fails."""
     out = dict(value)
     for f in fields:
+        if f["type"] != "address":
+            continue
         v = out.get(f["name"])
-        if f["type"] == "address" and is_address(v):
-            out[f["name"]] = signable_address(v)
+        if not is_address(v):
+            return checksum_refusal(v) or Refusal("evm/field-malformed")
+        out[f["name"]] = signable_address(v)
     return out
 
 
@@ -243,13 +242,15 @@ def permit2_typed_data(
     list. An empty permitted list, one of more than 32 entries, and a list with no witness are refused
     evm/field-malformed. So is a witness that is not a Witness, None included; whose type is not a str of an upper-case
     letter followed by up to 63 letters and digits, or is TokenPermissions or starts with Permit; whose fields is not a
-    list or tuple of mappings with a str name and type; or whose value is not a mapping. The witness is read once, and
-    the typed data is built from that one read. Every address it writes, the domain's verifyingContract, each token,
-    the spender and each witness member whose field type is address, is written as signable_address gives it."""
+    list or tuple of mappings with a str name and type; whose value is not a mapping; or whose value holds, for a
+    field of type address, a member that is not an address. An address whose letters mix cases and are not its EIP-55
+    checksum is eip155/address-checksum. The witness is read once, and the typed data is built from that one read. Every
+    address it writes, the domain's verifyingContract, each token, the spender and each witness member whose field type
+    is address, is written as signable_address gives it."""
     if isinstance(chain_id, bool) or not isinstance(chain_id, int) or not 0 < chain_id <= 2**53 - 1:
         return Refusal("evm/network-malformed")
     if not is_address(verifying_contract) or not is_address(spender):
-        return Refusal("evm/field-malformed")
+        return checksum_refusal(verifying_contract, spender) or Refusal("evm/field-malformed")
     if not is_uint256(nonce) or not is_uint256(deadline):
         return Refusal("evm/field-malformed")
     if not isinstance(permitted, (Mapping, list)):
@@ -259,8 +260,10 @@ def permit2_typed_data(
     if not 0 < len(entries) <= 32:
         return Refusal("evm/field-malformed")
     for entry in entries:
-        if not isinstance(entry, Mapping) or not is_address(entry.get("token")):
+        if not isinstance(entry, Mapping):
             return Refusal("evm/field-malformed")
+        if not is_address(entry.get("token")):
+            return checksum_refusal(entry.get("token")) or Refusal("evm/field-malformed")
         if not is_uint256(entry.get("amount")):
             return Refusal("evm/amount-malformed")
     token_permissions: list[Field] = [{"name": "token", "type": "address"}, {"name": "amount", "type": "uint256"}]
@@ -296,6 +299,9 @@ def permit2_typed_data(
         return Refusal("evm/field-malformed")
     if w.type == "TokenPermissions" or w.type.startswith("Permit"):
         return Refusal("evm/field-malformed")
+    signable = _signable_witness(w.fields, w.value)
+    if isinstance(signable, Refusal):
+        return signable
     primary_type = "PermitBatchWitnessTransferFrom" if batch else "PermitWitnessTransferFrom"
     return {
         "domain": domain,
@@ -317,7 +323,7 @@ def permit2_typed_data(
             "spender": spender,
             "nonce": nonce,
             "deadline": deadline,
-            "witness": _signable_witness(w.fields, w.value),
+            "witness": signable,
         },
     }
 
@@ -344,7 +350,7 @@ def bind_salt(receiver_authorizer: object, policy: object, h: object) -> str | R
     """keccak256(abi.encode(SALT_BINDING_TYPEHASH, receiverAuthorizer, policy, h))."""
     salt = normal_hash(h)
     if not is_address(receiver_authorizer) or not is_address(policy) or salt is None:
-        return Refusal("evm/field-malformed")
+        return checksum_refusal(receiver_authorizer, policy) or Refusal("evm/field-malformed")
     return keccak_hex(
         bytes32_word(SALT_BINDING_TYPEHASH)
         + address_word(receiver_authorizer)
@@ -363,10 +369,10 @@ def payment_hash(chain_id: int, escrow: str, p: object) -> str | Refusal:
     if isinstance(chain_id, bool) or not isinstance(chain_id, int) or not 0 < chain_id <= 2**53 - 1:
         return Refusal("evm/field-malformed")
     if not is_address(escrow) or not isinstance(p, PaymentInfo):
-        return Refusal("evm/field-malformed")
+        return checksum_refusal(escrow) or Refusal("evm/field-malformed")
     for address in (p.operator, p.payer, p.receiver, p.token, p.fee_receiver):
         if not is_address(address):
-            return Refusal("evm/field-malformed")
+            return checksum_refusal(address) or Refusal("evm/field-malformed")
     if not _within(p.max_amount, 120):
         return Refusal("evm/amount-malformed")
     for expiry in (p.pre_approval_expiry, p.authorization_expiry, p.refund_expiry):

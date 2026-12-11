@@ -14,9 +14,10 @@ from .._keccak import keccak256
 from .._types import Advertised, Broadcaster, Refusal
 from ._codec import b64u_decode, b64u_encode, canonical_or_none, js_json, to_hex
 from ._evm import ZERO_ADDRESS
-from ._jose import js_length, within_depth
+from ._jose import js_length, parse_json, within_depth
 from ._lcp import (
     agreement_fault,
+    checksum_refusal,
     from_lcp_string,
     is_address,
     is_https_link,
@@ -28,6 +29,7 @@ from ._lcp import (
 )
 from ._mpp_checks import (
     CARRIED_PAIRING_CHECKS,
+    LANDED_PAIRING_CHECKS,
     MAX_DECODED,
     MAX_JSON_DEPTH,
     PAIRING_CHECKS,
@@ -41,6 +43,7 @@ from ._mpp_checks import (
     usdc_profile,
     xrpl_network_of,
 )
+from ._position import LEGAL_CONTEXT_AGREEMENT, LEGAL_CONTEXT_POSITION, issue_position_in, namespace_of, stated_agreement_in
 
 MAX_CHALLENGES = 32
 MAX_CREDENTIAL = 65_536
@@ -49,6 +52,9 @@ LCP_KEYS = ("legalContext", "legalContextUrl", "legalContextAgreementUrl")
 TEMPO_DEFAULT_CHAIN = 42431
 TEMPO_V1_DEFAULT_CHAIN = 4217
 
+_CREDENTIAL_FIELD = re.compile("payment-authorization", re.IGNORECASE | re.ASCII)
+# The longest opaque text of a position at issue or an agreement read.
+_MAX_STATED_TEXT = 256
 _POSITION = re.compile(r"0|[1-9][0-9]?")
 _DID_PKH = re.compile(r"did:pkh:eip155:[1-9][0-9]{0,15}:(0x[0-9a-fA-F]{40})")
 _HEX_DIGITS = re.compile(r"0x[0-9a-fA-F]*")
@@ -213,17 +219,108 @@ def expires_of(checked: Checked) -> int | Refusal:
     return Refusal("mpp/expires-required") if checked.expires is None else checked.expires
 
 
-def check_challenge(c: object, placed: bool, carried: bool = False) -> Checked | Refusal:
+# ── The members an offer may state: the position at issue, and the agreement the payment follows.
+
+
+def _position_namespace(method: object, details: Mapping[str, Any]) -> str:
+    """The namespace of the network whose ledger a challenge's stated block or transaction is of, by its method; empty
+    for a method whose pairings read no ledger."""
+    if method in ("evm", "tempo"):
+        return "eip155"
+    if method in ("solana", "xrpl", "hedera"):
+        return str(method)
+    if method == "lcp":
+        network = details.get("network")
+        return namespace_of(network) if isinstance(network, str) else ""
+    if method == "usdc":
+        kind = details.get("type")
+        if kind in ("evm", "gateway"):
+            return "eip155"
+        return str(kind) if kind in ("solana", "stacks") else ""
+    return ""
+
+
+def _stated_in(member: str, members: Mapping[str, str], method: object, details: Mapping[str, Any]) -> dict[str, Any] | None | Refusal:
+    """What an opaque's members state in member, legalContextPosition or legalContextAgreement: None where they hold
+    none, and the value where they hold the one text of one, what JSON.stringify writes of its members in their order;
+    any other text is mpp/issue-position-malformed or mpp/agreement-malformed."""
+    if member not in members:
+        return None
+    position = member == LEGAL_CONTEXT_POSITION
+    malformed = Refusal("mpp/issue-position-malformed" if position else "mpp/agreement-malformed")
+    stated = members[member]
+    if js_length(stated) > _MAX_STATED_TEXT:
+        return malformed
+    read = issue_position_in if position else stated_agreement_in
+    value = read(parse_json(stated), _position_namespace(method, details))
+    return value if value is not None and js_json(value) == stated else malformed
+
+
+def _stated_by(challenge: object, member: str) -> dict[str, Any] | None | Refusal:
+    """What a challenge's opaque states in member (_stated_in). A value that is not a challenge, or whose opaque or
+    request does not decode, is mpp/challenge-malformed, mpp/opaque-malformed or mpp/request-malformed. An opaque echoed
+    as the object of its members is read by those members."""
+    if not is_echoed_shape(challenge):
+        return Refusal("mpp/challenge-malformed")
+    assert is_object(challenge)
+    members = opaque_members(challenge["opaque"]) if "opaque" in challenge else {}
+    if members is None:
+        return Refusal("mpp/opaque-malformed")
+    if member not in members:
+        return None
+    request = decode_object(challenge["request"])
+    md = request.get("methodDetails", {}) if request is not None else None
+    if not is_object(md):
+        return Refusal("mpp/request-malformed")
+    return _stated_in(member, members, challenge["method"], md)
+
+
+def position_of(challenge: object) -> dict[str, Any] | None | Refusal:
+    """The position at issue an MPP challenge states in its opaque's legalContextPosition, as the protocol package's
+    positionOf reads it: a string holding the one text {"number":"…","hash":"…"} of a block of the ledger the challenge
+    pays on (issue_position_in)."""
+    return _stated_by(challenge, LEGAL_CONTEXT_POSITION)
+
+
+def agreement_of(challenge: object) -> dict[str, Any] | None | Refusal:
+    """The agreement an MPP challenge's payment follows, stated in its opaque's legalContextAgreement, as the protocol
+    package's agreementOf reads it: a string holding the one text of a transaction or a block of the ledger the
+    challenge pays on (stated_agreement_in)."""
+    return _stated_by(challenge, LEGAL_CONTEXT_AGREEMENT)
+
+
+def without_agreement(challenge: object) -> object:
+    """A challenge as the ATR's binding slot holds it, as the protocol package's withoutAgreement gives it: its opaque
+    without legalContextAgreement, which the seller writes after H, and no opaque where that empties it. A challenge
+    that states none, or a value that is not a challenge, comes back as it is."""
+    if not is_challenge_shape(challenge):
+        return challenge
+    assert is_object(challenge)
+    members = decode_string_map(challenge["opaque"]) if "opaque" in challenge else None
+    if members is None or LEGAL_CONTEXT_AGREEMENT not in members:
+        return challenge
+    rest = {k: v for k, v in members.items() if k != LEGAL_CONTEXT_AGREEMENT}
+    base = {k: v for k, v in challenge.items() if k != "opaque"}
+    written = canonical_or_none(rest) if rest else None
+    return base if written is None else {**base, "opaque": b64u_encode(written.encode("utf-8"))}
+
+
+def check_challenge(c: object, placed: bool, carried: bool = False, landed: bool = False) -> Checked | Refusal:
     """The checks of pairings_of. With placed, opaque may carry the LCP members the seller's placement writes. With
     carried, the carrier the seller writes after placement, which pairings_of takes absent (the Lightning invoice), is
-    required. A realm with no UTF-8 form, which the attribution memo and the challenge hash cannot take, is
-    mpp/challenge-malformed."""
+    required. With landed, as with carried, and the pairings include the forms a payment that already moved under the
+    challenge is read by (the Tempo charge's push form). A realm with no UTF-8 form, which the attribution memo and the
+    challenge hash cannot take, is mpp/challenge-malformed, as is a header other than Payment-Authorization, in any
+    case. A position at issue or an agreement the opaque states must be well formed (_stated_in)."""
     if not is_challenge_shape(c):
         return Refusal("mpp/challenge-malformed")
     assert is_object(c)
     if not is_well_formed(c["realm"]):
         return Refusal("mpp/challenge-malformed")
-    check = (CARRIED_PAIRING_CHECKS if carried else PAIRING_CHECKS).get(f"{c['intent']}/{c['method']}")
+    if "header" in c and _CREDENTIAL_FIELD.fullmatch(c["header"]) is None:
+        return Refusal("mpp/challenge-malformed")
+    checks = LANDED_PAIRING_CHECKS if landed else CARRIED_PAIRING_CHECKS if carried else PAIRING_CHECKS
+    check = checks.get(f"{c['intent']}/{c['method']}")
     if check is None:
         return Refusal("mpp/not-this-pairing")
     expires = unix_of(c["expires"]) if "expires" in c else None
@@ -232,16 +329,19 @@ def check_challenge(c: object, placed: bool, carried: bool = False) -> Checked |
     request = decode_object(c["request"])
     if request is None:
         return Refusal("mpp/request-malformed")
-    if "opaque" in c:
-        present = decode_string_map(c["opaque"])
-        if present is None:
-            return Refusal("mpp/opaque-malformed")
-        if not placed and any(k in present for k in LCP_KEYS):
-            return Refusal("mpp/carrier-taken")
+    present = decode_string_map(c["opaque"]) if "opaque" in c else {}
+    if present is None:
+        return Refusal("mpp/opaque-malformed")
+    if not placed and any(k in present for k in LCP_KEYS):
+        return Refusal("mpp/carrier-taken")
     md = request.get("methodDetails")
     if "methodDetails" in request and not is_object(md):
         return Refusal("mpp/request-malformed")
     details: Mapping[str, Any] = md if is_object(md) else {}
+    for member in (LEGAL_CONTEXT_POSITION, LEGAL_CONTEXT_AGREEMENT):
+        stated = _stated_in(member, present, c["method"], details)
+        if isinstance(stated, Refusal):
+            return stated
     named = check(request, details, c)
     if isinstance(named, Refusal):
         return named
@@ -264,14 +364,15 @@ def pairings_of(c: object) -> tuple[str, ...] | Refusal:
     return checked if isinstance(checked, Refusal) else checked.pairings
 
 
-def checked_for(c: object, pairing: str) -> Checked | Refusal:
+def checked_for(c: object, pairing: str, landed: bool = False) -> Checked | Refusal:
     """A challenge as placed, held to pairing's filter: pairings_of's checks over it, with the LCP members the seller's
     placement writes allowed in opaque and the Lightning invoice required, and pairing among the pairings they name. A
     challenge they refuse gives their refusal, and one that does not offer pairing (another intent, method, credential
     type, mode or usdc profile, or no expires where pairing needs it) is mpp/not-this-pairing. Each pairing's build
     takes the chosen challenge through this one step, and its bound the echoed one (echoed_for), so none of them takes a
-    challenge pairings_of would not name for that pairing."""
-    checked = check_challenge(c, True, True)
+    challenge pairings_of would not name for that pairing, save the one landed admits (check_challenge), which the Tempo
+    charge's push form reads."""
+    checked = check_challenge(c, True, True, landed)
     if isinstance(checked, Refusal):
         return checked
     return checked if pairing in checked.pairings else Refusal("mpp/not-this-pairing")
@@ -573,7 +674,7 @@ def params_of(c: object) -> Params | Refusal:
         return Refusal("mpp/chain-id-required")
     escrow = details.get("escrowContract")
     if intent == "session" and not is_address(escrow):
-        return Refusal("mpp/escrow-malformed")
+        return checksum_refusal(escrow) or Refusal("mpp/escrow-malformed")
     return Params(
         method=str(method),
         intent=str(intent),
@@ -862,9 +963,9 @@ def echoed_of(challenge: Mapping[str, Any], request: dict[str, Any]) -> EchoedCh
     return EchoedChallenge(challenge, request, details, expires)
 
 
-def held_for(c: object, pairing: str) -> tuple[Bound, Checked] | Refusal:
+def held_for(c: object, pairing: str, landed: bool = False) -> tuple[Bound, Checked] | Refusal:
     """challenge_bound's checks, then the challenge's intent and method, which must be pairing's, and the challenge
-    held to pairing's filter (checked_for), whose refusal it gives, each read in wire form (as_wire)."""
+    held to pairing's filter (checked_for, with landed), whose refusal it gives, each read in wire form (as_wire)."""
     b = challenge_bound(c)
     if isinstance(b, Refusal):
         return b
@@ -873,17 +974,17 @@ def held_for(c: object, pairing: str) -> tuple[Bound, Checked] | Refusal:
     _, intent, method = pairing.split("/")[:3]
     if challenge["intent"] != intent or challenge["method"] != method:
         return Refusal("mpp/not-this-pairing")
-    checked = checked_for(challenge, pairing)
+    checked = checked_for(challenge, pairing, landed)
     if isinstance(checked, Refusal):
         return checked
     return b, checked
 
 
-def echoed_for(c: object, pairing: str) -> Echoed | Refusal:
+def echoed_for(c: object, pairing: str, landed: bool = False) -> Echoed | Refusal:
     """The echoed challenge of a credential for pairing: H from challenge_bound, the challenge's intent and method,
-    which must be pairing's, and the challenge held to pairing's filter (checked_for), whose refusal it gives. The
-    challenge is held in wire form (as_wire)."""
-    held = held_for(c, pairing)
+    which must be pairing's, and the challenge held to pairing's filter (checked_for, with landed), whose refusal it
+    gives. The challenge is held in wire form (as_wire)."""
+    held = held_for(c, pairing, landed)
     if isinstance(held, Refusal):
         return held
     assert is_object(c)
@@ -894,9 +995,10 @@ def echoed_for(c: object, pairing: str) -> Echoed | Refusal:
 
 
 def request_address(e: EchoedChallenge, key: str) -> str | Refusal:
-    """The request member key as an address, else mpp/request-malformed."""
+    """The request member key as an address, else mpp/request-malformed, or eip155/address-checksum where its checksum
+    fails."""
     v = e.request.get(key)
-    return v if isinstance(v, str) and is_address(v) else Refusal("mpp/request-malformed")
+    return v if is_address(v) else checksum_refusal(v) or Refusal("mpp/request-malformed")
 
 
 # MPP's challenge members, which is_challenge_shape reads.
@@ -965,17 +1067,29 @@ def offer_for(choice: object, h: object, pairing: str) -> Checked | Refusal:
     if isinstance(checked, Refusal):
         return checked
     if not is_address(choice.get("from")):
-        return Refusal("mpp/input-malformed")
+        return checksum_refusal(choice.get("from")) or Refusal("mpp/input-malformed")
     return checked
 
 
 # ── Helpers the pairings share.
 
 
-def did_pkh_address(source: object) -> str | None:
-    """The address of a did:pkh:eip155:<chain>:<address> source, lower-case, or None."""
+def _pkh_account(source: object) -> str | None:
+    """The account a did:pkh:eip155:<chain>:<account> source names, as written."""
     match = _DID_PKH.fullmatch(source) if isinstance(source, str) else None
-    return match.group(1).lower() if match is not None else None
+    return match.group(1) if match is not None else None
+
+
+def did_pkh_address(source: object) -> str | None:
+    """The address of a did:pkh:eip155:<chain>:<address> source, lower-case, or None, an address whose checksum fails
+    among them."""
+    account = _pkh_account(source)
+    return account.lower() if is_address(account) else None
+
+
+def source_checksum(source: object) -> Refusal | None:
+    """eip155/address-checksum for a did:pkh:eip155 source whose account's checksum fails; else None."""
+    return checksum_refusal(_pkh_account(source))
 
 
 def is_hex_bytes(value: object, low: int, high: int) -> bool:

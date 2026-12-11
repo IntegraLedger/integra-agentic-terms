@@ -38,6 +38,7 @@ XRPL = load("x402-exact-xrpl.json")["fixed"]
 XLM = load("x402-exact-stellar-precondition.json")
 LN = load("x402-exact-lnbtc.json")["fixed"]
 GW = load("x402-exact-eip155-gateway-batched.json")
+TEMPO = load("x402-exact-eip155-tempo-settlement.json")
 
 
 def _gw_row(case: str) -> tuple[str, Any, str]:
@@ -50,6 +51,9 @@ def _gw_row(case: str) -> tuple[str, Any, str]:
 # The batched build's members: from as the EVM builds read it, and its file's rows for a served minimum validity of 0
 # and a now of 599, from which no validAfter 600 seconds earlier is signed.
 GW_BAD = [("from", "0x12", "x402/option-malformed"), _gw_row("a served minimum validity of 0"), _gw_row("a now of 599")]
+
+# The Tempo settlement build's members: from as the EVM builds read it, and its file's row for a now of 599.
+TEMPO_BAD = [("from", "0x12", "x402/option-malformed"), ("now", TEMPO["build"][0]["set"]["now"], TEMPO["build"][0]["expect"])]
 
 EVM_MEMBERS = {"from": EVM["payer"], "now": EVM["now"]}
 EVM_BAD = [("from", "0x12", "x402/option-malformed"), ("now", -1, "x402/option-malformed")]
@@ -81,6 +85,11 @@ ROWS: dict[str, tuple[dict[str, Any], str, list[tuple[str, Any, str]]]] = {
         {"from": GW["fixed"]["payer"], "now": GW["fixed"]["now"], "minValiditySeconds": GW["fixed"]["minValiditySeconds"]},
         "x402/payload-malformed",
         GW_BAD,
+    ),
+    "x402/exact/eip155/tempo-settlement": (
+        {"from": TEMPO["fixed"]["payer"], "now": TEMPO["fixed"]["now"]},
+        "x402/payload-malformed",
+        TEMPO_BAD,
     ),
     "x402/auth-capture/eip155/eip3009": (EVM_MEMBERS, "x402/payload-malformed", EVM_BAD),
     "x402/auth-capture/eip155/permit2": (EVM_MEMBERS, "x402/payload-malformed", EVM_BAD),

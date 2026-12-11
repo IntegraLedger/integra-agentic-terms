@@ -142,6 +142,7 @@ def _erc7710(request: Mapping[str, Any], network: str | None = None, opened: Ope
 # Each pairing's summary, by pairing id, as the profile's table fills its row.
 SUMMARIES: dict[str, SummaryEntry] = {
     "x402/exact/eip155/eip3009": SummaryEntry(show=_transfer_with_authorization),
+    "x402/exact/eip155/tempo-settlement": SummaryEntry(show=_transfer_with_authorization),
     "x402/exact/eip155/erc7710": SummaryEntry(show=_erc7710),
     "x402/exact/eip155/erc7710-salt": SummaryEntry(show=_erc7710),
     "ap2/checkout-mandate": SummaryEntry(show=ap2_checkout_mandate),

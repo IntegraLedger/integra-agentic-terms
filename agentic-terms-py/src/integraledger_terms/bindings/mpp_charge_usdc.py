@@ -12,7 +12,7 @@ from .._keccak import keccak256
 from .._types import Act, Advertised, AgreementData, Broadcaster, Coverage, Refusal
 from ._codec import b58_encode, b64u_decode, canonical_or_none, to_hex
 from ._jose import UNPARSED, parse_json
-from ._lcp import UINT256_LIMIT, is_address, is_object, normal_hash, uint256_of
+from ._lcp import UINT256_LIMIT, checksum_refusal, is_address, is_object, normal_hash, uint256_of
 from ._mpp import (
     Checked,
     MppUnsigned,
@@ -126,7 +126,7 @@ def _evm_build(choice: Any, h: AtrHash) -> MppUnsigned | Refusal:
         return Refusal("mpp/input-malformed")
     from_ = choice.get("from")
     if not is_address(from_):
-        return Refusal("mpp/input-malformed")
+        return checksum_refusal(from_) or Refusal("mpp/input-malformed")
     challenge = dict(o.challenge)
     request_hash = usdc_request_hash(challenge["request"])
     if isinstance(request_hash, Refusal):

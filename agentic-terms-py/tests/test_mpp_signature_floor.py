@@ -53,10 +53,12 @@ def finished(p: Pairing, size: int) -> Finished | Declined:
 
 def carries(signed: dict[str, Any], size: int) -> bool:
     """The payload carries the signature of size bytes: as each member named signature or voucherSignature, or, for a
-    key authorization, at the end of the signed authorization's encoding."""
+    key authorization, at the end of the signed authorization's encoding, a 65-byte one's v, 1, as Tempo's node writes
+    it back, 28."""
     p = signed["payload"]
     if p.get("type") == "keyAuthorization":
-        return isinstance(p["signature"], str) and p["signature"].endswith(signature_of(size)[2:])
+        written = signature_of(size)[2:] if size != 65 else signature_of(size)[2:-2] + "1c"
+        return isinstance(p["signature"], str) and p["signature"].endswith(written)
     found = [p[k] for k in ("signature", "voucherSignature") if k in p]
     return bool(found) and set(found) == {signature_of(size)}
 

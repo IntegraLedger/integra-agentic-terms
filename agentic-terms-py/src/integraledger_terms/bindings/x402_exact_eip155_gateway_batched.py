@@ -15,7 +15,7 @@ from typing import Any, Literal
 from .._core import AtrHash, is_hash
 from .._types import Act, Advertised, AgreementData, Broadcaster, Coverage, Json, Refusal
 from ._evm import signable_address
-from ._lcp import chain_id_of, is_address, safe_int, uint256_of
+from ._lcp import checksum_refusal, chain_id_of, is_address, safe_int, uint256_of
 from ._x402 import (
     MAX_SIGNATURE_BYTES,
     accepted_by,
@@ -97,7 +97,7 @@ def _filter(o: Mapping[str, Any]) -> Literal[True] | Refusal | None:
     non-empty extra.splits is x402/splits-not-carried; another extra.version than "1" and "2", an
     extra.verifyingContract that is not the Gateway Wallet on the option's network, at version "1" an asset other than
     that network's USDC, or an asset, payTo, amount or maxTimeoutSeconds the payment cannot carry is
-    x402/option-malformed."""
+    x402/option-malformed, or eip155/address-checksum where the first of these to fail is an address's checksum."""
     if o.get("scheme") != "exact":
         return None
     chain = chain_id_of(o.get("network"))
@@ -108,22 +108,28 @@ def _filter(o: Mapping[str, Any]) -> Literal[True] | Refusal | None:
         return None
     if "splits" in extra and extra["splits"] != []:
         return Refusal("x402/splits-not-carried")
+    malformed = Refusal("x402/option-malformed")
     network = NETWORKS.get(chain)
     version = _version_of(extra)
-    wallet, asset = extra.get("verifyingContract"), o.get("asset")
+    wallet, asset, pay_to = extra.get("verifyingContract"), o.get("asset"), o.get("payTo")
+    if network is None or version is None:
+        return malformed
+    if not is_address(wallet):
+        return checksum_refusal(wallet) or malformed
+    if wallet.lower() != network[0]:
+        return malformed
+    if not is_address(asset):
+        return checksum_refusal(asset) or malformed
+    if version == "1" and asset.lower() != network[1]:
+        return malformed
+    if not is_address(pay_to):
+        return checksum_refusal(pay_to) or malformed
     payable = (
-        network is not None
-        and version is not None
-        and is_address(wallet)
-        and wallet.lower() == network[0]
-        and is_address(asset)
-        and (version == "2" or asset.lower() == network[1])
-        and is_address(o.get("payTo"))
-        and is_amount(o.get("amount"))
+        is_amount(o.get("amount"))
         and uint256_of(o.get("amount")) is not None
         and timeout_seconds(o.get("maxTimeoutSeconds")) is not None
     )
-    return True if payable else Refusal("x402/option-malformed")
+    return True if payable else malformed
 
 
 def is_gateway_batched(option: object) -> bool:
@@ -222,7 +228,7 @@ class X402ExactEip155GatewayBatched:
             return Refusal("x402/not-v2")
         payer, now = choice.get("from"), safe_int(choice.get("now"))
         if not is_address(payer) or now is None or now < _VALID_BEFORE_SIGNING:
-            return Refusal("x402/option-malformed")
+            return checksum_refusal(payer) or Refusal("x402/option-malformed")
         minimum = safe_int(choice.get("minValiditySeconds"))
         if minimum is None or minimum <= 0:
             return Refusal("x402/option-malformed")

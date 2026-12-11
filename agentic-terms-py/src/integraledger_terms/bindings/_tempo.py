@@ -9,7 +9,7 @@ from typing import Any
 from .._keccak import keccak256
 from .._types import Refusal
 from ._codec import hex_bytes, to_hex
-from ._lcp import is_address, normal_hash
+from ._lcp import checksum_refusal, is_address, normal_hash
 from ._mpp_evm import address_word, uint_word
 from ._rlp import RlpItem, rlp_bytes, rlp_decode, rlp_list, rlp_uint, rlp_uint_bytes
 from ._secp256k1 import N, recover
@@ -47,8 +47,14 @@ _KEYCHAIN_V1 = 0x03
 _KEYCHAIN_V2 = 0x04
 # A configurable account's signature (Tempo T14): 0x05 ‖ rlp([account, config, approvals]).
 _CONFIGURABLE = 0x05
-# The most owner approvals a configurable account signature carries, as read here.
+# The most owners a configurable account's config names, the most owner approvals its signature carries, and the domain
+# of those approvals (tempoxyz/tempo tempo/v1.19.3, crates/primitives/src/transaction/configurable_account/mod.rs).
+_MAX_OWNERS = 48
 _MAX_OWNER_APPROVALS = 8
+_APPROVAL_DOMAIN = b"tempo:configurable-account:signature"
+_NONCE_KEY = 6
+# The nonce key of the expiring nonce (TIP-1009).
+_EXPIRING_NONCE_KEY = 2**256 - 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +110,28 @@ def _envelope(wire: object) -> list[RlpItem] | Refusal:
     return items
 
 
+def expiring_without_bound(signed_tx: bytes) -> bool:
+    """Whether the transaction signs the expiring nonce key with no valid_before, which Tempo's node refuses
+    (tempoxyz/tempo tempo/v1.19.3, crates/evm/src/handler.rs, ExpiringNonceMissingValidBefore), so it never lands."""
+    items = _envelope(signed_tx)
+    if isinstance(items, Refusal):
+        return False
+    return rlp_uint(items[_NONCE_KEY]) == _EXPIRING_NONCE_KEY and not items[_VALID_BEFORE].data
+
+
+def as_tempo_writes(signature: bytes) -> bytes:
+    """A signature as Tempo's node writes it back: a secp256k1 signature's v as 27 or 28; any other as given."""
+    if len(signature) != _SECP256K1_LENGTH:
+        return signature
+    parity = _parity_of(signature[64])
+    return signature if parity is None else signature[:64] + bytes([27 + parity])
+
+
+def _parity_of(v: int) -> int | None:
+    """The recovery parity a secp256k1 signature's v names: v of 0, 1, 27, 28 or 35 and above; None for any other."""
+    return v if v in (0, 1) else v - 27 if v in (27, 28) else (v - 35) % 2 if v >= 35 else None
+
+
 def decode_tempo_tx(wire: bytes) -> TempoTx | Refusal:
     """The chain id, the calls and valid_before of a signed 0x76 transaction. Each call is rlp([to, value, input]),
     an empty to read as None; valid_before written empty is None. At most 64 calls."""
@@ -134,7 +162,7 @@ def memo_calldata(to: object, amount: object, memo: object) -> str | Refusal:
     """transferWithMemo(to, amount, memo) calldata: the selector, then the three 32-byte words."""
     m = normal_hash(memo)
     if not is_address(to) or not _is_uint(amount, 256) or m is None:
-        return Refusal("tempo/tx-malformed")
+        return checksum_refusal(to) or Refusal("tempo/tx-malformed")
     assert isinstance(to, str) and isinstance(amount, int)
     return TRANSFER_WITH_MEMO_SELECTOR + address_word(to).hex() + uint_word(amount).hex() + m[2:]
 
@@ -147,7 +175,7 @@ def tempo_channel_id(d: Any) -> str | Refusal:
     salt, nonce_hash = normal_hash(d.get("salt")), normal_hash(d.get("expiringNonceHash"))
     for k in ("payer", "payee", "operator", "token", "authorizedSigner", "escrow"):
         if not is_address(d.get(k)):
-            return Refusal("tempo/descriptor-mismatch")
+            return checksum_refusal(d.get(k)) or Refusal("tempo/descriptor-mismatch")
     chain_id = d.get("chainId")
     if salt is None or nonce_hash is None or isinstance(chain_id, bool) or not isinstance(chain_id, int) or chain_id <= 0:
         return Refusal("tempo/descriptor-mismatch")
@@ -184,7 +212,7 @@ def expiring_nonce_hash(signed_tx: bytes, sender: object) -> str | Refusal:
     if isinstance(items, Refusal):
         return items
     if not is_address(sender):
-        return Refusal("tempo/tx-malformed")
+        return checksum_refusal(sender) or Refusal("tempo/tx-malformed")
     assert isinstance(sender, str)
     return to_hex(keccak256(_sender_signed(items) + bytes.fromhex(sender[2:])))
 
@@ -201,10 +229,9 @@ def _primitive_signer(signature: bytes, digest: bytes) -> str | Refusal:
     them. A P256 or WebAuthn signature is not verified offline."""
     bad = Refusal("tempo/tx-malformed")
     if len(signature) == _SECP256K1_LENGTH:
-        v = signature[64]
-        parity = v if v in (0, 1) else v - 27 if v in (27, 28) else (v - 35) % 2 if v >= 35 else -1
+        parity = _parity_of(signature[64])
         r, s = int.from_bytes(signature[:32], "big"), int.from_bytes(signature[32:64], "big")
-        if parity < 0 or s > N // 2:
+        if parity is None or s > N // 2:
             return bad
         key = recover(digest, r, s, parity == 1)
         return bad if key is None else _address_of_key(key)
@@ -216,45 +243,107 @@ def _primitive_signer(signature: bytes, digest: bytes) -> str | Refusal:
     return bad
 
 
-def _configurable_account(signature: bytes) -> str | Refusal:
-    """The account a configurable account signature names: 0x05 ‖ rlp([account, config, approvals]), the account 20
-    bytes not all zero, the config a list, the approvals one to eight byte strings, each a primitive signature by its
-    form (65 bytes; 0x01 and 129 bytes; 0x02 and 128 to 2,048 bytes). Any other form is tempo/tx-malformed. Tempo's
-    node returns that account as the signer once the owners' approvals reach the embedded config's threshold and the
-    config matches the account's stored commitment (tempoxyz/tempo f80ab3c7,
-    crates/primitives/src/transaction/configurable_account/mod.rs: ConfigurableAccountSignature, recover_account,
-    validate_account_commitment). Neither the approvals nor the commitment is checked here, as a keychain signature's
-    key is not checked against the account's keychain: the account is the one the signature names, and the node decides
-    whether its owners approved."""
-    bad = Refusal("tempo/tx-malformed")
+def _is_primitive(signature: bytes) -> bool:
+    """A primitive signature's form: 65 bytes; 0x01 and 129 bytes; or 0x02 and 128 to 2,048 bytes."""
+    n, kind = len(signature), signature[:1]
+    return (
+        n == _SECP256K1_LENGTH
+        or (kind == bytes([_P256]) and n == 1 + _P256_LENGTH)
+        or (kind == bytes([_WEBAUTHN]) and 1 + _WEBAUTHN_MIN <= n <= 1 + _WEBAUTHN_MAX)
+    )
+
+
+def _address20(item: RlpItem) -> bytes | None:
+    """An RLP item that is a 20-byte address, not zero; None for any other."""
+    return item.data if not item.is_list and len(item.data) == 20 and any(item.data) else None
+
+
+def _uint_at_most(item: RlpItem, size: int) -> int | None:
+    """An RLP item that is a canonical unsigned integer of at most size bytes; None for any other."""
+    return rlp_uint(item) if not item.is_list and len(item.data) <= size else None
+
+
+@dataclass(frozen=True, slots=True)
+class _Configurable:
+    """A configurable account signature decoded: the account, its config's version, threshold and owners, each owner's
+    weight by its address, and the owners' approvals."""
+
+    account: bytes
+    version: int
+    threshold: int
+    owners: dict[bytes, int]
+    approvals: list[bytes]
+
+
+def _decode_configurable(signature: bytes) -> _Configurable | None:
+    """A configurable account signature, 0x05 ‖ rlp([account, config, approvals]), its form checked as Tempo's node
+    checks it (tempoxyz/tempo tempo/v1.19.3, crates/primitives/src/transaction/configurable_account/mod.rs): the account
+    20 bytes, not zero; the config rlp([salt (32 bytes), version (64-bit), threshold (8-bit, not zero), owners]), one to
+    48 owners, each rlp([owner (20 bytes, not zero, and at version 0 not the account), weight (8-bit, not zero)]),
+    strictly ascending, their weights summing to at most 255 and the eight heaviest reaching the threshold; and one to
+    eight approvals, each a primitive signature by its form. None for any other form."""
     top = rlp_decode(signature[1:], _MAX_WIRE_DEPTH)
     if top is None or top.items is None or len(top.items) != 3:
+        return None
+    account, config, approvals = _address20(top.items[0]), top.items[1].items, top.items[2].items
+    if account is None or config is None or len(config) != 4 or approvals is None:
+        return None
+    salt, version, threshold, listed = config[0], _uint_at_most(config[1], 8), _uint_at_most(config[2], 1), config[3].items
+    if salt.is_list or len(salt.data) != 32 or version is None or not threshold:
+        return None
+    if listed is None or not 0 < len(listed) <= _MAX_OWNERS:
+        return None
+    owners: dict[bytes, int] = {}
+    last = b""
+    for entry in listed:
+        if entry.items is None or len(entry.items) != 2:
+            return None
+        owner, weight = _address20(entry.items[0]), _uint_at_most(entry.items[1], 1)
+        if owner is None or not weight or owner <= last or (version == 0 and owner == account):
+            return None
+        owners[owner] = weight
+        last = owner
+    if sum(owners.values()) > 255 or sum(sorted(owners.values(), reverse=True)[:_MAX_OWNER_APPROVALS]) < threshold:
+        return None
+    if not 0 < len(approvals) <= _MAX_OWNER_APPROVALS or any(a.is_list or not _is_primitive(a.data) for a in approvals):
+        return None
+    return _Configurable(account, version, threshold, owners, [a.data for a in approvals])
+
+
+def _configurable_account(signature: bytes, inner: bytes) -> str | Refusal:
+    """The account a configurable account signature approves inner for, its owners' quorum verified as Tempo's node
+    verifies it without state (configurable_account/mod.rs, verify_approvals): each approval signs
+    keccak256("tempo:configurable-account:signature" ‖ inner ‖ the account ‖ the config's version, 8 bytes); its signer
+    (_primitive_signer) is an owner; the signers are strictly ascending; and their weights reach the threshold at the
+    last approval, none after it, and fall below it without the lightest. Any other signature is tempo/tx-malformed. A
+    P256 or WebAuthn approval is not verified offline, and the config is not held to the account's stored commitment,
+    which the node reads when it executes the transaction."""
+    bad = Refusal("tempo/tx-malformed")
+    c = _decode_configurable(signature)
+    if c is None:
         return bad
-    account, config, approvals = top.items
-    if account.is_list or len(account.data) != 20 or not any(account.data):
-        return bad
-    if not config.is_list or approvals.items is None:
-        return bad
-    if not 0 < len(approvals.items) <= _MAX_OWNER_APPROVALS:
-        return bad
-    for a in approvals.items:
-        if a.is_list:
+    digest = keccak256(_APPROVAL_DOMAIN + inner + c.account + c.version.to_bytes(8, "big"))
+    weights: list[int] = []
+    last = b""
+    for approval in c.approvals:
+        signer = _primitive_signer(approval, digest)
+        if isinstance(signer, Refusal) or sum(weights) >= c.threshold:
             return bad
-        n = len(a.data)
-        primitive = (
-            n == _SECP256K1_LENGTH
-            or (a.data[:1] == bytes([_P256]) and n == 1 + _P256_LENGTH)
-            or (a.data[:1] == bytes([_WEBAUTHN]) and 1 + _WEBAUTHN_MIN <= n <= 1 + _WEBAUTHN_MAX)
-        )
-        if not primitive:
+        owner = bytes.fromhex(signer[2:])
+        if owner not in c.owners or owner <= last:
             return bad
-    return to_hex(account.data)
+        weights.append(c.owners[owner])
+        last = owner
+    if not c.threshold <= sum(weights) < c.threshold + min(weights):
+        return bad
+    return to_hex(c.account)
 
 
 def _account_signer(signature: bytes, digest: bytes) -> str | Refusal:
-    """The signer of an account signature over digest: a primitive signature's signer, or the account a 0x05 names."""
+    """The signer of an account signature over digest: a primitive signature's signer, or the account a 0x05 approves
+    for."""
     if len(signature) != _SECP256K1_LENGTH and signature[:1] == bytes([_CONFIGURABLE]):
-        return _configurable_account(signature)
+        return _configurable_account(signature, digest)
     return _primitive_signer(signature, digest)
 
 
@@ -262,19 +351,20 @@ def tempo_sender(signed_tx: bytes) -> str | Refusal:
     """The sender of a signed 0x76 transaction, or of the 0x78 form, as Tempo's node reads it from the sender's
     signature over what the sender signed (_sender_signed), a 0x78 envelope whose item 11 names another account being
     tempo/tx-malformed: a primitive signature's signer (_primitive_signer), or for a keychain signature (0x04, a 20-byte
-    account and a primitive signature over keccak256(0x04 ‖ that hash ‖ the account)) that account, or for a
-    configurable account signature (0x05, Tempo T14) the account it names (_configurable_account). Only a secp256k1
-    signature's signer is recovered; a P256, WebAuthn, keychain or configurable account signature is not verified
-    offline, a keychain's key not checked against the account's keychain. A keychain signature of type 0x03
-    is tempo/tx-malformed: Tempo's transaction specification rejects that format from T1C onward ("Keychain";
-    "Transaction Validation", step 1), and Tempo's node refuses it once T1C is active (tempoxyz/tempo 7d4fd03,
-    crates/revm/src/handler.rs: validate_version(cfg.spec().is_t1c()), which answers LegacyKeychainSignature), from
-    timestamp 1773327600 on chain 4217 and 1773068400 on chain 42431 (crates/hardfork/src/constants.rs,
-    MAINNET_T1C_TIMESTAMP and MODERATO_T1C_TIMESTAMP). Any other signature is tempo/tx-malformed. The 0x05 type is
-    read because Tempo's node includes it once T14 is active ("accounts with multiple signers sign with the 0x05
-    multisig signature… If you parse or verify Tempo transaction signatures yourself, handle this type", Tempo's T14
-    upgrade notes; scheduled on chain 42431 from 2026-11-24 15:00 UTC and on chain 4217 from 2026-12-08 15:00 UTC);
-    before T14 the node answers it "Unknown signature type identifier", so no such transaction lands."""
+    account and an approval over keccak256(0x04 ‖ that hash ‖ the account), a primitive signature or a configurable
+    account's, the delegate a configurable access key names) that account, or for a configurable account signature
+    (0x05, Tempo T14) the account its owners approve for (_configurable_account). Only a secp256k1 signature's signer is
+    recovered; a P256 or WebAuthn signature is not verified offline, and neither a keychain's key nor a configurable
+    account's config is checked against the chain's state. A keychain signature of type 0x03 is tempo/tx-malformed:
+    Tempo's transaction specification rejects that format from T1C onward ("Keychain"; "Transaction Validation", step
+    1), and Tempo's node refuses it once T1C is active (tempoxyz/tempo 7d4fd03, crates/revm/src/handler.rs:
+    validate_version(cfg.spec().is_t1c()), which answers LegacyKeychainSignature), from timestamp 1773327600 on chain
+    4217 and 1773068400 on chain 42431 (crates/hardfork/src/constants.rs, MAINNET_T1C_TIMESTAMP and
+    MODERATO_T1C_TIMESTAMP). Any other signature is tempo/tx-malformed. The 0x05 type is read because Tempo's node
+    includes it once T14 is active ("accounts with multiple signers sign with the 0x05 multisig signature… If you parse
+    or verify Tempo transaction signatures yourself, handle this type", Tempo's T14 upgrade notes; scheduled on chain
+    42431 from 2026-11-24 15:00 UTC and on chain 4217 from 2026-12-08 15:00 UTC); before T14 the node answers it
+    "Unknown signature type identifier", so no such transaction lands."""
     items = _envelope(signed_tx)
     if isinstance(items, Refusal):
         return items
@@ -287,16 +377,15 @@ def tempo_sender(signed_tx: bytes) -> str | Refusal:
 
 def _signer_of(items: list[RlpItem]) -> str | Refusal:
     """The sender, read from the envelope's last item over the bytes the sender signed: a secp256k1 signature's signer,
-    recovered; the address of the key a P256 or WebAuthn signature carries; or the account a keychain (0x04) or
-    configurable account (0x05) signature names. A P256, WebAuthn, keychain or configurable account signature is not
-    verified offline."""
+    recovered; the address of the key a P256 or WebAuthn signature carries; the account a keychain signature (0x04)
+    names, once its approval reads; or the account a configurable account signature (0x05) approves for."""
     signature = items[-1].data
     digest = keccak256(_sender_signed(items))
     if len(signature) != _SECP256K1_LENGTH and signature[:1] == bytes([_KEYCHAIN_V2]):
         account = signature[1:21]
         if len(account) != 20:
             return Refusal("tempo/tx-malformed")
-        inner = _primitive_signer(signature[21:], keccak256(bytes([_KEYCHAIN_V2]) + digest + account))
+        inner = _account_signer(signature[21:], keccak256(bytes([_KEYCHAIN_V2]) + digest + account))
         return inner if isinstance(inner, Refusal) else to_hex(account)
     return _account_signer(signature, digest)
 
@@ -314,8 +403,8 @@ def authorization_signatures(signed_tx: bytes) -> list[bytes] | Refusal:
     auth.signature().validate_version(cfg.spec().is_t1c()) for each entry, which answers LegacyKeychainSignature), as it
     is on chains 4217 and 42431 (tempo_sender). So is an entry whose signature is a configurable account signature, a
     length other than 65 bytes and the first byte 0x05: Tempo's T14 upgrade notes state that the 0x05 signature "isn't
-    valid as a fee payer signature, in subblock transactions, or in authorization lists". No other part of an entry is
-    read."""
+    valid as a fee payer signature, in subblock transactions, or in authorization lists", whether it is the entry's
+    signature or the approval a keychain signature of type 0x04 carries. No other part of an entry is read."""
     items = _envelope(signed_tx)
     if isinstance(items, Refusal):
         return items
@@ -326,7 +415,9 @@ def authorization_signatures(signed_tx: bytes) -> list[bytes] | Refusal:
             return Refusal("tempo/tx-malformed")
         if len(signature.data) != _SECP256K1_LENGTH and signature.data[:1] == bytes([_KEYCHAIN_V1]):
             return Refusal("tempo/tx-malformed")
-        if len(signature.data) != _SECP256K1_LENGTH and signature.data[:1] == bytes([_CONFIGURABLE]):
+        keychain = len(signature.data) != _SECP256K1_LENGTH and signature.data[:1] == bytes([_KEYCHAIN_V2])
+        approval = signature.data[21:] if keychain else signature.data
+        if len(approval) != _SECP256K1_LENGTH and approval[:1] == bytes([_CONFIGURABLE]):
             return Refusal("tempo/tx-malformed")
         signatures.append(signature.data)
     return signatures
@@ -341,7 +432,9 @@ def encode_key_authorization(a: Any, signature: str | None = None) -> bytes | Re
     witness = normal_hash(a.get("witness"))
     if not _is_uint(a.get("chainId"), 64) or not _is_uint(a.get("expiry"), 64) or witness is None:
         return bad
-    if not is_address(a.get("keyId")) or a.get("keyType") not in (0, 1, 2) or isinstance(a.get("keyType"), bool):
+    if not is_address(a.get("keyId")):
+        return checksum_refusal(a.get("keyId")) or bad
+    if a.get("keyType") not in (0, 1, 2) or isinstance(a.get("keyType"), bool):
         return bad
     limits_in, calls_in = a.get("limits"), a.get("allowedCalls")
     if not isinstance(limits_in, list) or len(limits_in) > _MAX_SCOPES:
@@ -351,21 +444,23 @@ def encode_key_authorization(a: Any, signature: str | None = None) -> bytes | Re
     limits: list[bytes] = []
     for lim in limits_in:
         if not is_address(lim.get("token")) or not _is_uint(lim.get("limit"), 256) or not _is_uint(lim.get("period"), 64):
-            return bad
+            return checksum_refusal(lim.get("token")) or bad
         limits.append(rlp_list([rlp_bytes(bytes.fromhex(lim["token"][2:])), rlp_uint_bytes(lim["limit"]), rlp_uint_bytes(lim["period"])]))
     scopes: list[bytes] = []
     for s in calls_in:
         rules_in = s.get("selectorRules")
         if not is_address(s.get("target")) or not isinstance(rules_in, list) or len(rules_in) > _MAX_SCOPES:
-            return bad
+            return checksum_refusal(s.get("target")) or bad
         rules: list[bytes] = []
         for r in rules_in:
             selector = hex_bytes(r.get("selector"))
             recipients = r.get("recipients")
             if selector is None or len(selector) != 4:
                 return bad
-            if not isinstance(recipients, list) or len(recipients) > _MAX_SCOPES or not all(is_address(x) for x in recipients):
+            if not isinstance(recipients, list) or len(recipients) > _MAX_SCOPES:
                 return bad
+            if not all(is_address(x) for x in recipients):
+                return checksum_refusal(*recipients) or bad
             rules.append(rlp_list([rlp_bytes(selector), rlp_list([rlp_bytes(bytes.fromhex(x[2:])) for x in recipients])]))
         scopes.append(rlp_list([rlp_bytes(bytes.fromhex(s["target"][2:])), rlp_list(rules)]))
     authorization = rlp_list(

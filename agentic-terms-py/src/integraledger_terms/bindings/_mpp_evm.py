@@ -6,7 +6,7 @@ from typing import Any
 
 from .._types import Refusal
 from ._evm import ZERO_ADDRESS, signable_address
-from ._lcp import is_address, normal_hash, uint256_of
+from ._lcp import checksum_refusal, is_address, normal_hash, uint256_of
 
 UINT256_LIMIT = 2**256
 MAX_SAFE_INTEGER = 2**53 - 1
@@ -54,7 +54,7 @@ def eip3009_typed_data(
     if amount is None:
         return Refusal("evm/amount-malformed")
     if not is_address(asset) or not is_address(from_) or not is_address(to):
-        return Refusal("evm/field-malformed")
+        return checksum_refusal(asset, from_, to) or Refusal("evm/field-malformed")
     if not is_uint256(valid_after) or not is_uint256(valid_before):
         return Refusal("evm/field-malformed")
     n = normal_hash(nonce)

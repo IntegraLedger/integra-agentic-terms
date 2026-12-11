@@ -11,7 +11,8 @@ from typing import Any, Literal
 from .._core import AtrHash, agreement_value, is_hash
 from .._types import Act, Advertised, AgreementData, Broadcaster, Coverage, Json, Refusal
 from ._evm import signable_address
-from ._lcp import chain_id_of, is_address, safe_int, uint256_of
+from ._lcp import chain_id_of, checksum_refusal, is_address, safe_int, uint256_of
+from ._tempo_settlement import asks_tempo_binding
 from ._x402 import accepted_by, carried_as, chosen, filter_of, is_amount, read_for, timeout_seconds, x402_broadcaster
 
 ID = "x402/exact/eip155/eip3009"
@@ -40,8 +41,9 @@ _TRANSFER_WITH_AUTHORIZATION = [
 
 
 def passes(option: object) -> bool:
-    """The pairing's filter: scheme exact, an eip155 network, EIP-3009 as the transfer method, a known flow."""
-    if not isinstance(option, Mapping):
+    """The pairing's filter: scheme exact, an eip155 network, EIP-3009 as the transfer method, a known flow, and no
+    request for Tempo's settlement binding, which is x402/exact/eip155/tempo-settlement's alone."""
+    if not isinstance(option, Mapping) or asks_tempo_binding(option):
         return False
     if option.get("scheme") != "exact":
         return False
@@ -57,25 +59,24 @@ def passes(option: object) -> bool:
     return True
 
 
-def _payable(option: Mapping[str, Any]) -> bool:
+def _payable(option: Mapping[str, Any]) -> bool | Refusal:
     """True for an option build can turn into typed data: the token's EIP-712 name and version, the asset and payee
-    addresses, an amount below 2^256 that is positive (is_amount) or the agreement's floor, "0", and a time bound that
-    is a safe integer above zero."""
+    addresses (eip155/address-checksum where the first that fails fails its checksum), an amount below 2^256 that is
+    positive (is_amount) or the agreement's floor, "0", and a time bound that is a safe integer above zero."""
     extra = option.get("extra")
     if not isinstance(extra, Mapping):
         return False
     name, version = extra.get("name"), extra.get("version")
-    return (
-        isinstance(name, str)
-        and name != ""
-        and isinstance(version, str)
-        and version != ""
-        and is_address(option.get("asset"))
+    if not isinstance(name, str) or name == "" or not isinstance(version, str) or version == "":
+        return False
+    pays = (
+        is_address(option.get("asset"))
         and is_address(option.get("payTo"))
         and (is_amount(option.get("amount")) or option.get("amount") == FLOOR)
         and uint256_of(option.get("amount")) is not None
         and timeout_seconds(option.get("maxTimeoutSeconds")) is not None
     )
+    return pays or checksum_refusal(option.get("asset"), option.get("payTo")) or False
 
 
 _SERVED = filter_of(passes, _payable)
@@ -84,16 +85,19 @@ _SERVED = filter_of(passes, _payable)
 def _filter(option: Mapping[str, Any]) -> Literal[True] | Refusal | None:
     """The pairing's one option filter, which read, build and bound apply: an option the pairing names and build can
     pay. An option it names that is signed under another domain than the token's, Circle Gateway's batched option
-    (extra.name GatewayWalletBatched) or any whose extra.verifyingContract is present and not its asset, compared without
-    regard to case, is x402/batched-not-eip3009: signed under the token's domain it would be valid nowhere."""
+    (extra.name GatewayWalletBatched) or any whose extra.verifyingContract is an address and not its asset's, is
+    x402/batched-not-eip3009: signed under the token's domain it would be valid nowhere. An extra.verifyingContract that
+    is no address is x402/option-malformed, or eip155/address-checksum where its checksum fails."""
     if passes(option):
         extra = option.get("extra", {})
-        verifying, asset = extra.get("verifyingContract"), option.get("asset")
-        if extra.get("name") == "GatewayWalletBatched" or (
-            "verifyingContract" in extra
-            and not (isinstance(verifying, str) and isinstance(asset, str) and verifying.lower() == asset.lower())
-        ):
+        if extra.get("name") == "GatewayWalletBatched":
             return Refusal("x402/batched-not-eip3009")
+        if "verifyingContract" in extra:
+            verifying, asset = extra["verifyingContract"], option.get("asset")
+            if not is_address(verifying):
+                return checksum_refusal(verifying) or Refusal("x402/option-malformed")
+            if not isinstance(asset, str) or verifying.lower() != asset.lower():
+                return Refusal("x402/batched-not-eip3009")
     return _SERVED(option)
 
 
@@ -149,7 +153,7 @@ class X402ExactEip155Eip3009:
         payer = choice.get("from")
         now = safe_int(choice.get("now"))
         if not is_address(payer) or now is None or now < 0:
-            return Refusal("x402/option-malformed")
+            return checksum_refusal(payer) or Refusal("x402/option-malformed")
         required = choice.get("required")
         accepted = choice.get("accepted")
         served = chosen(required, accepted, _FILTER)

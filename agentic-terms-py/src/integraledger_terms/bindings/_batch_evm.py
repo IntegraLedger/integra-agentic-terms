@@ -9,7 +9,7 @@ from .._keccak import keccak256
 from .._types import Refusal
 from ._batch import is_delay
 from ._evm import address_word, bytes32_word, hex_of, non_zero_address, uint_word
-from ._lcp import is_address, is_object, safe_int
+from ._lcp import checksum_refusal, is_address, is_object, safe_int
 
 BATCH_SETTLEMENT = "0x4020074e9dF2ce1deE5A9C1b5c3f541D02a10003"
 ERC3009_DEPOSIT_COLLECTOR = "0x4020806089470a89826cB9fB1f4059150b550004"
@@ -34,6 +34,11 @@ def is_channel_config(c: object) -> TypeGuard[Mapping[str, Any]]:
         return False
     delay = safe_int(c.get("withdrawDelay"))
     return delay is not None and 0 <= delay < _U40_LIMIT and is_hash32(c.get("salt"))
+
+
+def config_checksum(c: object) -> Refusal | None:
+    """eip155/address-checksum for a configuration whose first member that is no address fails only its checksum."""
+    return checksum_refusal(*(c.get(k) for k in _ADDRESSES)) if is_object(c) else None
 
 
 def is_deposit_config(c: object) -> TypeGuard[Mapping[str, Any]]:
@@ -63,7 +68,7 @@ def batch_channel_id(chain_id: int, c: object) -> str | Refusal:
     if isinstance(chain_id, bool) or not isinstance(chain_id, int) or not 0 < chain_id <= 2**53 - 1:
         return Refusal("evm/network-malformed")
     if not is_channel_config(c):
-        return Refusal("evm/field-malformed")
+        return config_checksum(c) or Refusal("evm/field-malformed")
     delay = safe_int(c["withdrawDelay"])
     assert delay is not None
     struct_hash = keccak256(

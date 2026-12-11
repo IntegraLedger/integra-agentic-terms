@@ -27,6 +27,7 @@ from . import _gate
 from ._checks import Approval, is_ceilings
 from ._core import AtrHash, hash_equals, is_hash
 from ._core import atr_hash as hash_of
+from ._stated import stated_fault
 from .bindings._codec import b64_decode, js_json
 from .bindings._jose import UNPARSED, parse_json
 from .bindings._lcp import is_https_link, is_other_scheme_link
@@ -338,6 +339,8 @@ def _select(
                 break
             if read.code != "x402/no-payable-option" and unreadable is None:
                 unreadable = read.code
+        if found is None and unreadable is None:
+            unreadable = stated_fault("x402", [option])
         if found is None or agreement_of(found[0]) is None or not admits(found[0], option):
             continue
         limits = _bounds(option)

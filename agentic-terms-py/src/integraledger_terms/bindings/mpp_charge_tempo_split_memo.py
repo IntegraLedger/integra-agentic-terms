@@ -28,8 +28,16 @@ from ._mpp import (
     read,
     request_address,
     same_bytes,
+    source_checksum,
 )
-from ._tempo import TRANSFER_WITH_MEMO_SELECTOR, authorization_signatures, decode_tempo_tx, expiring_nonce_hash, tempo_sender
+from ._tempo import (
+    TRANSFER_WITH_MEMO_SELECTOR,
+    authorization_signatures,
+    decode_tempo_tx,
+    expiring_nonce_hash,
+    expiring_without_bound,
+    tempo_sender,
+)
 
 PULL = "mpp/charge/tempo/split-memo"
 PUSH = "mpp/charge/tempo/split-memo/push"
@@ -47,17 +55,17 @@ def _memo_of(data: bytes) -> bytes | None:
 
 def _signed_split(wire: bytes, chain_id: int, currency: str, h: str) -> str | Refusal:
     """The sender of the signed transaction wire, read for H: at most 65,536 bytes of a 0x76 or 0x78 envelope
-    (tempo/tx-too-large, tempo/tx-malformed), signed for chain_id (else tempo/tx-malformed), whose sender is read from
-    its signature over the 0x76 form (tempo_sender), a 0x78 envelope naming that sender in item 11; whose
-    aa_authorization_list holds no entry that is not a list of four items ending in a signature, and none signed with
-    a keychain signature of type 0x03 or a configurable account signature of type 0x05, each of which Tempo's node
-    refuses there (authorization_signatures; else tempo/tx-malformed); and exactly one transferWithMemo call to
-    currency whose memo is h: none is tempo/memo-not-bound, several tempo/ambiguous. Nothing it pays is compared with
-    the request."""
+    (tempo/tx-too-large, tempo/tx-malformed), signed for chain_id and, under the expiring nonce, with a valid_before
+    (expiring_without_bound; else tempo/tx-malformed), whose sender is read from its signature over the 0x76 form
+    (tempo_sender), a 0x78 envelope naming that sender in item 11; whose aa_authorization_list holds no entry that is
+    not a list of four items ending in a signature, and none signed with a keychain signature of type 0x03 or a
+    configurable account signature of type 0x05, each of which Tempo's node refuses there (authorization_signatures;
+    else tempo/tx-malformed); and exactly one transferWithMemo call to currency whose memo is h: none is
+    tempo/memo-not-bound, several tempo/ambiguous. Nothing it pays is compared with the request."""
     tx = decode_tempo_tx(wire)
     if isinstance(tx, Refusal):
         return tx
-    if tx.chain_id != chain_id:
+    if tx.chain_id != chain_id or expiring_without_bound(wire):
         return Refusal("tempo/tx-malformed")
     sender = tempo_sender(wire)
     if isinstance(sender, Refusal):
@@ -76,23 +84,21 @@ def _signed_split(wire: bytes, chain_id: int, currency: str, h: str) -> str | Re
 
 
 def _echoed(presented: Any, pairing: str) -> Echoed | Refusal:
-    """The echoed challenge held to pairing's filter (echoed_for). On push it may also be one that names pull alone,
-    held to the pull form's filter: a payment that already moved under it is the push form's (lcp profile
+    """The echoed challenge held to pairing's filter (echoed_for). On push it may also be one that offers no push form,
+    naming pull alone or sponsored: a payment that already moved under it is the push form's (lcp profile
     mpp-charge-tempo-split-memo.md, rule 3)."""
-    e = echoed_for(presented, pairing)
-    if pairing == PUSH and isinstance(e, Refusal) and e.code == "mpp/not-this-pairing":
-        pull = echoed_for(presented, PULL)
-        if not isinstance(pull, Refusal):
-            return pull
-    return e
+    return echoed_for(presented, pairing, landed=pairing == PUSH)
 
 
 def _source_names(credential: Mapping[str, Any], sender: str) -> Refusal | None:
-    """A source the credential carries names the sender; one that names another account is tempo/source-not-sender."""
+    """A source the credential carries names the sender; one that names another account is tempo/source-not-sender, and
+    one whose address fails its checksum eip155/address-checksum."""
     if "source" not in credential:
         return None
     named = did_pkh_address(credential["source"])
-    return None if named is not None and same_bytes(named, sender) else Refusal("tempo/source-not-sender")
+    if named is None:
+        return source_checksum(credential["source"]) or Refusal("tempo/source-not-sender")
+    return None if same_bytes(named, sender) else Refusal("tempo/source-not-sender")
 
 
 def _held(credential: Mapping[str, Any], e: Echoed, currency: str, wire: bytes) -> AtrHash | Refusal:

@@ -19,6 +19,7 @@ from ._lcp import (
     legal_context_info,
     safe_int,
 )
+from ._position import LEGAL_CONTEXT_AGREEMENT, LEGAL_CONTEXT_POSITION, issue_position_in, namespace_of, stated_agreement_in
 
 LEGAL_CONTEXT = "legalContext"
 MAX_OPTIONS = 32
@@ -31,15 +32,18 @@ OptionFilter = Callable[[Mapping[str, Any]], "Literal[True] | Refusal | None"]
 
 
 def filter_of(
-    pairs: Callable[[Mapping[str, Any]], bool], payable: Callable[[Mapping[str, Any]], bool] | None = None
+    pairs: Callable[[Mapping[str, Any]], bool], payable: Callable[[Mapping[str, Any]], bool | Refusal] | None = None
 ) -> OptionFilter:
     """The filter for the options pairs accepts: those payable also accepts (every one, without it) are served, and
-    the rest are refused x402/option-malformed."""
+    the rest are refused with the refusal payable gives, x402/option-malformed where it gives False."""
 
     def check(option: Mapping[str, Any]) -> Literal[True] | Refusal | None:
         if not pairs(option):
             return None
-        return True if payable is None or payable(option) else Refusal("x402/option-malformed")
+        pays = True if payable is None else payable(option)
+        if isinstance(pays, Refusal):
+            return pays
+        return True if pays else Refusal("x402/option-malformed")
 
     return check
 
@@ -93,9 +97,48 @@ def legal_context_of(extensions: object) -> tuple[AtrHash, str] | Refusal:
     return decoded
 
 
+def position_of(option: object) -> dict[str, str] | None | Refusal:
+    """The position at issue an x402 option states in extra.legalContextPosition, as the protocol package's positionOf
+    reads it: None where it states none, and x402/issue-position-malformed for a member that is no block of the option's
+    network (issue_position_in)."""
+    malformed = Refusal("x402/issue-position-malformed")
+    if not is_object(option):
+        return malformed
+    extra, network = option.get("extra"), option.get("network")
+    if not is_object(extra) or LEGAL_CONTEXT_POSITION not in extra:
+        return None
+    if not isinstance(network, str):
+        return malformed
+    return issue_position_in(extra[LEGAL_CONTEXT_POSITION], namespace_of(network)) or malformed
+
+
+def agreement_of(option: object) -> dict[str, Any] | None | Refusal:
+    """The agreement an x402 option's payment follows, stated in extra.legalContextAgreement, as the protocol package's
+    agreementOf reads it: None where it states none, and x402/agreement-malformed for a member that is neither a
+    transaction nor a block of the option's network (stated_agreement_in)."""
+    malformed = Refusal("x402/agreement-malformed")
+    if not is_object(option):
+        return malformed
+    extra, network = option.get("extra"), option.get("network")
+    if not is_object(extra) or LEGAL_CONTEXT_AGREEMENT not in extra:
+        return None
+    if not isinstance(network, str):
+        return malformed
+    return stated_agreement_in(extra[LEGAL_CONTEXT_AGREEMENT], namespace_of(network)) or malformed
+
+
+def stated_fault(option: object) -> Refusal | None:
+    """The refusal of an option whose position at issue, or whose agreement, is malformed; None where neither is."""
+    for stated in (position_of(option), agreement_of(option)):
+        if isinstance(stated, Refusal):
+            return stated
+    return None
+
+
 def read_for(check: OptionFilter) -> Callable[[object], Advertised | Refusal]:
     """The hash, the link, the agreement URL when extensions.legalContext carries one, and the options the filter
-    serves, in document order, as offer {"required", "options"}."""
+    serves, in document order, as offer {"required", "options"}. An option whose position at issue or agreement is
+    malformed (stated_fault) is passed over, as one the filter refuses is."""
 
     def read(doc: object) -> Advertised | Refusal:
         if not is_v2(doc):
@@ -112,7 +155,7 @@ def read_for(check: OptionFilter) -> Callable[[object], Advertised | Refusal]:
         agreement = agreement_in(present.get("info") if is_object(present) else None)
         if isinstance(agreement, AgreementFault):
             return Refusal(f"x402/{agreement.fault}")
-        options = [o for o in accepts if is_object(o) and check(o) is True]
+        options = [o for o in accepts if is_object(o) and check(o) is True and stated_fault(o) is None]
         if not options:
             return Refusal("x402/no-payable-option")
         offer = {"required": doc, "options": options}
@@ -123,7 +166,8 @@ def read_for(check: OptionFilter) -> Callable[[object], Advertised | Refusal]:
 
 def chosen(required: object, accepted: object, check: OptionFilter) -> Literal[True] | Refusal:
     """The checks build makes on the buyer's choice before anything pairing-specific: the document is x402 v2 with
-    at most 32 options, the chosen option is one it offers, and the filter serves it."""
+    at most 32 options, the chosen option is one it offers, the filter serves it, and its position at issue and the
+    agreement it follows, where it states one, are well formed (stated_fault)."""
     if not is_v2(required):
         return Refusal("x402/not-v2")
     assert is_object(required)
@@ -133,7 +177,9 @@ def chosen(required: object, accepted: object, check: OptionFilter) -> Literal[T
     if not is_offered(accepts, accepted):
         return Refusal("x402/option-not-in-document")
     served = check(accepted) if is_object(accepted) else None
-    return Refusal("x402/option-not-this-pairing") if served is None else served
+    if served is None:
+        return Refusal("x402/option-not-this-pairing")
+    return served if isinstance(served, Refusal) else stated_fault(accepted) or True
 
 
 def payment_with(required: Mapping[str, Any], accepted: Mapping[str, Any], payload: Any) -> dict[str, Any]:
@@ -152,14 +198,15 @@ def accepted_by(accepted: object, check: OptionFilter) -> Mapping[str, Any] | Re
     """A presented payment's accepted, held to the option filter the pairing's read applies. Every x402 pairing's
     bound takes the presented accepted through this one step, passing that filter, so it binds no payment whose option
     its own read would not offer: an option the filter serves comes back, one it refuses gives the filter's refusal,
-    and one that is not the pairing's is x402/option-not-this-pairing, as build answers for the same option. An
-    accepted that is not an object is x402/payload-malformed."""
+    one whose position at issue or agreement is malformed gives stated_fault's, and one that is not the pairing's is
+    x402/option-not-this-pairing, as build answers for the same option. An accepted that is not an object is
+    x402/payload-malformed."""
     if not is_object(accepted):
         return Refusal("x402/payload-malformed")
     served = check(accepted)
     if served is None:
         return Refusal("x402/option-not-this-pairing")
-    return accepted if served is True else served
+    return served if isinstance(served, Refusal) else stated_fault(accepted) or accepted
 
 
 def presented_with(presented: object, check: OptionFilter) -> tuple[Mapping[str, Any], Mapping[str, Any], Any] | Refusal:

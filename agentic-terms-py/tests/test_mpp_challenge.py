@@ -111,7 +111,7 @@ def test_s1_a_tempo_subscription_id_is_the_bare_base64url_of_h() -> None:
                 },
                 "periodCount": "30",
                 "periodUnit": "day",
-                "recipient": "0x742d35Cc6634C0532925a3b844Bc9e7595f8fE00",
+                "recipient": "0x742d35Cc6634c0532925a3b844bC9e7595F8fE00",
                 "subscriptionExpires": "2026-12-20T00:00:00Z",
             }
         ),
@@ -154,9 +154,9 @@ def test_the_issued_checks_of_step_2() -> None:
     assert pairings_of(_md({"credentialTypes": ["permit2"], "splits": []})) == refused("mpp/splits-malformed")
     # A split of amount 0 is accepted, as @integraledger/lcp's pairingsOf reads it: the recipient and the decimal form
     # are checked.
-    zero = [{"recipient": "0x8Ba1f109551bD432803012645Ac136ddd64DBA72", "amount": "0"}]
+    zero = [{"recipient": "0x8ba1f109551bD432803012645Ac136ddd64DBA72", "amount": "0"}]
     assert pairings_of(_md({"credentialTypes": ["permit2"], "splits": zero})) == ("mpp/charge/evm/permit2",)
-    eleven = [{"recipient": "0x8Ba1f109551bD432803012645Ac136ddd64DBA72", "amount": "1"}] * 11
+    eleven = [{"recipient": "0x8ba1f109551bD432803012645Ac136ddd64DBA72", "amount": "1"}] * 11
     assert pairings_of(_md({"credentialTypes": ["permit2"], "splits": eleven})) == refused("mpp/splits-malformed")
     assert pairings_of({**C_E, "opaque": b64u(json.dumps({"legalContext": "x"}))}) == refused("mpp/carrier-taken")
     agreement_only = {"legalContextAgreementUrl": "https://a.example/"}

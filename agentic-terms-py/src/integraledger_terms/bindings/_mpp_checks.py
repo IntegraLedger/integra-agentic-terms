@@ -15,7 +15,7 @@ from ._codec import b58_decode, b64u_decode, b64u_encode, canonical_or_none, utf
 from ._hedera_proto import amount_of as hedera_amount_of
 from ._hedera_proto import is_entity
 from ._jose import js_length, parse_json, within_depth
-from ._lcp import is_address, is_list, is_object, uint256_of
+from ._lcp import checksum_refusal, is_address, is_list, is_object, uint256_of
 from ._native_usdc import NATIVE_USDC
 from ._stacks import is_canonical_principal
 from ._stellar import is_account as is_stellar_account
@@ -243,13 +243,10 @@ def _has(o: Obj, key: str) -> bool:
 
 
 def evm_charge_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
-    if (
-        positive_int(d.get("chainId")) is None
-        or not is_address(r.get("currency"))
-        or not is_address(r.get("recipient"))
-        or not is_decimal(r.get("amount"))
-    ):
+    if positive_int(d.get("chainId")) is None:
         return Refusal("mpp/request-malformed")
+    if not is_address(r.get("currency")) or not is_address(r.get("recipient")) or not is_decimal(r.get("amount")):
+        return checksum_refusal(r.get("currency"), r.get("recipient")) or Refusal("mpp/request-malformed")
     listed: list[str]
     if not _has(d, "credentialTypes"):
         listed = ["mpp/charge/evm/transaction", "mpp/charge/evm/hash"]
@@ -269,8 +266,10 @@ def evm_charge_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
         if not is_list(splits) or not 1 <= len(splits) <= _EVM_MAX_SPLITS:
             return Refusal("mpp/splits-malformed")
         for s in splits:
-            if not is_object(s) or not is_address(s.get("recipient")) or not is_decimal(s.get("amount")):
+            if not is_object(s):
                 return Refusal("mpp/splits-malformed")
+            if not is_address(s.get("recipient")) or not is_decimal(s.get("amount")):
+                return checksum_refusal(s.get("recipient")) or Refusal("mpp/splits-malformed")
         listed = [p for p in listed if p == "mpp/charge/evm/permit2"]
     if not listed:
         return Refusal("mpp/credential-types")
@@ -278,7 +277,7 @@ def evm_charge_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
     # expires no Permit2 pairing is offered.
     if "mpp/charge/evm/permit2" in listed and "expires" in c:
         if _has(d, "permit2Address") and not is_address(d["permit2Address"]):
-            return Refusal("mpp/request-malformed")
+            return checksum_refusal(d["permit2Address"]) or Refusal("mpp/request-malformed")
         if _has(r, "externalId") and not isinstance(r["externalId"], str):
             return Refusal("mpp/request-malformed")
         # permit2 pays the recipient amount less the splits, which must be above zero (MPP's EVM charge: the splits'
@@ -292,23 +291,26 @@ def evm_charge_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
     return listed
 
 
-def tempo_charge_pairings(r: Obj, d: Obj, c: Obj, carried: bool = False) -> list[str] | Refusal:
+def tempo_charge_pairings(r: Obj, d: Obj, c: Obj, carried: bool = False, landed: bool = False) -> list[str] | Refusal:
     """charge on tempo (profile mpp/charge/tempo/split-memo, rules 2 to 4): currency and recipient addresses and amount
-    a decimal, else mpp/request-malformed; methodDetails.chainId a positive integer, else mpp/chain-id-required, since
-    the draft reads an absent one as Moderato; methodDetails.zones present is mpp/zones-not-served, and
-    machineTokenEnabled other than absent or false is mpp/machine-token-enabled; a zero amount names no pairing, its
-    payment being an off-chain proof that moves nothing; methodDetails.memo present is mpp/carrier-taken. The forms are
-    read from supportedModes alone, absent being pull and push: pull names mpp/charge/tempo/split-memo, push
-    mpp/charge/tempo/split-memo/push; a list that is not of those two, or is empty, is mpp/request-malformed, as is a
-    feePayer that is not a boolean. splits reads as tempo_splits reads them. The split carrying H is the one whose memo
-    is the H the challenge's id carries: there is at most one, and it is {recipient, amount: 1, memo: H} with the
-    request's own recipient, else mpp/split-not-placed; with carried (a challenge as placed, or echoed) it is required.
-    Beside it the seller's own splits number at most nine, else mpp/splits-malformed, and the primary transfer, amount
-    less every split and the one that carries H, must be above zero, else mpp/input-malformed."""
+    a decimal, else mpp/request-malformed (eip155/address-checksum for an address whose checksum fails, as on every EVM
+    and Tempo challenge); methodDetails.chainId a positive integer, else mpp/chain-id-required, since the draft reads an
+    absent one as Moderato; methodDetails.zones present is mpp/zones-not-served, and machineTokenEnabled other than
+    absent or false is mpp/machine-token-enabled; a zero amount names no pairing, its payment being an off-chain proof
+    that moves nothing; methodDetails.memo present is mpp/carrier-taken. The forms are read from supportedModes, absent
+    being pull and push, and feePayer: pull names mpp/charge/tempo/split-memo, and push mpp/charge/tempo/split-memo/push
+    unless feePayer is true, since a sponsored charge is paid only by the transaction the server co-signs; a list that
+    is not of those two, or is empty, is mpp/request-malformed, as is a feePayer that is not a boolean. With landed,
+    push is named under every challenge these checks take whose amount is above zero: a payment that already moved by
+    push is read as the chain took it (rule 3). splits reads as tempo_splits reads them. The split carrying H is the one
+    whose memo is the H the challenge's id carries: there is at most one, and it is {recipient, amount: 1, memo: H} with
+    the request's own recipient, else mpp/split-not-placed; with carried (a challenge as placed, or echoed) it is
+    required. Beside it the seller's own splits number at most nine, else mpp/splits-malformed, and the primary
+    transfer, amount less every split and the one that carries H, must be above zero, else mpp/input-malformed."""
     from ._mpp import challenge_id_h
 
     if not is_address(r.get("currency")) or not is_address(r.get("recipient")) or not is_decimal(r.get("amount")):
-        return Refusal("mpp/request-malformed")
+        return checksum_refusal(r.get("currency"), r.get("recipient")) or Refusal("mpp/request-malformed")
     if positive_int(d.get("chainId")) is None:
         return Refusal("mpp/chain-id-required")
     if _has(d, "zones"):
@@ -348,7 +350,8 @@ def tempo_charge_pairings(r: Obj, d: Obj, c: Obj, carried: bool = False) -> list
     out: list[str] = []
     if modes is None or "pull" in modes:
         out.append("mpp/charge/tempo/split-memo")
-    if modes is None or "push" in modes:
+    # The stock client never pushes a sponsored charge, and its server refuses the hash credential for one.
+    if landed or ((modes is None or "push" in modes) and d.get("feePayer") is not True):
         out.append("mpp/charge/tempo/split-memo/push")
     return out
 
@@ -369,7 +372,7 @@ class TempoSplit:
 def tempo_splits(d: Obj) -> list[TempoSplit] | None | Refusal:
     """A Tempo charge's methodDetails.splits, as draft-tempo-charge-00's Split Payments section gives them: absent, or 1
     to 10 entries, each an address recipient, a decimal amount above zero and below 2^256 and, when present, a bytes32
-    hex memo; otherwise mpp/splits-malformed."""
+    hex memo; otherwise mpp/splits-malformed, or eip155/address-checksum for a recipient whose checksum fails."""
     if not _has(d, "splits"):
         return None
     splits = d["splits"]
@@ -377,8 +380,10 @@ def tempo_splits(d: Obj) -> list[TempoSplit] | None | Refusal:
         return Refusal("mpp/splits-malformed")
     out: list[TempoSplit] = []
     for s in splits:
-        if not is_object(s) or not is_address(s.get("recipient")) or not is_decimal(s.get("amount")):
+        if not is_object(s):
             return Refusal("mpp/splits-malformed")
+        if not is_address(s.get("recipient")) or not is_decimal(s.get("amount")):
+            return checksum_refusal(s.get("recipient")) or Refusal("mpp/splits-malformed")
         amount = int(s["amount"])
         if amount == 0:
             return Refusal("mpp/splits-malformed")
@@ -393,11 +398,11 @@ def evm_session_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
     if _has(d, "channelId") or _has(d, "sessionSnapshot"):
         return Refusal("mpp/channel-named")
     if not is_address(d.get("escrowContract")):
-        return Refusal("mpp/escrow-malformed")
+        return checksum_refusal(d.get("escrowContract")) or Refusal("mpp/escrow-malformed")
     if positive_int(d.get("chainId")) is None:
         return Refusal("mpp/chain-id-required")
     if not is_address(r.get("currency")) or not is_address(r.get("recipient")):
-        return Refusal("mpp/request-malformed")
+        return checksum_refusal(r.get("currency"), r.get("recipient")) or Refusal("mpp/request-malformed")
     # The pairing is an opening the seller's settler submits, funded by an authorization or a permit2; an opening funded
     # by a hash, a transaction the buyer's client broadcasts, is no part of it and is not offered. So the challenge names
     # credentialTypes, without hash, since an absent member admits hash (draft-evm-session-00 reads it as ["hash"]).
@@ -408,7 +413,7 @@ def evm_session_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
         return Refusal("mpp/credential-types")
     # The Permit2 opening signs permit2Contract as the verifying contract.
     if "permit2" in types and _has(d, "permit2Contract") and not is_address(d["permit2Contract"]):
-        return Refusal("mpp/request-malformed")
+        return checksum_refusal(d["permit2Contract"]) or Refusal("mpp/request-malformed")
     return ["mpp/session/evm"]
 
 
@@ -422,11 +427,11 @@ def tempo_session_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
     if _has(d, "chainId") and positive_int(d["chainId"]) is None:
         return Refusal("mpp/chain-id-required")
     if not is_address(d.get("escrowContract")):
-        return Refusal("mpp/escrow-malformed")
+        return checksum_refusal(d.get("escrowContract")) or Refusal("mpp/escrow-malformed")
     if _has(d, "operator") and not is_address(d["operator"]):
-        return Refusal("mpp/request-malformed")
+        return checksum_refusal(d["operator"]) or Refusal("mpp/request-malformed")
     if not is_address(r.get("currency")) or not is_address(r.get("recipient")):
-        return Refusal("mpp/request-malformed")
+        return checksum_refusal(r.get("currency"), r.get("recipient")) or Refusal("mpp/request-malformed")
     return ["mpp/session/tempo"]
 
 
@@ -437,8 +442,10 @@ def subscription_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
     currency and recipient addresses and amount a decimal; and a period of 1 to 10^16 - 1 days or weeks that is below 2^64 seconds,
     the key authorization's uint64 period. Else mpp/request-malformed."""
     key = d.get("accessKey")
-    if not is_object(key) or not is_address(key.get("accessKeyAddress")):
+    if not is_object(key):
         return Refusal("mpp/access-key-malformed")
+    if not is_address(key.get("accessKeyAddress")):
+        return checksum_refusal(key.get("accessKeyAddress")) or Refusal("mpp/access-key-malformed")
     if key.get("keyType") not in ("p256", "secp256k1", "webAuthn") or not isinstance(key.get("keyType"), str):
         return Refusal("mpp/access-key-malformed")
     until = unix_of(r["subscriptionExpires"]) if isinstance(r.get("subscriptionExpires"), str) else None
@@ -447,7 +454,7 @@ def subscription_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
     if positive_int(d.get("chainId")) is None:
         return Refusal("mpp/chain-id-required")
     if not is_address(r.get("currency")) or not is_address(r.get("recipient")) or not is_decimal(r.get("amount")):
-        return Refusal("mpp/request-malformed")
+        return checksum_refusal(r.get("currency"), r.get("recipient")) or Refusal("mpp/request-malformed")
     if r.get("periodUnit") not in ("day", "week") or not isinstance(r.get("periodUnit"), str):
         return Refusal("mpp/request-malformed")
     count = r.get("periodCount")
@@ -751,7 +758,8 @@ def hedera_session_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
     if isinstance(network, Refusal):
         return network
     if not is_address(r.get("currency")) or not is_address(r.get("recipient")) or not is_address(d.get("escrowContract")):
-        return Refusal("mpp/request-malformed")
+        named = (r.get("currency"), r.get("recipient"), d.get("escrowContract"))
+        return checksum_refusal(*named) or Refusal("mpp/request-malformed")
     return ["mpp/session/hedera/stock"]
 
 
@@ -924,14 +932,15 @@ def usdc_charge_pairings(r: Obj, d: Obj, c: Obj) -> list[str] | Refusal:
     if kind == "evm":
         chain_id = positive_int(p.get("chainId"))
         currency = r.get("currency")
-        if chain_id is None or not is_address(currency) or not is_address(r.get("recipient")):
+        if chain_id is None:
             return Refusal("mpp/request-malformed")
+        if not is_address(currency) or not is_address(r.get("recipient")):
+            return checksum_refusal(currency, r.get("recipient")) or Refusal("mpp/request-malformed")
         decimals = p.get("decimals")
         if isinstance(decimals, bool) or decimals != 6:
             return Refusal("mpp/request-malformed")
         if not _only_type(p.get("credentialTypes", _ABSENT), "authorization"):
             return Refusal("mpp/credential-types")
-        assert isinstance(currency, str)
         if NATIVE_USDC.get(chain_id) != currency.lower():
             return Refusal("mpp/usdc-not-native")
         return ["mpp/charge/usdc/evm"] if is_jcs_request(c["request"], r) else Refusal("mpp/request-not-jcs")
@@ -1070,4 +1079,11 @@ CARRIED_PAIRING_CHECKS: Mapping[str, PairingCheck] = {
     "charge/tempo": lambda r, d, c: tempo_charge_pairings(r, d, c, carried=True),
     "charge/lightning": lightning_pairings("mpp/charge/lightning", carried=True),
     "session/lightning": lightning_pairings("mpp/session/lightning", carried=True),
+}
+
+# The checks of a placed challenge under which a payment has already moved, which name, beside what it offers, the forms
+# that payment is read by: the Tempo charge's push form.
+LANDED_PAIRING_CHECKS: Mapping[str, PairingCheck] = {
+    **CARRIED_PAIRING_CHECKS,
+    "charge/tempo": lambda r, d, c: tempo_charge_pairings(r, d, c, carried=True, landed=True),
 }

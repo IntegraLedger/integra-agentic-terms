@@ -17,14 +17,15 @@ from ._batch_evm import (
     ERC3009_DEPOSIT_COLLECTOR,
     PERMIT2_DEPOSIT_COLLECTOR,
     batch_channel_id,
+    config_checksum,
     erc3009_deposit_nonce,
     is_deposit_config,
     is_hash32,
     voucher_request,
 )
 from ._channel import BatchUnsigned, ChannelKind, ChannelRef
-from ._evm import Witness, bytes_of, eip3009_typed_data, non_zero_address, permit2_typed_data
-from ._lcp import UINT256_LIMIT, chain_id_of, is_address, is_object, normal_hash, safe_int
+from ._evm import ZERO_ADDRESS, Witness, bytes_of, eip3009_typed_data, non_zero_address, permit2_typed_data
+from ._lcp import UINT256_LIMIT, chain_id_of, checksum_refusal, is_address, is_object, normal_hash, safe_int
 from ._rail_bytes import decimal_below
 from ._x402 import chosen, filter_of, payment_with, read_for
 
@@ -36,17 +37,15 @@ def _non_empty(value: object) -> bool:
 
 
 def is_pairing(option: Mapping[str, Any]) -> bool:
-    """The option names x402/batch-settlement/eip155: scheme batch-settlement on an eip155 network; asset, payTo and a
-    non-zero receiverAuthorizer as addresses; a withdrawDelay in range; the token's name and version; a known
-    transfer method and flow."""
+    """The option names x402/batch-settlement/eip155: scheme batch-settlement on an eip155 network; a non-zero
+    receiverAuthorizer, whatever its spelling; a withdrawDelay in range; the token's name and version; a known transfer
+    method and flow. Its addresses are _payable's to hold."""
     if not is_object(option) or option.get("scheme") != SCHEME or not is_object(option.get("extra")):
         return False
     extra = option["extra"]
     if chain_id_of(option.get("network")) is None:
         return False
-    if not is_address(option.get("asset")) or not is_address(option.get("payTo")):
-        return False
-    if not non_zero_address(extra.get("receiverAuthorizer")):
+    if extra.get("receiverAuthorizer", ZERO_ADDRESS) == ZERO_ADDRESS:
         return False
     if not is_delay(extra.get("withdrawDelay")):
         return False
@@ -59,13 +58,19 @@ def is_pairing(option: Mapping[str, Any]) -> bool:
     return True
 
 
-def _payable(option: Mapping[str, Any]) -> bool:
-    """What build can pay: payable, and a payTo and asset that are not the zero address, since the channel contract's
-    deposit refuses a configuration whose receiver or token is, and an extra.refundAuthorizer that is absent or an
-    address, which the stock client reads as one (refund_authorizer_of)."""
-    extra = option.get("extra")
-    ra_ok = not is_object(extra) or "refundAuthorizer" not in extra or is_address(extra["refundAuthorizer"])
-    return payable(option) and non_zero_address(option.get("payTo")) and non_zero_address(option.get("asset")) and ra_ok
+def _payable(option: Mapping[str, Any]) -> bool | Refusal:
+    """What build can pay: payable; a payTo, an asset and an extra.receiverAuthorizer that are addresses and not the
+    zero address, since the channel contract's deposit refuses a configuration whose receiver, token or receiver
+    authorizer is; and an extra.refundAuthorizer that is absent or an address, which the stock client reads as one
+    (refund_authorizer_of). Where the first of them that fails fails only its checksum, eip155/address-checksum."""
+    if not payable(option):
+        return False
+    extra = option["extra"]
+    for address in (option.get("payTo"), option.get("asset"), extra["receiverAuthorizer"]):
+        if not non_zero_address(address):
+            return checksum_refusal(address) or False
+    ra = extra.get("refundAuthorizer", ZERO_ADDRESS)
+    return is_address(ra) or checksum_refusal(ra) or False
 
 
 def refund_authorizer_of(option: object) -> str | None:
@@ -114,7 +119,7 @@ def channel_ref(presented: object) -> ChannelRef | Refusal:
     accepted, payload = got
     config = payload.get("channelConfig")
     if not is_deposit_config(config):
-        return Refusal("x402/payload-malformed")
+        return config_checksum(config) or Refusal("x402/payload-malformed")
     voucher = payload.get("voucher")
     if not is_object(voucher) or not isinstance(voucher.get("channelId"), str):
         return Refusal("x402/payload-malformed")
@@ -206,7 +211,7 @@ def bound(presented: object) -> AtrHash | Refusal:
     if payload.get("type") != "deposit":
         return Refusal("x402/not-an-opening")
     if not is_deposit_config(payload.get("channelConfig")):
-        return Refusal("x402/payload-malformed")
+        return config_checksum(payload.get("channelConfig")) or Refusal("x402/payload-malformed")
     deposit = _deposit_of(payload)
     if isinstance(deposit, Refusal):
         return deposit
@@ -265,7 +270,7 @@ def build(c: Json, h: AtrHash) -> BatchUnsigned | Refusal:
         return Refusal("x402/not-v2")
     payer, payer_authorizer, auth_salt = c.get("from"), c.get("payerAuthorizer"), c.get("authSalt")
     if not is_address(payer) or not is_address(payer_authorizer) or not is_hash32(auth_salt):
-        return Refusal("x402/option-malformed")
+        return checksum_refusal(payer, payer_authorizer) or Refusal("x402/option-malformed")
     deposit = c.get("deposit")
     if not _uint(deposit, 1):
         return Refusal("x402/option-malformed")
@@ -396,7 +401,7 @@ def build_within(w: Mapping[str, Any], h: AtrHash) -> BatchUnsigned | Refusal:
     assert is_object(required) and is_object(accepted)
     config = w.get("channelConfig")
     if not is_deposit_config(config):
-        return Refusal("x402/payload-malformed")
+        return config_checksum(config) or Refusal("x402/payload-malformed")
     ra = refund_authorizer_of(accepted)
     if (normal_hash(config["salt"]) != normal_hash(h)) if ra is None else not _packs(config["salt"], ra):
         return Refusal("x402/channel-id-mismatch")

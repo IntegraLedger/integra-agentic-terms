@@ -14,7 +14,7 @@ from .._types import Act, Advertised, AgreementData, Broadcaster, Coverage, Refu
 from ._channel import BatchUnsigned, ChannelRef
 from ._codec import hex_bytes, to_hex
 from ._evm import PERMIT2, ZERO_ADDRESS, Witness, address_of_word, permit2_typed_data, signable_address
-from ._lcp import is_address, is_object, normal_hash, safe_int
+from ._lcp import checksum_refusal, is_address, is_object, normal_hash, safe_int
 from ._mpp import (
     Echoed,
     MppUnsigned,
@@ -51,11 +51,13 @@ from ._tempo import (
     OPEN_V2_SELECTOR,
     TRANSFER_WITH_MEMO_SELECTOR,
     KeyAuthorization,
+    as_tempo_writes,
     authorization_signatures,
     decode_key_authorization,
     decode_tempo_tx,
     encode_key_authorization,
     expiring_nonce_hash,
+    expiring_without_bound,
     tempo_channel_id,
     tempo_sender,
 )
@@ -107,7 +109,7 @@ def evm_channel_id(payer: object, payee: object, token: object, salt: object, au
     s = normal_hash(salt)
     for a in (payer, payee, token, authorized_signer, escrow):
         if not is_address(a):
-            return Refusal("mpp/input-malformed")
+            return checksum_refusal(a) or Refusal("mpp/input-malformed")
     if s is None or isinstance(chain_id, bool) or not isinstance(chain_id, int) or not 0 < chain_id <= 2**53 - 1:
         return Refusal("mpp/input-malformed")
     assert isinstance(payer, str) and isinstance(payee, str) and isinstance(token, str)
@@ -129,11 +131,12 @@ def evm_session_authorization_nonce(from_: object, payee: object, token: object,
     """The nonce an mpp/session/evm opening funded by an EIP-3009 authorization signs: keccak256(abi.encode(address
     from, address payee, address token, bytes32 salt, address authorizedSigner)), which the escrow recomputes in
     openWithAuthorization before it receives the deposit. Any value that is not an address, or a salt that is not a
-    32-byte hash, is mpp/input-malformed (the protocol package's evmSessionAuthorizationNonce)."""
+    32-byte hash, is mpp/input-malformed, and an address whose letters mix cases and are not its EIP-55 checksum
+    eip155/address-checksum (the protocol package's evmSessionAuthorizationNonce)."""
     s = normal_hash(salt)
     for a in (from_, payee, token, authorized_signer):
         if not is_address(a):
-            return Refusal("mpp/input-malformed")
+            return checksum_refusal(a) or Refusal("mpp/input-malformed")
     if s is None:
         return Refusal("mpp/input-malformed")
     assert isinstance(from_, str) and isinstance(payee, str) and isinstance(token, str) and isinstance(authorized_signer, str)
@@ -229,10 +232,10 @@ def _deposit_of(choice: Mapping[str, Any], limit: int) -> int | None:
     return deposit
 
 
-def _signer_of(choice: Mapping[str, Any]) -> str | None:
+def _signer_of(choice: Mapping[str, Any]) -> str | Refusal:
     signer = choice.get("authorizedSigner")
     signer = ZERO_ADDRESS if signer is None else signer
-    return signer if is_address(signer) else None
+    return signer if is_address(signer) else checksum_refusal(signer) or Refusal("mpp/input-malformed")
 
 
 def _ref_from(pairing: str, kind: Callable[[Any], str | Refusal]) -> Callable[[Any], dict[str, str] | Refusal]:
@@ -362,10 +365,10 @@ def _evm_opened(presented: Mapping[str, Any]) -> _EvmOpened | Refusal:
     signer = o.get("authorizedSigner")
     signer = ZERO_ADDRESS if signer is None else signer
     if not is_address(signer):
-        return Refusal("mpp/credential-malformed")
+        return checksum_refusal(signer) or Refusal("mpp/credential-malformed")
     auth: Mapping[str, Any] = o["authorization"] if is_object(o.get("authorization")) else {}
     if not is_address(auth.get("from")):
-        return Refusal("mpp/credential-malformed")
+        return checksum_refusal(auth.get("from")) or Refusal("mpp/credential-malformed")
     payer: str = auth["from"]
     expect = evm_channel_id(payer, recipient, currency, e.h, signer, params.escrow, params.chain_id)
     channel = normal_hash(e.payload.get("channelId"))
@@ -421,8 +424,8 @@ def _evm_build(choice: Any, h: AtrHash) -> SessionUnsigned | Refusal:
     if deposit is None:
         return Refusal("mpp/input-malformed")
     signer = _signer_of(choice)
-    if signer is None:
-        return Refusal("mpp/input-malformed")
+    if isinstance(signer, Refusal):
+        return signer
     listed = o.details["credentialTypes"]
     kind = choice.get("credentialType")
     kind = (listed[0] if listed else None) if kind is None else kind
@@ -561,7 +564,8 @@ _DESCRIPTOR_KEYS = ("payer", "payee", "operator", "token", "salt", "authorizedSi
 def _descriptor_salt(payload: Mapping[str, Any], p: Params) -> AtrHash | Refusal:
     """The v2 descriptor's salt, when the descriptor's channel id is the payload's channel and its operator is the
     challenge's methodDetails.operator, or the zero address where the challenge names none: draft-tempo-session-00
-    requires both of a v2 credential's descriptor. Else tempo/descriptor-mismatch."""
+    requires both of a v2 credential's descriptor. Else tempo/descriptor-mismatch, or eip155/address-checksum for a
+    descriptor address whose checksum fails."""
     v = payload.get("descriptor")
     if not is_object(v) or not all(isinstance(v.get(k), str) for k in _DESCRIPTOR_KEYS):
         return Refusal("tempo/descriptor-mismatch")
@@ -569,7 +573,9 @@ def _descriptor_salt(payload: Mapping[str, Any], p: Params) -> AtrHash | Refusal
     channel_id = tempo_channel_id({**d, "escrow": p.escrow, "chainId": p.chain_id})
     channel = normal_hash(payload.get("channelId"))
     salt = normal_hash(d["salt"])
-    if isinstance(channel_id, Refusal) or channel is None or salt is None or not same_bytes(channel_id, channel):
+    if isinstance(channel_id, Refusal):
+        return channel_id
+    if channel is None or salt is None or not same_bytes(channel_id, channel):
         return Refusal("tempo/descriptor-mismatch")
     operator = p.details.get("operator")
     if not same_bytes(d["operator"], ZERO_ADDRESS if operator is None else operator):
@@ -602,7 +608,8 @@ def _tempo_opened(presented: Mapping[str, Any]) -> Echoed | Refusal:
 
     The transaction is signed for the challenge's chain, methodDetails.chainId (4217 where a v1 challenge names none):
     the draft binds the channel to the escrow and the chain, and the server broadcasts this transaction there. A
-    transaction whose chain id is another is tempo/tx-malformed. It holds one open call to the escrow, whose input has
+    transaction whose chain id is another is tempo/tx-malformed, as is one under the expiring nonce with no valid_before
+    (expiring_without_bound), which never lands. It holds one open call to the escrow, whose input has
     the version's length and whose salt word is H. The call's payee, token and authorizedSigner words, and on v2 its
     operator word, are addresses (words 0, 1 and 4 of open(payee, token, deposit, salt, authorizedSigner); on v2, words
     0, 1, 2 and 5 of open(payee, operator, token, deposit, salt, authorizedSigner)), the signature gives the sender
@@ -636,7 +643,7 @@ def _tempo_opened(presented: Mapping[str, Any]) -> Echoed | Refusal:
     tx = decode_tempo_tx(raw)
     if isinstance(tx, Refusal):
         return tx
-    if tx.chain_id != p.chain_id:
+    if tx.chain_id != p.chain_id or expiring_without_bound(raw):
         return Refusal("tempo/tx-malformed")
     selector = OPEN_V2_SELECTOR if p.version == "v2" else OPEN_V1_SELECTOR
     opens = [
@@ -667,7 +674,9 @@ def _tempo_opened(presented: Mapping[str, Any]) -> Echoed | Refusal:
         return Refusal("mpp/credential-malformed")
     if p.version == "v2":
         salt = _descriptor_salt(e.payload, p)
-        if isinstance(salt, Refusal) or not hash_equals(salt, e.h):
+        if isinstance(salt, Refusal):
+            return salt
+        if not hash_equals(salt, e.h):
             return Refusal("tempo/descriptor-mismatch")
         d = e.payload["descriptor"]
         if not all(same_bytes(d[k], a) for k, a in zip(("payee", "operator", "token", "authorizedSigner"), called)):
@@ -821,8 +830,8 @@ def _tempo_build(choice: Any, h: AtrHash) -> SessionUnsigned | Refusal:
     if deposit < initial_amount:
         return Refusal("mpp/input-malformed")
     signer = _signer_of(choice)
-    if signer is None:
-        return Refusal("mpp/input-malformed")
+    if isinstance(signer, Refusal):
+        return signer
     operator = p.details.get("operator")
     operator = ZERO_ADDRESS if not isinstance(operator, str) else operator
     currency, recipient = text(o.request.get("currency")), text(o.request.get("recipient"))
@@ -925,13 +934,13 @@ def _subscription_kind(presented: Any) -> str | Refusal:
 
 def _issued_key(details: Mapping[str, Any]) -> tuple[str, int] | Refusal:
     """The access key the subscription challenge issued, methodDetails.accessKey: its address, lowercase, and its key
-    type as Tempo numbers it (KEY_TYPES); else mpp/access-key-malformed, the code the pairing's filter gives."""
+    type as Tempo numbers it (KEY_TYPES); else mpp/access-key-malformed, or eip155/address-checksum where the address's
+    checksum fails, the codes the pairing's filter gives."""
     key = details.get("accessKey")
     address = key.get("accessKeyAddress") if is_object(key) else None
     key_type = key.get("keyType") if is_object(key) else None
     if not is_address(address) or not isinstance(key_type, str) or key_type not in KEY_TYPES:
-        return Refusal("mpp/access-key-malformed")
-    assert isinstance(address, str)
+        return checksum_refusal(address) or Refusal("mpp/access-key-malformed")
     return address.lower(), KEY_TYPES[key_type]
 
 
@@ -1044,11 +1053,13 @@ def _subscription_build(choice: Any, h: AtrHash) -> MppUnsigned | Refusal:
         """The credential carrying the signed key authorization, measured (measured) before the key authorization's
         bound, as bound reads them: the credential carries the same RLP list, rlp([authorization, signature]), that
         encode_key_authorization writes within its bound, so one over the credential size bound is
-        mpp/credential-malformed whatever the key authorization's own size."""
+        mpp/credential-malformed whatever the key authorization's own size. The account's signature is written as
+        Tempo's node writes it back (as_tempo_writes), so the credential's key authorization is the one a landed
+        transaction carries."""
         if not is_hex_bytes(account_signature, 1, MAX_SIGNATURE):
             return Refusal("mpp/credential-malformed")
-        signed = encode_key_authorization(authorization, account_signature)
-        signature = hex_bytes(account_signature) or b""
+        signature = as_tempo_writes(hex_bytes(account_signature) or b"")
+        signed = encode_key_authorization(authorization, to_hex(signature))
         carried = signed if isinstance(signed, bytes) else rlp_list([unsigned, rlp_bytes(signature)])
         payload = {"type": "keyAuthorization", "signature": to_hex(carried)}
         credential = measured({"challenge": challenge, "source": source, "payload": payload})

@@ -11,7 +11,7 @@ permission's hash is the manager's getHash. Nothing here fetches, signs or reads
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Any, Literal
+from typing import Any, Literal, TypeGuard
 
 from .._core import AtrHash, hash_equals
 from .._keccak import keccak256
@@ -19,7 +19,8 @@ from .._types import Act, Advertised, AgreementData, Broadcaster, Coverage, Json
 from ._codec import js_json
 from ._evm import address_word, bytes_of, hex_of, uint_word
 from ._jose import js_length, json_bytes
-from ._lcp import MAX_LINK_CHARS, chain_id_of, is_address, is_https_link, is_list, is_object, is_other_scheme_link, normal_hash
+from ._lcp import MAX_LINK_CHARS, chain_id_of, checksum_refusal, is_address, is_https_link, is_list, is_object, is_other_scheme_link, normal_hash
+from ._position import LEGAL_CONTEXT_POSITION, issue_position_in
 
 ID = "spend-permissions/eip155"
 
@@ -40,6 +41,7 @@ ERRORS = (
     "spend-permissions/header-malformed",
     "spend-permissions/route-not-accepted",
     "spend-permissions/account-is-spender",
+    "eip155/address-checksum",
 )
 
 _MEMBERS = ("spender", "token", "allowance", "period", "start", "end", "salt", "extraData")
@@ -94,13 +96,23 @@ def _decimal_of(value: object, limit: int) -> int | None:
     return n if n <= limit else None
 
 
+def _has_members(value: object, with_account: bool) -> TypeGuard[Mapping[str, Any]]:
+    """Whether value is an object of a permission's members alone, account among them where with_account is true."""
+    return is_object(value) and set(value.keys()) == {*_MEMBERS, *(("account",) if with_account else ())}
+
+
+def permission_checksum(value: object, with_account: bool) -> Refusal | None:
+    """eip155/address-checksum for a permission permission_of does not read because the first of its members that is
+    malformed is an address whose checksum fails; None for any other value."""
+    if not _has_members(value, with_account):
+        return None
+    return checksum_refusal(*((value["account"],) if with_account else ()), value["spender"], value["token"])
+
+
 def permission_of(value: object, with_account: bool) -> Permission | None:
     """A permission in the exchange's wire form, with account where with_account is true and without it otherwise, and
     no other member; None for anything else."""
-    if not is_object(value):
-        return None
-    names = ("account", *_MEMBERS) if with_account else _MEMBERS
-    if set(value.keys()) != set(names):
+    if not _has_members(value, with_account):
         return None
     account, spender, token = value.get("account"), value["spender"], value["token"]
     if (with_account and not is_address(account)) or not is_address(spender) or not is_address(token):
@@ -208,8 +220,8 @@ def permission_call(selector: str, p: Permission) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Offer:
-    """The offer read whole: its network and chain id, the manager lowercase, the permission, the routes, H and the
-    link."""
+    """The offer read whole: its network and chain id, the manager lowercase, the permission, the routes, H, the link,
+    and the position at issue where it states one."""
 
     network: str
     chain_id: int
@@ -218,6 +230,7 @@ class Offer:
     accepts: tuple[Route, ...]
     h: AtrHash
     link: str
+    position: dict[str, str] | None = None
 
 
 def _routes_of(value: object) -> tuple[Route, ...] | None:
@@ -227,14 +240,27 @@ def _routes_of(value: object) -> tuple[Route, ...] | None:
     return tuple(value) if len(set(value)) == len(value) else None
 
 
+def position_of(offer: object) -> dict[str, str] | None | Refusal:
+    """The position at issue an offer states in its member legalContextPosition, as the protocol package's positionOf
+    reads it: None where it states none, and spend-permissions/issue-position-malformed for a member that is no block
+    of an EVM network (issue_position_in)."""
+    malformed = Refusal("spend-permissions/issue-position-malformed")
+    if not is_object(offer):
+        return malformed
+    if LEGAL_CONTEXT_POSITION not in offer:
+        return None
+    return issue_position_in(offer[LEGAL_CONTEXT_POSITION], "eip155") or malformed
+
+
 def offer_of(value: object) -> Offer | Refusal:
     """The offer as the profile's rule 3 states it, meeting the manager's refusals and with salt = H: its legalContext
-    decoding with an https link of at most 2048 UTF-16 code units, and no other member."""
+    decoding with an https link of at most 2048 UTF-16 code units, a position at issue where it states one
+    (position_of), and no other member."""
     if not is_object(value) or "refused" in value:
         return Refusal("spend-permissions/option-malformed")
     if "legalContext" not in value:
         return Refusal("spend-permissions/legal-context-malformed")
-    if set(value.keys()) != set(_OFFER):
+    if set(value.keys()) - {LEGAL_CONTEXT_POSITION} != set(_OFFER):
         return Refusal("spend-permissions/option-malformed")
     lc = value["legalContext"]
     if not is_object(lc) or any(k not in ("type", "value", "legalContextUrl") for k in lc):
@@ -251,13 +277,20 @@ def offer_of(value: object) -> Offer | Refusal:
     permission = permission_of(value["permission"], False)
     accepts = _routes_of(value["accepts"])
     manager = value["manager"]
-    if chain_id is None or not is_address(manager) or permission is None or accepts is None:
+    if chain_id is None:
         return Refusal("spend-permissions/option-malformed")
-    if manager_refuses(permission):
+    if not is_address(manager):
+        return checksum_refusal(manager) or Refusal("spend-permissions/option-malformed")
+    if permission is None:
+        return permission_checksum(value["permission"], False) or Refusal("spend-permissions/option-malformed")
+    if accepts is None or manager_refuses(permission):
         return Refusal("spend-permissions/option-malformed")
+    position = position_of(value)
+    if isinstance(position, Refusal):
+        return position
     if not hash_equals(salt_hash(permission), h):
         return Refusal("spend-permissions/not-bound")
-    return Offer(value["network"], chain_id, manager.lower(), permission, accepts, h, url)
+    return Offer(value["network"], chain_id, manager.lower(), permission, accepts, h, url, position)
 
 
 def wire_offer(o: Offer) -> dict[str, Any]:
@@ -267,6 +300,7 @@ def wire_offer(o: Offer) -> dict[str, Any]:
         "manager": o.manager,
         "permission": wire_permission(o.permission),
         "accepts": list(o.accepts),
+        **({} if o.position is None else {LEGAL_CONTEXT_POSITION: dict(o.position)}),
         "legalContext": {"type": "sha256", "value": o.h, "legalContextUrl": o.link},
     }
 
@@ -285,10 +319,11 @@ class ReturnRead:
     transaction: str | None = None
 
 
-def return_of(value: object) -> ReturnRead | Literal["signature"] | None:
+def return_of(value: object) -> ReturnRead | Refusal | Literal["signature"] | None:
     """A return as the profile's rule 8 states it: network, manager, the whole permission, and exactly one of signature
     (1 to 8192 bytes of hex) and transaction (a 32-byte hash), and no other member. None where its shape is not that;
-    "signature" where only its signature is malformed."""
+    eip155/address-checksum where what is not is an address's checksum; "signature" where only its signature is
+    malformed."""
     if not is_object(value):
         return None
     keys = set(value.keys())
@@ -303,11 +338,13 @@ def return_of(value: object) -> ReturnRead | Literal["signature"] | None:
         return None
     chain_id = chain_id_of(value["network"])
     manager = value["manager"]
-    if chain_id is None or not is_address(manager):
+    if chain_id is None:
         return None
+    if not is_address(manager):
+        return checksum_refusal(manager)
     permission = permission_of(value["permission"], True)
     if permission is None:
-        return None
+        return permission_checksum(value["permission"], True)
     if route == "transaction":
         t = normal_hash(value["transaction"])
         return None if t is None else ReturnRead(value["network"], chain_id, manager.lower(), permission, route, transaction=t)
@@ -318,7 +355,8 @@ def return_of(value: object) -> ReturnRead | Literal["signature"] | None:
 
 
 def read_return(presented: object) -> ReturnRead | Refusal:
-    """A return, or the refusal its shape earns: signature-invalid where only its signature is malformed."""
+    """A return, or the refusal its shape earns: eip155/address-checksum where what is malformed is an address's
+    checksum, and signature-invalid where only its signature is."""
     if is_object(presented) and "refused" in presented:
         return Refusal("spend-permissions/header-malformed")
     r = return_of(presented)
@@ -335,7 +373,8 @@ def wire_return(r: ReturnRead) -> dict[str, Any]:
 
 def presented_return(presented: object) -> dict[str, Any] | Refusal:
     """The return as the Spend-Permission header carries it, whose JSON is at most 65,536 bytes; else the refusal the
-    header gives it (header-malformed, or signature-invalid for a malformed signature)."""
+    header gives it (header-malformed, eip155/address-checksum for an address whose checksum fails, or signature-invalid
+    for a malformed signature)."""
     r = read_return(presented)
     if isinstance(r, Refusal):
         return r
@@ -384,9 +423,10 @@ class SpendPermissionsEip155:
         return Advertised(h=o.h, link=o.link, offer=wire_offer(o))
 
     def build(self, choice: Json, h: AtrHash, act: Act | None = None) -> SpendPermissionUnsigned | Refusal:
-        """What the account signs or calls, with H in salt: the offer must carry salt = H and legalContext.value = H,
-        H being the hash of the ATR fetched (not-bound); account an address (choice-malformed) that is not spender
-        (account-is-spender). The act changes nothing: the pairing's one act is the agreement."""
+        """What the account signs or calls, with H in salt: the offer must carry salt = H and legalContext.value = H, H
+        being the hash of the ATR fetched (not-bound); account an address (choice-malformed, or eip155/address-checksum
+        where its checksum fails) that is not spender (account-is-spender). The act changes nothing: the pairing's one
+        act is the agreement."""
         if not is_object(choice):
             return Refusal("spend-permissions/choice-malformed")
         o = offer_of(choice.get("offer"))
@@ -397,7 +437,7 @@ class SpendPermissionsEip155:
             return Refusal("spend-permissions/not-bound")
         account = choice.get("account")
         if not is_address(account):
-            return Refusal("spend-permissions/choice-malformed")
+            return checksum_refusal(account) or Refusal("spend-permissions/choice-malformed")
         if account.lower() == o.permission.spender:
             return Refusal("spend-permissions/account-is-spender")
         p = replace(o.permission, account=account.lower())

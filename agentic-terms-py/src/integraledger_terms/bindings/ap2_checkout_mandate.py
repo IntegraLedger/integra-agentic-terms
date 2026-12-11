@@ -28,7 +28,7 @@ from ._jose import (
     read_sd_jwt,
     within_depth,
 )
-from ._lcp import AgreementFault, agreement_in, is_object, legal_context_info
+from ._lcp import AgreementFault, agreement_in, checksum_refusal, is_address, is_object, legal_context_info
 
 ID = "ap2/checkout-mandate"
 X402_ID = "ap2/checkout-mandate/x402"
@@ -281,7 +281,6 @@ class Ap2CheckoutMandate:
 
 # ap2/checkout-mandate/x402: the checkout paid with AP2's x402 payment credential.
 
-_ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}")
 _NONCE = re.compile(r"(0x)?[0-9a-fA-F]{64}")
 _UINT = re.compile(r"0|[1-9][0-9]{0,77}")
 _HEX = re.compile(r"(0x)?[0-9a-fA-F]*")
@@ -311,8 +310,8 @@ def _bundle_of(b: object) -> Mapping[str, Any] | Refusal:
         return Refusal("ap2/payment-malformed")
     if not all(isinstance(a.get(k), str) for k in AUTHORIZATION_MEMBERS):
         return Refusal("ap2/payment-malformed")
-    if any(_ADDRESS.fullmatch(a[k]) is None for k in ("from", "to")) or _NONCE.fullmatch(a["nonce"]) is None:
-        return Refusal("ap2/payment-malformed")
+    if not is_address(a["from"]) or not is_address(a["to"]) or _NONCE.fullmatch(a["nonce"]) is None:
+        return checksum_refusal(a["from"], a["to"]) or Refusal("ap2/payment-malformed")
     if any(_UINT.fullmatch(a[k]) is None for k in ("value", "validAfter", "validBefore")):
         return Refusal("ap2/payment-malformed")
     return b

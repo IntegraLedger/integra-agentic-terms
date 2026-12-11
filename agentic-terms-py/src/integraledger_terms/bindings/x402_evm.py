@@ -37,7 +37,8 @@ from ._evm import (
     permit2_typed_data,
 )
 from ._jose import js_length
-from ._lcp import chain_id_of, is_address, is_object, legal_context_info, normal_hash, safe_int, uint256_of
+from ._lcp import chain_id_of, checksum_refusal, is_address, is_object, legal_context_info, normal_hash, safe_int, uint256_of
+from ._tempo_settlement import asks_tempo_binding, names_tempo_settlement
 from ._x402 import (
     LEGAL_CONTEXT,
     MAX_SIGNATURE_BYTES,
@@ -139,15 +140,21 @@ def _deployment_of(extra: Mapping[str, Any]) -> Escrow | None:
     return None
 
 
-def _places(option: Mapping[str, Any]) -> bool:
-    return chain_id_of(option.get("network")) is not None and is_address(option.get("asset")) and is_address(
-        option.get("payTo")
-    )
+def _misplaced(option: Mapping[str, Any]) -> Refusal | None:
+    """The refusal of an option whose asset or payTo is no EVM address: x402/option-malformed, or
+    eip155/address-checksum where the first that is not fails only its checksum."""
+    asset, pay_to = option.get("asset"), option.get("payTo")
+    if is_address(asset) and is_address(pay_to):
+        return None
+    return checksum_refusal(asset, pay_to) or Refusal("x402/option-malformed")
 
 
 def option_filter(option: object) -> str | Refusal | None:
     """The pairing an option names, a refusal naming what is wrong with an option of a scheme these pairings carry, or
-    None for any other option."""
+    None for any other option. An exact option that asks for Tempo's settlement binding is
+    x402/exact/eip155/tempo-settlement's alone, and an ERC-7710 one that names a settlement on Tempo is no pairing's: it
+    pays Tempo's deposit address, which every seller shares, and the pairing that echoes H holds a payment only to a
+    transfer there."""
     if not is_object(option):
         return None
     extra = _extra_of(option)
@@ -155,30 +162,45 @@ def option_filter(option: object) -> str | Refusal | None:
         return None
     scheme = option.get("scheme")
     if scheme == "exact":
+        if asks_tempo_binding(option):
+            return None
         method = _member(extra, "assetTransferMethod")
         if method is _ABSENT or method == "eip3009":
             return _eip3009_of(option)
-        if not _places(option):
+        if chain_id_of(option.get("network")) is None or method not in ("permit2", "erc7710"):
             return None
         flow = _member(extra, "paymentFlow")
         if flow is not _ABSENT and flow not in ("authorization", "upfront"):
             return None
+        misplaced = _misplaced(option)
+        if misplaced is not None:
+            return misplaced
         if method == "permit2":
             return EXACT_PERMIT2
-        if method == "erc7710":
-            return EXACT_ERC7710
-        return None
+        return None if names_tempo_settlement(option) else EXACT_ERC7710
     if scheme == "upto":
-        if not _places(option):
+        if chain_id_of(option.get("network")) is None:
             return None
-        if not is_address(_member(extra, "facilitatorAddress")):
+        misplaced = _misplaced(option)
+        if misplaced is not None:
+            return misplaced
+        facilitator = _member(extra, "facilitatorAddress")
+        if facilitator is _ABSENT:
             return Refusal("x402/facilitator-missing")
+        if not is_address(facilitator):
+            return checksum_refusal(facilitator) or Refusal("x402/option-malformed")
         return UPTO_PERMIT2
     if scheme == "auth-capture":
-        if not _places(option):
+        if chain_id_of(option.get("network")) is None:
             return None
+        misplaced = _misplaced(option)
+        if misplaced is not None:
+            return misplaced
         if extra is None or any(_member(extra, k) is _ABSENT for k in _AUTH_CAPTURE_REQUIRED):
             return Refusal("x402/option-malformed")
+        escrow = _member(extra, "authCaptureEscrow")
+        if escrow is not _ABSENT and not is_address(escrow):
+            return checksum_refusal(escrow) or Refusal("x402/option-malformed")
         if _deployment_of(extra) is None:
             return Refusal("x402/escrow-not-canonical")
         flow = _member(extra, "paymentFlow")
@@ -199,30 +221,29 @@ def _non_empty(value: object) -> bool:
     return isinstance(value, str) and value != ""
 
 
-def _payable(pairing: str, option: Mapping[str, Any]) -> bool:
+def _payable(pairing: str, option: Mapping[str, Any]) -> bool | Refusal:
     """An option build can pay: its amount, positive (is_amount) and below 2^256, and time bound; for auth-capture also
-    the token's EIP-712 name and version, the escrow terms _auth_capture_terms reads, and a maxTimeoutSeconds below
-    2^48, since now plus it is the payment's preApprovalExpiry, a uint48."""
+    the token's EIP-712 name and version, a maxTimeoutSeconds below 2^48, since now plus it is the payment's
+    preApprovalExpiry, a uint48, and the escrow terms, with _auth_capture_terms' refusal."""
     timeout = timeout_seconds(option.get("maxTimeoutSeconds"))
     if not is_amount(option.get("amount")) or uint256_of(option.get("amount")) is None or timeout is None:
         return False
     if _scheme_of(pairing) != "auth-capture":
         return True
     extra = option.get("extra")
-    return (
-        is_object(extra)
-        and _non_empty(extra.get("name"))
-        and _non_empty(extra.get("version"))
-        and timeout < _UINT48_LIMIT
-        and not isinstance(_auth_capture_terms(option), Refusal)
-    )
+    if not is_object(extra) or not _non_empty(extra.get("name")) or not _non_empty(extra.get("version")):
+        return False
+    if timeout >= _UINT48_LIMIT:
+        return False
+    terms = _auth_capture_terms(option)
+    return terms if isinstance(terms, Refusal) else True
 
 
 def _evm_filter(pairing: str) -> OptionFilter:
     """The option filter of the pairing, the one its read, build and bound apply: the option names the pairing, and
     build can pay it. An option of the pairing's scheme that option_filter refuses gives that refusal, one build cannot
-    pay is x402/option-malformed, and any other option is not this pairing's. So read offers no option that build or
-    bound refuses on what the option alone says."""
+    pay is x402/option-malformed, or eip155/address-checksum where an address's checksum is what fails, and any other
+    option is not this pairing's. So read offers no option that build or bound refuses on what the option alone says."""
 
     def check(option: Mapping[str, Any]) -> Literal[True] | Refusal | None:
         named = option_filter(option)
@@ -230,7 +251,10 @@ def _evm_filter(pairing: str) -> OptionFilter:
             return named if option.get("scheme") == _scheme_of(pairing) else None
         if named != _option_id_of(pairing):
             return None
-        return True if _payable(pairing, option) else Refusal("x402/option-malformed")
+        pays = _payable(pairing, option)
+        if isinstance(pays, Refusal):
+            return pays
+        return True if pays else Refusal("x402/option-malformed")
 
     return check
 
@@ -255,7 +279,7 @@ def _choice_of(pairing: str, choice: object, h: object) -> _Choice | Refusal:
         return Refusal("x402/not-v2")
     payer, now = choice.get("from"), safe_int(choice.get("now"))
     if not is_address(payer) or now is None or now < 0:
-        return Refusal("x402/option-malformed")
+        return checksum_refusal(payer) or Refusal("x402/option-malformed")
     required, accepted = choice.get("required"), choice.get("accepted")
     wrong = chosen(required, accepted, _evm_filter(pairing))
     if wrong is not True:
@@ -402,8 +426,8 @@ def _permit2_bound(pairing: str, presented: object, given: Mapping[str, Any] | N
     if a is None or permitted is None or witness is None:
         return Refusal("x402/payload-malformed")
     proxy = UPTO_PERMIT2_PROXY if pairing == UPTO_PERMIT2 else EXACT_PERMIT2_PROXY
-    if a["spender"].lower() != proxy.lower():
-        return Refusal("x402/spender-not-proxy")
+    if not is_address(a["spender"]) or a["spender"].lower() != proxy.lower():
+        return checksum_refusal(a["spender"]) or Refusal("x402/spender-not-proxy")
     if pairing == UPTO_PERMIT2 and _strings(witness, ("facilitator",)) is None:
         return Refusal("x402/payload-malformed")
     h = _nonce_as_hash(a["nonce"])
@@ -432,8 +456,10 @@ def _erc7710_build(choice: Json, h: AtrHash) -> Unsigned | Refusal:
     }
 
     def complete(d: Any) -> dict[str, Any] | Refusal:
-        if not is_object(d) or not is_address(d.get("delegationManager")) or not is_address(d.get("delegator")):
+        if not is_object(d):
             return Refusal("x402/payload-malformed")
+        if not is_address(d.get("delegationManager")) or not is_address(d.get("delegator")):
+            return checksum_refusal(d.get("delegationManager"), d.get("delegator")) or Refusal("x402/payload-malformed")
         if bytes_of(d.get("permissionContext"), MAX_CONTEXT_BYTES) is None:
             return Refusal("x402/permission-context-malformed")
         payload = {
@@ -447,7 +473,8 @@ def _erc7710_build(choice: Json, h: AtrHash) -> Unsigned | Refusal:
 
 
 def _erc7710_presented(pairing: str, presented: object) -> tuple[Mapping[str, Any], Mapping[str, Any]] | Refusal:
-    """The presented payment and its ERC-7710 payload."""
+    """The presented payment and its ERC-7710 payload. Its delegationManager, the contract the settler calls, is held
+    to its checksum."""
     got = _presented_as(pairing, presented)
     if isinstance(got, Refusal):
         return got
@@ -459,14 +486,17 @@ def _erc7710_presented(pairing: str, presented: object) -> tuple[Mapping[str, An
         or js_length(ctx) > 2 + 2 * MAX_CONTEXT_BYTES
     ):
         return Refusal("x402/payload-malformed")
-    return p, payload
+    checksum = checksum_refusal(payload["delegationManager"])
+    return checksum if checksum is not None else (p, payload)
 
 
 def _erc7710_bound(presented: object) -> AtrHash | Refusal:
-    """The unsigned level: H from the echoed extensions.legalContext.info."""
+    """The unsigned level, through any manager's address: H from the echoed extensions.legalContext.info."""
     got = _erc7710_presented(EXACT_ERC7710, presented)
     if isinstance(got, Refusal):
         return got
+    if not is_address(got[1]["delegationManager"]):
+        return Refusal("x402/payload-malformed")
     extensions = got[0].get("extensions")
     lc = extensions.get(LEGAL_CONTEXT) if is_object(extensions) else None
     decoded = legal_context_info(lc.get("info") if is_object(lc) else None)
@@ -536,11 +566,12 @@ class _Terms:
 
 def _auth_capture_terms(option: Mapping[str, Any]) -> _Terms | Refusal:
     """The escrow terms an auth-capture option fixes, or x402/option-malformed: captureAuthorizer and feeRecipient
-    addresses, receiverAuthorizer and policy addresses when present (absent reads as the zero address), the amount
-    below 2^120 (PaymentInfo.maxAmount, a uint120), captureDeadline and refundDeadline below 2^48 (uint48), and
-    minFeeBps and maxFeeBps at most 65,535 (uint16). An option whose paymentFlow is authorization settles as the
-    escrow's charge, which the auth-capture EVM scheme allows only with a non-zero receiverAuthorizer. The option
-    filter (_payable) applies this, so build and bound read the terms of an option it serves."""
+    addresses, receiverAuthorizer and policy addresses when present (absent reads as the zero address), else
+    eip155/address-checksum where the first that is not an address fails only its checksum, the amount below 2^120
+    (PaymentInfo.maxAmount, a uint120), captureDeadline and refundDeadline below 2^48 (uint48), and minFeeBps and
+    maxFeeBps at most 65,535 (uint16). An option whose paymentFlow is authorization settles as the escrow's charge,
+    which the auth-capture EVM scheme allows only with a non-zero receiverAuthorizer. The option filter (_payable)
+    applies this, so build and bound read the terms of an option it serves."""
     extra = option["extra"]
     deployment = _deployment_of(extra)
     assert deployment is not None
@@ -560,7 +591,9 @@ def _auth_capture_terms(option: Mapping[str, Any]) -> _Terms | Refusal:
     max_fee_bps = _uint_member(extra.get("maxFeeBps"))
     max_amount = uint256_of(option.get("amount"))
     if operator is None or fee_receiver is None or receiver_authorizer is None or policy is None:
-        return Refusal("x402/option-malformed")
+        named = [extra.get(k) for k in ("captureAuthorizer", "feeRecipient")]
+        named += [ZERO_ADDRESS if extra.get(k) is None else extra[k] for k in ("receiverAuthorizer", "policy")]
+        return checksum_refusal(*named) or Refusal("x402/option-malformed")
     if authorization_expiry is None or refund_expiry is None or max_amount is None:
         return Refusal("x402/option-malformed")
     if max_amount >= _UINT120_LIMIT or authorization_expiry >= _UINT48_LIMIT or refund_expiry >= _UINT48_LIMIT:
@@ -715,7 +748,7 @@ def _auth_capture_bound(pairing: str, presented: object) -> AtrHash | Refusal:
             return Refusal("x402/payload-malformed")
         payer, signed, expiry = a["from"], _nonce_as_hash(a["nonce"]), uint256_of(a["deadline"])
     if not is_address(payer) or expiry is None or expiry >= 1 << 48:
-        return Refusal("x402/payload-malformed")
+        return checksum_refusal(payer) or Refusal("x402/payload-malformed")
     if signed is None:
         return Refusal("x402/nonce-not-payment")
     signature_nonce = payment_hash(t.chain_id, t.deployment.escrow, t.info(ZERO_ADDRESS, salt, expiry))

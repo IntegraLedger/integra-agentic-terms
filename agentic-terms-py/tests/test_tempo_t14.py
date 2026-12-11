@@ -2,13 +2,19 @@
 
 tempo_t14_configurable.json holds transactions a T14 node included (and one it rejected), recorded on a real node (the
 protocol package's lcp/test/fixtures/tempo-t14-configurable.json, copied unchanged); tempo_sender must name the account
-the node named, and refuse the 0x05 forms that carry no account to name, as the protocol package's tempoSender does.
+the node named, and refuse the 0x05 forms that carry no account to name, or whose config's owners do not sign, as the
+protocol package's tempoSender does.
 """
 
 import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+from breadth import H
+from support import load
+
+from integraledger_terms import MPP_CHARGE_TEMPO_SPLIT_MEMO
 from integraledger_terms._types import Refusal
 from integraledger_terms.bindings._rlp import RlpItem, rlp_bytes, rlp_decode, rlp_list
 from integraledger_terms.bindings._tempo import tempo_sender
@@ -94,10 +100,32 @@ def test_re_encoding_names_the_same_account_and_each_form_with_no_account_to_nam
         assert tempo_sender(with_signature(wire, signature)) == MALFORMED, name
 
 
-def test_a_0x05_signature_naming_an_account_whose_owners_did_not_sign_is_read_as_that_accounts() -> None:
-    """The approvals are not verified and the account's stored commitment is not read, as a keychain signature's key is
-    not checked against the keychain: the node decides. The node rejected this one; a seller that broadcasts it is
-    paid nothing."""
+def test_a_0x05_signature_whose_config_is_not_the_accounts_is_read_as_that_accounts() -> None:
+    """The quorum of the config the signature carries is verified, and the account's stored commitment to its config is
+    not read, as a keychain signature's key is not checked against the keychain: the node decides. The node rejected
+    this one; a seller that broadcasts it is paid nothing."""
     forged = entry("design/forged-0x05-naming-another-account")
     assert forged["node"] == "rejected"
     assert tempo_sender(raw(forged["hex"])) == forged["account"].lower()
+
+
+def test_a_0x05_signature_whose_owners_approved_another_transaction_is_malformed() -> None:
+    """The node's own 0x05 signature over another included transaction's fields: its approvals sign neither."""
+    other = raw(entry("k2of2/transaction")["hex"])
+    assert tempo_sender(with_signature(other, SIG)) == MALFORMED
+
+
+# The protocol package's tempo-transactions.json: real Tempo transactions of every signature form, each with the sender
+# its node named; the rows K-1 to K-5 are signed by a configurable access key, a keychain signature whose approval is a
+# configurable account's. Its stock member is a split-memo payment the stock client signs with such a key.
+REAL: dict[str, Any] = load("tempo-transactions.json")
+
+
+@pytest.mark.parametrize("row", REAL["rows"], ids=[f"{r['name']} {r['hash']}" for r in REAL["rows"]])
+def test_tempo_sender_names_the_sender_the_node_named(row: dict[str, Any]) -> None:
+    assert tempo_sender(raw(row["raw"])) == row["node"]["from"]
+
+
+def test_a_split_memo_payment_a_configurable_access_key_signed_is_bound() -> None:
+    stock = REAL["stock"]["keychainConfigurable"]
+    assert MPP_CHARGE_TEMPO_SPLIT_MEMO.bound(stock["credential"]) == H
