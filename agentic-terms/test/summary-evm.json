@@ -91,7 +91,7 @@
       "file": "mpp-subscription-tempo.json",
       "from": "SUB1.authorization",
       "expect": {
-        "payees": [{ "account": "0x742d35Cc6634C0532925a3b844Bc9e7595f8fE00", "amount": "10000000" }],
+        "payees": [{ "account": "0x742d35Cc6634c0532925a3b844bC9e7595F8fE00", "amount": "10000000" }],
         "period": "2592000",
         "limitPerPeriod": "10000000",
         "end": "1797724800",
@@ -101,7 +101,7 @@
           "allowedCalls": [
             {
               "target": "0x20c0000000000000000000000000000000000000",
-              "selectorRules": [{ "selector": "0x95777d59", "recipients": ["0x742d35Cc6634C0532925a3b844Bc9e7595f8fE00"] }]
+              "selectorRules": [{ "selector": "0x95777d59", "recipients": ["0x742d35Cc6634c0532925a3b844bC9e7595F8fE00"] }]
             }
           ]
         },

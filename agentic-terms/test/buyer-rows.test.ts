@@ -48,6 +48,7 @@ interface Row {
     inputs?: Inputs;
     now?: number;
     minValiditySeconds?: number;
+    from?: string;
     presented?: unknown;
     fetched?: unknown;
     check?: { bytesHex: string }[];
@@ -66,11 +67,12 @@ const rows: { file: string; row: Row }[] = readdirSync(dir)
 const fromHex = (h: string): Uint8Array => Uint8Array.from(Buffer.from(h, "hex"));
 /**
  * The row's account: its own; for a row that names none and whose inputs name the build's `payer` (the Stellar
- * precondition's B2), that payer on the network of the document's first option, the account the build signs for; and
- * for any other row that names none, one whose pairing's choice reads none, the empty account.
+ * precondition's B2), or whose input names the build's `from` (the Tempo settlement's B2), that payer on the network of
+ * the document's first option, the account the build signs for; and for any other row that names none, one whose
+ * pairing's choice reads none, the empty account.
  */
 const accountOf = (row: Row): string => {
-  const payer = row.input.inputs?.["payer"];
+  const payer = row.input.inputs?.["payer"] ?? row.input.from;
   if (row.input.account !== undefined) return row.input.account;
   if (typeof payer !== "string") return "";
   return `${(row.input.doc as { accepts: { network: string }[] }).accepts[0]!.network}:${payer}`;

@@ -80,7 +80,7 @@ export function optionalInputs(
     if (v === undefined) continue;
     const ok = kind === "object" ? isObject(v) : typeof v === "string" && kind.test(v);
     if (!ok) return refuse(`${ns}/input-missing`);
-    out[k] = v;
+    out[k] = v as Json;
   }
   return out;
 }

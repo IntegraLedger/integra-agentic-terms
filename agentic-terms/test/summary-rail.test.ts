@@ -9,7 +9,7 @@ import { BINDINGS } from "@integraledger/lcp";
 import { MPP_BINDINGS } from "@integraledger/lcp/mpp";
 import { summaryOf } from "../src/summary.js";
 import type { Binding, Inputs } from "../src/index.js";
-import { ABC, isDeclined, pieceConfirm, vectors } from "./support.js";
+import { ABC, isDeclined, pieceConfirm, polkadotRuntimeOf, vectors } from "./support.js";
 
 interface Row {
   pairing: string;
@@ -24,6 +24,13 @@ interface BuyerRow {
 }
 
 const ROWS: Row[] = JSON.parse(readFileSync(new URL("./summary-rail.json", import.meta.url), "utf8")).rows;
+/**
+ * The inputs a buyer reads from its own node beside a B2 row's: for Polkadot, the runtime the protocol package's
+ * `polkadotRuntime` reads, Polkadot Asset Hub's latest that polkadot-runtime-metadata.json records.
+ */
+const READ: { readonly [pairing: string]: Inputs } = {
+  "x402/exact/polkadot/lcp-assets-remark": { runtime: await polkadotRuntimeOf("statemint-2007000-v16") },
+};
 
 const bindingOf = (id: string): Binding => {
   const b = [...BINDINGS, ...MPP_BINDINGS].find((x) => x.id === id);
@@ -43,7 +50,8 @@ describe("summary-rail.json: the summary of the request each pairing's piece bui
       if (b2 === undefined) throw new Error(`${row.file} has no B2 row for ${row.pairing}`);
       const now = b2.input.now;
       if (now !== undefined) Date.now = () => now * 1000;
-      const built = await pieceConfirm(structuredClone(b2.input.doc), bindingOf(row.pairing), b2.input.account, b2.input.inputs ?? {});
+      const inputs = { ...(b2.input.inputs ?? {}), ...READ[row.pairing] };
+      const built = await pieceConfirm(structuredClone(b2.input.doc), bindingOf(row.pairing), b2.input.account, inputs);
       if (isDeclined(built)) throw new Error(`${built.decline.code}: ${built.decline.detail}`);
       if (built.request === null) throw new Error("nothing to sign");
       expect(await summaryOf(row.pairing, built.request, ABC)).toEqual({ ...row.expect, atr: ABC });

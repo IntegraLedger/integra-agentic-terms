@@ -52,6 +52,7 @@ import { x402ExactEip155Eip3009 } from "./x402-exact-eip155-eip3009.js";
 import { x402ExactEip155Erc7710 } from "./x402-exact-eip155-erc7710.js";
 import { x402ExactEip155Erc7710Salt } from "./x402-exact-eip155-erc7710-salt.js";
 import { x402ExactEip155Permit2 } from "./x402-exact-eip155-permit2.js";
+import { x402ExactEip155TempoSettlement } from "./x402-exact-eip155-tempo-settlement.js";
 import { x402ExactHedera } from "./x402-exact-hedera.js";
 import { x402ExactHederaTransferExecutor } from "./x402-exact-hedera-transfer-executor.js";
 import { x402ExactSolana } from "./x402-exact-solana.js";
@@ -79,6 +80,7 @@ import { x402ExactEip155GatewayBatched } from "./x402-exact-eip155-gateway-batch
 export const PIECES: ReadonlyMap<string, BuyerPiece> = new Map<string, BuyerPiece>([
   ["x402/exact/eip155/eip3009", x402ExactEip155Eip3009],
   ["x402/exact/eip155/permit2", x402ExactEip155Permit2],
+  ["x402/exact/eip155/tempo-settlement", x402ExactEip155TempoSettlement],
   ["x402/exact/eip155/erc7710", x402ExactEip155Erc7710],
   ["x402/exact/eip155/erc7710-salt", x402ExactEip155Erc7710Salt],
   ["x402/upto/eip155/permit2", x402UptoEip155Permit2],

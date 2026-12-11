@@ -39,7 +39,7 @@ export const mppChargeUsdcGateway: BuyerPiece = Object.freeze({
     const challenge = challenges.find((c) => offers(c, PAIRING) && acceptedSources(c).includes(a.network));
     if (challenge === undefined) return refuse("mpp/no-payable-option");
     const given: Record<string, Json> = {};
-    for (const k of BUILD_INPUTS) if (inputs[k] !== undefined) given[k] = inputs[k];
+    for (const k of BUILD_INPUTS) if (inputs[k] !== undefined) given[k] = inputs[k] as Json;
     return { pairing: PAIRING, choice: { challenge: challenge as unknown as Json, from: a.address, now, ...given }, ref };
   },
   choice(chosen: Chosen): unknown {

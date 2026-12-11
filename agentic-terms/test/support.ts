@@ -2,9 +2,11 @@
 // the two rows every pairing adds: B2 (the plant) and B6 (build and sign).
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { brotliDecompressSync } from "node:zlib";
 import { expect } from "vitest";
 import { BINDINGS, type AtrHash } from "@integraledger/lcp";
 import { hash } from "@integraledger/lcp/core";
+import { polkadotRuntime, type PolkadotReader, type PolkadotRuntime } from "@integraledger/lcp/polkadot";
 import { pay } from "../src/gate.js";
 import { PIECES } from "../src/pairings/index.js";
 import {
@@ -29,6 +31,34 @@ import {
 /** A vector file of `@integraledger/lcp`, as data of the shape the caller names. */
 export function vectors<T>(name: string): T {
   return JSON.parse(readFileSync(new URL(`../node_modules/@integraledger/lcp/vectors/${name}`, import.meta.url), "utf8"));
+}
+
+/** A runtime of polkadot-runtime-metadata.json: its network, the runtime it names, and its metadata, compressed. */
+interface RuntimeFile {
+  name: string;
+  network: string;
+  runtime: { specName: string; specVersion: number; codeHash: string };
+  brotli: string;
+}
+
+/**
+ * The runtime the protocol package's `polkadotRuntime` reads, the input `runtime` a buyer of
+ * `x402/exact/polkadot/lcp-assets-remark` gives the gate: read through a reader that answers, for any state, the runtime
+ * polkadot-runtime-metadata.json records as `name` (its version and code hash) and serves its metadata, the file's
+ * brotli-compressed SCALE bytes as read from the chain. `polkadotRuntime` reads the reader's `runtime` and `metadata`
+ * alone.
+ */
+export async function polkadotRuntimeOf(name: string): Promise<PolkadotRuntime> {
+  const file = vectors<{ files: RuntimeFile[] }>("polkadot-runtime-metadata.json").files.find((f) => f.name === name);
+  if (file === undefined) throw new Error(`no runtime ${name}`);
+  const reader = {
+    network: file.network,
+    runtime: async () => file.runtime,
+    metadata: async () => `0x${brotliDecompressSync(Buffer.from(file.brotli, "base64")).toString("hex")}`,
+  };
+  const runtime = await polkadotRuntime(reader as unknown as PolkadotReader, 0n);
+  if ("refused" in runtime) throw new Error(runtime.code);
+  return runtime;
 }
 
 /**

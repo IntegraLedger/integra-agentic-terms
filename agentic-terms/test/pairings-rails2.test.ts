@@ -27,6 +27,7 @@ import {
   HA,
   LINK,
   pieceConfirm,
+  polkadotRuntimeOf,
   serving,
   summaryPending,
   toHex,
@@ -367,6 +368,8 @@ const DOT = vectors<{
 }>("x402-exact-polkadot-lcp-assets-remark.json");
 /** The payer of V3's extrinsic: SS58 of the public key its signature preamble names. */
 const DOT_PAYER = "16SYiSu5tWgdV4sWiaxir7GYEiFfTc9GYnRd34PDGCUMgkmP";
+/** The buyer's input `runtime`: Polkadot Asset Hub's latest runtime polkadot-runtime-metadata.json records. */
+const DOT_RUNTIME = await polkadotRuntimeOf("statemint-2007000-v16");
 
 const polkadotRow: Row = (() => {
   const f = DOT.fixed;
@@ -384,6 +387,7 @@ const polkadotRow: Row = (() => {
       // No `placed`: the answer is the vectors' payment, bound to H, which no signer here makes for another H, so the
       // gate's half over A cannot be signed; the steps by themselves hold the pairing.
       account: `${f.O.network}:${DOT_PAYER}`,
+      inputs: { runtime: DOT_RUNTIME },
       // The signing payload's era and genesis hashes are chain data: the wallet checks the call is the vectors' and
       // answers with V3, the extrinsic the chain accepted.
       answer: async (r) => {

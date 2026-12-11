@@ -324,8 +324,9 @@ function unplacedOf(binding: Binding, option: unknown): unknown {
 /**
  * Where the ATR's binding slot lists the options offered, `option-not-in-atr` for an option chosen that equals none of
  * them. An x402 option, and the option chosen on `acp`, `ap2`, `ucp` and `ack` (`chosenOption`), as the pairing's
- * `unplaced` gives it, against each member as the slot holds it, by RFC 8785 form; an MPP challenge and each member by
- * their bound members (`issuedDigest`, without `id` and the protocol package's `opaque` members). On `card`, whose option
+ * `unplaced` gives it, against each member as the slot holds it, by RFC 8785 form; an MPP challenge as the pairing's
+ * `unplaced` gives it, without the `legalContextAgreement` the seller writes after H, and each member, by their bound
+ * members (`issuedDigest`, without `id` and the protocol package's `opaque` members that carry H). On `card`, whose option
  * `{scheme, checkout}` names the seller's own checkout id, which no card document shows the buyer, a member that is an
  * object whose `scheme` is the pairing's holds it. The x402 option chosen is the choice's `accepted`, and the MPP one
  * its `challenge`: an x402 or MPP choice that holds neither is not compared.
@@ -345,7 +346,7 @@ export async function slotHolds(binding: Binding, chosen: Chosen, atr: unknown):
   if (protocol === "mpp") {
     const challenge = isObject(choice) ? choice["challenge"] : undefined;
     if (challenge === undefined) return undefined;
-    const want = await issuedOf(challenge);
+    const want = await issuedOf(unplacedOf(binding, challenge));
     if (want === undefined) return notHeld;
     for (const m of members) if ((await issuedOf(m)) === want) return undefined;
     return notHeld;

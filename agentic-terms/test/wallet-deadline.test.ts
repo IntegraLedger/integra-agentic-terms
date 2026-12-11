@@ -15,7 +15,7 @@ import { exactSui } from "@integraledger/lcp/sui";
 import type { PaymentRequired, PaymentRequirements } from "@integraledger/lcp/x402";
 import type { AtrHash } from "@integraledger/lcp";
 import { check, confirm, finish, transact, type Binding, type Ceilings, type Chosen, type Inputs, type Signature, type SigningRequest } from "../src/index.js";
-import { A, ABC, CONFIRMING, GATE, HA, LINK, code, counting, offered, serving, vectors } from "./support.js";
+import { A, ABC, CONFIRMING, GATE, HA, LINK, code, counting, offered, polkadotRuntimeOf, serving, vectors } from "./support.js";
 
 /** The seller's document for `option`, as the pairing's own `advertise` places HA and the link. */
 function placed(binding: Binding, option: PaymentRequirements, resource: { url: string }, ...rest: unknown[]): unknown {
@@ -169,6 +169,8 @@ const DOT = vectors<{
 }>("x402-exact-polkadot-lcp-assets-remark.json");
 /** The payer of V3's extrinsic: SS58 of the public key its signature preamble names. */
 const dotAccount = `${DOT.fixed.O.network}:16SYiSu5tWgdV4sWiaxir7GYEiFfTc9GYnRd34PDGCUMgkmP`;
+/** The buyer's input `runtime`: Polkadot Asset Hub's latest runtime polkadot-runtime-metadata.json records. */
+const dotInputs = { runtime: await polkadotRuntimeOf("statemint-2007000-v16") };
 const eraRow = (start: string) => {
   const r = DOT.eraNonce.rows.find((row) => row.case.startsWith(start))!;
   return { extrinsic: r.extrinsic === "V3" ? DOT.V3.extrinsic : r.extrinsic, era: r.expect.era };
@@ -178,13 +180,13 @@ describe("x402/exact/polkadot/lcp-assets-remark: the wallet is handed the longes
   const doc = placed(exactPolkadotRemark, DOT.fixed.O, DOT.fixed.resource);
 
   it("the request carries maxEraPeriod 64, the longest power of two within 600 s at 6 s a block, shown as 0 to 64 blocks", async () => {
-    const c = await confirmed(exactPolkadotRemark, doc, dotAccount);
+    const c = await confirmed(exactPolkadotRemark, doc, dotAccount, dotInputs);
     expect((c.request as { maxEraPeriod?: string }).maxEraPeriod).toBe("64");
     expect(c.validity).toEqual({ notBefore: "0", notAfter: "64", unit: "block" });
   });
 
   it("V3, era period 64, is returned; its immortal form is discarded no-end; its 65,536-block era past-ceiling", async () => {
-    const c = await confirmed(exactPolkadotRemark, doc, dotAccount);
+    const c = await confirmed(exactPolkadotRemark, doc, dotAccount, dotInputs);
     const v3 = eraRow("V3: era bytes a502");
     const immortal = eraRow("V3 with an immortal era");
     const longest = eraRow("V3 with era bytes 0f10");

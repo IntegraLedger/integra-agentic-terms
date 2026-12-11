@@ -7,7 +7,7 @@
  * signature completes the payment, with the payment identifier where the challenge advertises it. The pairing is at
  * coverage `none`: its payment is taken only after an agreement on the same network.
  */
-import type { Refusal } from "@integraledger/lcp/core";
+import type { Json, Refusal } from "@integraledger/lcp/core";
 import type { BuyerPiece, Chosen, Inputs, Read } from "../types.js";
 import { firstOption, isRefusal, refuse, x402Chosen } from "./common.js";
 import { evmX402Piece } from "./evm-x402.js";
@@ -24,7 +24,7 @@ export const x402ExactEip155GatewayBatched: BuyerPiece = Object.freeze({
     const served = inputs["minValiditySeconds"];
     return x402Chosen(
       PAIRING,
-      { required: o.required, accepted: o.accepted, from: o.address, now, ...(served !== undefined ? { minValiditySeconds: served } : {}) },
+      { required: o.required, accepted: o.accepted, from: o.address, now, ...(served !== undefined ? { minValiditySeconds: served as Json } : {}) },
       ref,
     );
   },

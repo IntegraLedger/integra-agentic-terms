@@ -20,7 +20,7 @@ import type {
   WithinSigningRequest,
 } from "@integraledger/lcp/mpp";
 import type { NearUnsigned } from "@integraledger/lcp/near";
-import type { PolkadotUnsigned } from "@integraledger/lcp/polkadot";
+import type { PolkadotRuntime, PolkadotUnsigned } from "@integraledger/lcp/polkadot";
 import type { StarknetUnsigned } from "@integraledger/lcp/starknet";
 import type { SpendPermissionUnsigned } from "@integraledger/lcp/spend-permissions";
 import type { StellarUnsigned } from "@integraledger/lcp/stellar";
@@ -68,7 +68,8 @@ export type Fetch = (
  * Where the wallet builds the transaction and picks its expiry itself (`aptos-transaction`, `cardano-transaction`,
  * `sui-transaction` and `substrate-call`), the gate adds the latest deadline the wallet may sign, the pairing's ceiling
  * in the form's own unit, as a decimal string: `maxExpirationTimestampSecs` (Unix seconds), `maxTtl` (a slot),
- * `maxEpoch` (an epoch) or `maxEraPeriod` (the longest mortal era, in blocks).
+ * `maxEpoch` (an epoch) or `maxEraPeriod` (the longest mortal era, in blocks). A `substrate-call` also names `runtime`,
+ * the runtime its call is built for, which the wallet signs under.
  */
 export type SigningRequest =
   | Extract<X402Unsigned, unknown>["request"]
@@ -89,7 +90,7 @@ export type SigningRequest =
   | (SuiUnsigned["request"] & { readonly maxEpoch?: string })
   | StarknetUnsigned["request"]
   | StellarUnsigned["request"]
-  | (PolkadotUnsigned["request"] & { readonly maxEraPeriod?: string })
+  | (PolkadotUnsigned["request"] & { readonly maxEraPeriod?: string; readonly runtime: PolkadotRuntime })
   | TronUnsigned["request"]
   | TvmUnsigned["request"]
   | NearUnsigned["request"]
@@ -122,8 +123,11 @@ export interface Signer {
   sign(request: SigningRequest): Promise<Signature>;
 }
 
-/** The buyer's own values a pairing's build needs beside the offer, such as a recent block or an account nonce. */
-export type Inputs = { readonly [k: string]: Json };
+/**
+ * The buyer's own values a pairing's build needs beside the offer, such as a recent block or an account nonce: each a
+ * JSON value, but `runtime`, the value the protocol package's `polkadotRuntime(reader, block)` answered, given as it is.
+ */
+export type Inputs = { readonly [k: string]: Json | PolkadotRuntime };
 
 /**
  * What the gate chose to pay, as plain JSON data, so `finish` can rebuild the same request. `agreement` is the agreement
