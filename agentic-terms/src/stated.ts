@@ -36,7 +36,7 @@ function spelled(id: string): string {
  * Whether the charge `chosen` states, in `legalContextAgreement`, an agreement transaction other than the one
  * `receipt` names, the agreement the gate holds for the ATR. A charge that states none, or a block, states no other.
  */
-export function statesAnother(chosen: Chosen, receipt: AgreementReceipt): boolean {
+export function statesAnotherAgreement(chosen: Chosen, receipt: AgreementReceipt): boolean {
   const { accepted, challenge } = chosen.choice;
   const stated = accepted !== undefined ? x402AgreementOf(accepted) : challenge !== undefined ? mppAgreementOf(challenge) : undefined;
   if (stated === undefined || isRefusal(stated) || !("transaction" in stated)) return false;

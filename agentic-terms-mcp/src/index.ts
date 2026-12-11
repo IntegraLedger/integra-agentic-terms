@@ -16,9 +16,11 @@ import {
   FLOOR_INPUTS,
   openChannel,
   recordCharge,
+  statesAnotherAgreement,
   transact,
   within,
   type AgreementPayment,
+  type AgreementReceipt,
   type Approver,
   type Binding,
   type Ceilings,
@@ -241,7 +243,7 @@ async function unsealChosen(chosen: HoldJson): Promise<HoldJson | undefined> {
 const JSON_VALUE: z.ZodType<Json> = z.json() as z.ZodType<Json>;
 
 /** The agreement receipt for `h`: `{atrHash, agreed: true, network, transaction}` naming this ATR hash. */
-function isReceiptFor(receipt: unknown, h: string): boolean {
+function isReceiptFor(receipt: unknown, h: string): receipt is AgreementReceipt {
   if (typeof receipt !== "object" || receipt === null || Array.isArray(receipt)) return false;
   const { atrHash, agreed, network, transaction } = receipt as Record<string, unknown>;
   return (
@@ -293,7 +295,9 @@ function same(a: Json, b: Json): boolean {
 
 /**
  * The floor inputs of rule 9 for a pairing on a network (a CAIP-2 id, the account's), as the host reads them from the
- * payment service: an object or a promise of one, or `undefined` for none.
+ * payment service: an object or a promise of one, or `undefined` for none. On `x402/exact/polkadot/lcp-assets-remark`
+ * it answers `runtime`, the value the protocol package's `polkadotRuntime` read for the network, which no tool input
+ * can carry.
  */
 export type Floors = (pairing: string, network: string) => Inputs | undefined | Promise<Inputs | undefined>;
 
@@ -413,6 +417,11 @@ export function createBuyerServer(options: {
             detail:
               "The receipt is not an agreement receipt for this ATR hash: its atrHash must be this hash, agreed true, and network and transaction strings.",
           },
+        });
+      }
+      if (statesAnotherAgreement(out.chosen, a.receipt)) {
+        return declinedResult({
+          decline: { code: "agreement-failed", detail: "The offer states another agreement transaction than the receipt's." },
         });
       }
       return result({ ...confirmed, ...shown });

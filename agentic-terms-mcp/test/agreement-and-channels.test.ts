@@ -115,6 +115,21 @@ describe("the agreement over MCP: x402/exact/eip155/erc7710, whose payment is no
     expect(at(other, "result.structuredContent")).not.toHaveProperty("request");
   });
 
+  it("atr_confirm declines agreement-failed, with no request, an offer stating another agreement transaction than the receipt's", async () => {
+    const stating = (transaction: string) => {
+      const option = { ...E.fixed.option, extra: { ...E.fixed.option.extra, legalContextAgreement: { transaction } } };
+      return bindingOf(pairing).advertise({ x402Version: 2, resource: E.fixed.resource, accepts: [option] }, H, LINK, option, AG.url);
+    };
+    const c = connect({ fetch: seller() });
+    const ask = (document: unknown) => call(c, "atr_confirm", { pairing, document, account, resourceRequest: REQUEST, receipt: AG.receipt });
+    const other = await ask(stating(`0x${"a1".repeat(32)}`));
+    const same = await ask(stating(AG.receipt.transaction));
+    await c.close();
+    expect(at(other, "result.structuredContent.decline.code")).toBe("agreement-failed");
+    expect(at(other, "result.structuredContent")).not.toHaveProperty("request");
+    expect(at(same, "result.structuredContent.request.kind")).toBe("erc7710");
+  });
+
   it("atr_agree returns the agreement payment to approve, signing nothing, then pays it once approved", async () => {
     const fetch = seller();
     const agreementSigner = recording(B.fixed.account, () => S);
