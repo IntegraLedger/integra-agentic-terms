@@ -14,6 +14,7 @@ import type { Fetch, Signer, SigningRequest } from "@integraledger/terms";
 import { BINDINGS } from "@integraledger/lcp";
 import { createBuyerServer } from "../src/index.js";
 import { at, connect, REQUEST, summaryPending, transacted } from "./stdio.js";
+import { polkadotRuntimeOf } from "../../agentic-terms/test/support.js";
 import { tempoWallet } from "../../agentic-terms/test/tempo-wallet.js";
 
 const vectors = (name: string) =>
@@ -639,5 +640,31 @@ describe("a Tempo session's close over MCP: mpp/session/tempo", () => {
     expect(at(closed, "result.isError")).toBeUndefined();
     expect(at(closed, "result.structuredContent.signed.payload.action")).toBe("close");
     expect(typeof at(closed, "result.structuredContent.signed.payload.closeSignature")).toBe("string");
+  });
+});
+
+describe("x402/exact/polkadot/lcp-assets-remark over MCP, whose runtime the host's floors answers", () => {
+  const pairing = "x402/exact/polkadot/lcp-assets-remark";
+  const D = vectors("x402-exact-polkadot-lcp-assets-remark.json");
+  const option = D.fixed.O;
+  const account: string = D.buyer.rows.find((r: { name: string }) => r.name === "B2").input.account;
+  const document = () => bindingOf(pairing).advertise({ x402Version: 2, resource: D.fixed.resource, accepts: [option] }, H, LINK, option);
+
+  it("atr_confirm shows the request, and atr_finish builds it again from the chosen that crossed JSON; without floors it declines", async () => {
+    const runtime = await polkadotRuntimeOf("statemint-2007000-v16");
+    const bare = connect({ fetch: seller() });
+    const none = await call(bare, "atr_confirm", { pairing, document: document(), account, resourceRequest: REQUEST });
+    await bare.close();
+    expect(at(none, "result.structuredContent.decline.detail")).toBe("polkadot/input-missing");
+
+    const c = connect({ fetch: seller(), floors: (id) => (id === pairing ? { runtime } : undefined) });
+    const ok = await call(c, "atr_confirm", { pairing, document: document(), account, resourceRequest: REQUEST });
+    expect(at(ok, "result.structuredContent.request.kind")).toBe("substrate-call");
+    expect(at(ok, "result.structuredContent.summary.amount")).toBe(option.amount);
+    // V3's extrinsic signs the call for H(abc), not this ATR's: the rebuild reaches its check of the call.
+    const atr = Buffer.from(A).toString("base64");
+    const done = await call(c, "atr_finish", { pairing, atr, chosen: at(ok, "result.structuredContent.chosen"), signature: D.V3.extrinsic });
+    await c.close();
+    expect(at(done, "result.structuredContent.decline.detail")).toBe("polkadot/call-not-suffix");
   });
 });

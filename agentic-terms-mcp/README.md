@@ -396,7 +396,9 @@ The server drops from a tool's `inputs` every floor input the gate's `FLOOR_INPU
 `x402/exact/eip155/gateway-batched`'s `minValiditySeconds`, and `mpp/charge/usdc/gateway`'s `sourceNetwork`,
 `burnIntentExpirationHeight` and `withdrawalDelay`. Each comes only from `floors`, and without it the gate declines
 `floor-missing`, naming the input, so no text the agent reads names a floor. The binary takes neither `ceilings` nor
-`floors`: it declines a `gateway-batched` payment and a Gateway burn intent `floor-missing`.
+`floors`: it declines a `gateway-batched` payment and a Gateway burn intent `floor-missing`, and a payment through
+`x402/exact/polkadot/lcp-assets-remark` `offer-unreadable` with `polkadot/input-missing`, whose `runtime`, the value
+`@integraledger/lcp`'s `polkadotRuntime` read, only `floors` can answer.
 
 The `fetch` you pass is the server's whole network policy. The binary's public-address-only fetch is not exported. A
 server that holds a wallet and fetches links that sellers choose should pass a `fetch` that refuses every address that
