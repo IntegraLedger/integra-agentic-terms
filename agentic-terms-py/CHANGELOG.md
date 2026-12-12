@@ -4,6 +4,19 @@ Every notable change to `integraledger-terms`, which is released with `@integral
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The package is at 0.x: a minor release may
 change the public API, so pin the exact version. A change that breaks a caller is marked **Breaking**.
 
+## [0.8.1] - 2026-12-12
+
+### Fixed
+
+- The ATR's binding slot is compared with an x402 option or an MPP challenge without the `legalContextAgreement` a
+  seller writes after H, on every x402 and MPP pairing, as `@integraledger/lcp` 0.9.1's `unplaced` gives it. 0.8.0 left
+  it out on 20 of the 61, so it declined `option-not-in-atr` a charge that stated its agreement on any of the other 41,
+  `x402/exact/eip155/gateway-batched` and `mpp/charge/usdc/gateway` among them.
+
+### Changed
+
+- The package's tests run the vectors of `@integraledger/lcp` 0.9.1.
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

@@ -4,6 +4,18 @@ Every notable change to `@integraledger/terms`, and to `@integraledger/terms-mcp
 released with it under the same version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The packages are at 0.x: a minor release may change the public API. A change that breaks a caller is marked **Breaking**.
 
+## [0.8.1] - 2026-12-12
+
+### Fixed
+
+- The peer dependency `@integraledger/lcp` is `~0.9.1`, 0.9.1 or a later 0.9.x release, and the package is built and
+  tested against 0.9.1, whose vectors its tests run. The gate compares an option with the ATR's binding slot as the
+  pairing's `unplaced` gives it. lcp 0.9.0's `unplaced` kept the `legalContextAgreement` a seller writes after H on 41
+  of the 61 x402 and MPP pairings, so the gate declined `option-not-in-atr` a charge that stated its agreement on any of
+  them, `x402/exact/eip155/gateway-batched` and `mpp/charge/usdc/gateway` among them. lcp 0.9.1 leaves it out on every
+  x402 and MPP pairing.
+- `integraledger-terms` leaves the agreement out on every x402 and MPP pairing too, as lcp 0.9.1 does.
+
 ## [0.8.0] - 2026-12-11
 
 This is a breaking release: the peer `@integraledger/lcp` is `~0.9.0`, and a Polkadot payment takes the runtime its

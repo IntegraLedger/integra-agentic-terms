@@ -5,6 +5,16 @@ version. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1
 release may change the tools, their arguments and their results, so pin the exact version. A change that breaks a caller
 is marked **Breaking**.
 
+## [0.8.1] - 2026-12-12
+
+### Fixed
+
+- The package takes `@integraledger/terms` 0.8.1, and the peer dependency `@integraledger/lcp` is `~0.9.1`, 0.9.1 or a
+  later 0.9.x release, for a caller of `createBuyerServer`; the package is built and tested against 0.9.1.
+  `atr_confirm` and `atr_transact` no longer decline `option-not-in-atr` a charge that states its agreement on the 41
+  x402 and MPP pairings whose `unplaced` kept it in lcp 0.9.0, `x402/exact/eip155/gateway-batched` and
+  `mpp/charge/usdc/gateway` among them.
+
 ## [0.8.0] - 2026-12-11
 
 This is a breaking release: the peer `@integraledger/lcp` is `~0.9.0`, and a Polkadot payment needs the host's
