@@ -156,44 +156,31 @@ def _without_extra(option: Mapping[str, Any], key: str, keep_empty: bool) -> Map
     return {**base, "extra": rest} if rest or keep_empty else base
 
 
-# The x402 pairings whose unplaced leaves out extra.legalContextAgreement, which the seller writes after H.
-_AGREEMENT_LEFT_OUT = frozenset(
-    {
-        "x402/exact/eip155/eip3009",
-        "x402/exact/eip155/permit2",
-        "x402/exact/eip155/erc7710",
-        "x402/exact/eip155/erc7710-salt",
-        "x402/upto/eip155/permit2",
-        "x402/auth-capture/eip155/eip3009",
-        "x402/auth-capture/eip155/permit2",
-        "x402/exact/aptos",
-        "x402/exact/hedera",
-        "x402/exact/hedera/transfer-executor",
-        "x402/upto/xrpl",
-    }
-)
-
-
 def x402_unplaced(pairing: str, option: object) -> object:
-    """The option as lcp's unplaced for the pairing gives it, for a binding that carries no unplaced of its own (the
-    protocol package: src/x402-exact-solana.ts:134, src/x402-upto-solana.ts:144 and src/x402-batch-settlement.ts:1706
-    drop extra.memo, src/x402-exact-xrpl.ts:154 drops extra.invoiceId, each through src/internal/x402.ts:308's
-    withoutExtra, which removes an extra the removal empties; src/tvm.ts:1937 drops extra.forwardPayload and keeps the
-    extra; those of _AGREEMENT_LEFT_OUT drop extra.legalContextAgreement; every other x402 pairing's leaves the option),
-    an option that carries a refused member being x402/option-malformed."""
+    """The option as lcp's unplaced for the pairing gives it, the option the ATR's binding slot holds (the protocol
+    package 0.9.1: every x402 pairing's leaves out extra.legalContextAgreement, which the seller writes after H, through
+    src/internal/x402.ts:226's withoutAgreement, and then its carrier where it has one: src/x402-exact-solana.ts:155,
+    src/x402-upto-solana.ts:152 and src/x402-batch-settlement.ts:1770 drop extra.memo and src/x402-exact-xrpl.ts:174
+    extra.invoiceId, each through src/internal/x402.ts:417's withoutExtra, which removes an extra the removal empties;
+    src/tvm.ts:2625 drops extra.forwardPayload and src/lightning.ts:193 extra.invoice, each keeping the extra). The
+    option of acp, ap2, ucp and ack is left as it is, as their unplaced leaves it, and an option that carries a refused
+    member is x402/option-malformed."""
     if not isinstance(option, Mapping):
         return option
     if "refused" in option:
         return Refusal("x402/option-malformed")
+    if not pairing.startswith("x402/"):
+        return option
+    unstated = _without_extra(option, LEGAL_CONTEXT_AGREEMENT, keep_empty=False)
     if pairing in ("x402/exact/solana", "x402/upto/solana", "x402/batch-settlement/solana"):
-        return _without_extra(option, "memo", keep_empty=False)
+        return _without_extra(unstated, "memo", keep_empty=False)
     if pairing == "x402/exact/xrpl":
-        return _without_extra(option, "invoiceId", keep_empty=False)
+        return _without_extra(unstated, "invoiceId", keep_empty=False)
     if pairing == "x402/exact/tvm":
-        return _without_extra(option, "forwardPayload", keep_empty=True)
-    if pairing in _AGREEMENT_LEFT_OUT:
-        return _without_extra(option, LEGAL_CONTEXT_AGREEMENT, keep_empty=False)
-    return option
+        return _without_extra(unstated, "forwardPayload", keep_empty=True)
+    if pairing == "x402/exact/lnbtc/payment-hash":
+        return _without_extra(unstated, "invoice", keep_empty=True)
+    return unstated
 
 
 # ── An MPP challenge by its bound members.
@@ -277,26 +264,11 @@ def _as_issued(c: Mapping[str, Any], request: Mapping[str, Any]) -> Mapping[str,
     return _without(request, path)
 
 
-# The MPP pairings whose unplaced leaves out the opaque's legalContextAgreement, which the seller writes after H.
-_MPP_AGREEMENT_LEFT_OUT = frozenset(
-    {
-        "mpp/charge/evm/authorization",
-        "mpp/charge/evm/permit2",
-        "mpp/charge/evm/transaction",
-        "mpp/charge/evm/hash",
-        "mpp/session/solana/memo",
-        "mpp/session/solana/stock",
-        "mpp/session/xrpl",
-        "mpp/session/xrpl/stock",
-        "mpp/session/hedera/stock",
-    }
-)
-
-
-def mpp_unplaced(pairing: str, challenge: object) -> object:
-    """The challenge as lcp's unplaced for the pairing gives it, but for the carrier issued_form leaves out of every
-    challenge: those of _MPP_AGREEMENT_LEFT_OUT drop the opaque's legalContextAgreement (without_agreement)."""
-    return without_agreement(challenge) if pairing in _MPP_AGREEMENT_LEFT_OUT else challenge
+def mpp_unplaced(challenge: object) -> object:
+    """The challenge as lcp's unplaced for its pairing gives it, but for the carrier issued_form leaves out of every
+    challenge: without the opaque's legalContextAgreement, which the seller writes after H (without_agreement), as every
+    MPP pairing's unplaced leaves it out in the protocol package 0.9.1."""
+    return without_agreement(challenge)
 
 
 def issued_form(given: object) -> str | None:

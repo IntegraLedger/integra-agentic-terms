@@ -524,18 +524,6 @@ def check_preimage(preimage: object, payment_hash: object) -> Literal[True] | Re
     return True if hashlib.sha256(bytes.fromhex(preimage)).hexdigest() == payment_hash else Refusal("ln/preimage-mismatch")
 
 
-def without_invoice(option: object) -> object:
-    """The option without extra.invoice, the member the seller's node writes after the agreement, so the ATR's slot
-    holds the option with its extra.paymentHash and no invoice. An option that carries a refused member is
-    x402/option-malformed; a value that is not an object, or an option with no invoice, comes back as it is."""
-    if is_object(option) and "refused" in option:
-        return Refusal("x402/option-malformed")
-    if not is_object(option) or not is_object(option.get("extra")) or "invoice" not in option["extra"]:
-        return option
-    extra = {k: v for k, v in option["extra"].items() if k != "invoice"}
-    return {**option, "extra": extra}
-
-
 @dataclass(frozen=True, slots=True)
 class LnbtcUnsigned:
     """The invoice the payer's node pays exactly, and the payment its preimage completes."""
@@ -566,9 +554,6 @@ class X402ExactLnbtcPaymentHash:
 
     def read(self, doc: Json) -> Advertised | Refusal:
         return read_for(_LNBTC_FILTER)(doc)
-
-    def unplaced(self, option: object) -> object:
-        return without_invoice(option)
 
     def before_carrier(self, option: object) -> Literal[True] | Refusal | None:
         """The checks of the offer before its invoice, which the seller's node writes after the agreement

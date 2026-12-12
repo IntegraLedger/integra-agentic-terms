@@ -1,0 +1,1632 @@
+{
+  "about": "The option of every x402 and MPP pairing as @integraledger/lcp 0.9.1's unplaced gives it once it states its agreement, which the seller writes after H and the ATR's binding slot does not hold, which the TypeScript and the Python tests both run. at names the option lcp's test unplaced-leaves-out-the-agreement.test.ts checks the pairing with: the first in the pairing's own vector file that its read offers (x402) or that names it (MPP), as the file's name and the path to the option in it. stated is that option with an agreement transaction in the spelling of the ledger it pays on, written by lcp's withAgreement of its protocol into extra.legalContextAgreement or into opaque.legalContextAgreement: on EVM and Aptos 0x and 64 hex digits in lower case, on the XRP Ledger 64 in upper case, on Hedera a transaction id, on Solana the base58 of 64 bytes, and on any other ledger 64 hex digits in lower case. held is lcp's unplaced of the pairing for stated, which equals its unplaced for the option and states no agreement. Built by running that lcp test's choice of options and agreements through lcp at tag v0.9.1.",
+  "rows": [
+    {
+      "pairing": "x402/exact/eip155/eip3009",
+      "at": "x402-exact-eip155-eip3009.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2"
+        }
+      }
+    },
+    {
+      "pairing": "mpp/charge/evm/authorization",
+      "at": "mpp-charge-evm-authorization.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo4NDUzMiwiY3JlZGVudGlhbFR5cGVzIjpbInBlcm1pdDIiLCJhdXRob3JpemF0aW9uIl0sInBlcm1pdDJBZGRyZXNzIjoiMHgwMDAwMDAwMDAwMjJENDczMDMwRjExNmRERUU5RjZCNDNhQzc4QkEzIn0sInJlY2lwaWVudCI6IjB4MjA5NjkzQmM2YWZjMEM1MzI4YkEzNkZhRjAzQzUxNEVGMzEyMjg3QyJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIweGExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFcIn0iLCJsZWdhbENvbnRleHRVcmwiOiJodHRwczovL2F0ci5zZWxsZXIuZXhhbXBsZS83YzhhY2ZhMi1mODAwLTQxOTItODllOS0xY2VmOTgzMzE4MGYifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo4NDUzMiwiY3JlZGVudGlhbFR5cGVzIjpbInBlcm1pdDIiLCJhdXRob3JpemF0aW9uIl0sInBlcm1pdDJBZGRyZXNzIjoiMHgwMDAwMDAwMDAwMjJENDczMDMwRjExNmRERUU5RjZCNDNhQzc4QkEzIn0sInJlY2lwaWVudCI6IjB4MjA5NjkzQmM2YWZjMEM1MzI4YkEzNkZhRjAzQzUxNEVGMzEyMjg3QyJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/evm/permit2",
+      "at": "mpp-charge-evm-permit2.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo4NDUzMiwiY3JlZGVudGlhbFR5cGVzIjpbInBlcm1pdDIiLCJhdXRob3JpemF0aW9uIl0sInBlcm1pdDJBZGRyZXNzIjoiMHgwMDAwMDAwMDAwMjJENDczMDMwRjExNmRERUU5RjZCNDNhQzc4QkEzIn0sInJlY2lwaWVudCI6IjB4MjA5NjkzQmM2YWZjMEM1MzI4YkEzNkZhRjAzQzUxNEVGMzEyMjg3QyJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIweGExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFcIn0iLCJsZWdhbENvbnRleHRVcmwiOiJodHRwczovL2F0ci5zZWxsZXIuZXhhbXBsZS83YzhhY2ZhMi1mODAwLTQxOTItODllOS0xY2VmOTgzMzE4MGYifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo4NDUzMiwiY3JlZGVudGlhbFR5cGVzIjpbInBlcm1pdDIiLCJhdXRob3JpemF0aW9uIl0sInBlcm1pdDJBZGRyZXNzIjoiMHgwMDAwMDAwMDAwMjJENDczMDMwRjExNmRERUU5RjZCNDNhQzc4QkEzIn0sInJlY2lwaWVudCI6IjB4MjA5NjkzQmM2YWZjMEM1MzI4YkEzNkZhRjAzQzUxNEVGMzEyMjg3QyJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/evm/transaction",
+      "at": "mpp-charge-evm-transaction.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo4NDUzMiwicGVybWl0MkFkZHJlc3MiOiIweDAwMDAwMDAwMDAyMkQ0NzMwMzBGMTE2ZERFRTlGNkI0M2FDNzhCQTMifSwicmVjaXBpZW50IjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIn0",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIweGExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFcIn0iLCJsZWdhbENvbnRleHRVcmwiOiJodHRwczovL2F0ci5zZWxsZXIuZXhhbXBsZS83YzhhY2ZhMi1mODAwLTQxOTItODllOS0xY2VmOTgzMzE4MGYifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo4NDUzMiwicGVybWl0MkFkZHJlc3MiOiIweDAwMDAwMDAwMDAyMkQ0NzMwMzBGMTE2ZERFRTlGNkI0M2FDNzhCQTMifSwicmVjaXBpZW50IjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIn0",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/evm/hash",
+      "at": "mpp-charge-evm-hash.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo4NDUzMiwicGVybWl0MkFkZHJlc3MiOiIweDAwMDAwMDAwMDAyMkQ0NzMwMzBGMTE2ZERFRTlGNkI0M2FDNzhCQTMifSwicmVjaXBpZW50IjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIn0",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIweGExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFcIn0iLCJsZWdhbENvbnRleHRVcmwiOiJodHRwczovL2F0ci5zZWxsZXIuZXhhbXBsZS83YzhhY2ZhMi1mODAwLTQxOTItODllOS0xY2VmOTgzMzE4MGYifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo4NDUzMiwicGVybWl0MkFkZHJlc3MiOiIweDAwMDAwMDAwMDAyMkQ0NzMwMzBGMTE2ZERFRTlGNkI0M2FDNzhCQTMifSwicmVjaXBpZW50IjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIn0",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/tempo/split-memo",
+      "at": "mpp-charge-tempo-split-memo.json.pullSponsored.offer",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "tempo",
+        "intent": "charge",
+        "expires": "2026-09-21T14:18:20Z",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgyMGMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwicmVjaXBpZW50IjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo0MjQzMSwiZmVlUGF5ZXIiOnRydWUsInN1cHBvcnRlZE1vZGVzIjpbInB1bGwiXX19",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiMHhhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExXCJ9In0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "tempo",
+        "intent": "charge",
+        "expires": "2026-09-21T14:18:20Z",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgyMGMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwicmVjaXBpZW50IjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo0MjQzMSwiZmVlUGF5ZXIiOnRydWUsInN1cHBvcnRlZE1vZGVzIjpbInB1bGwiXX19"
+      }
+    },
+    {
+      "pairing": "mpp/charge/tempo/split-memo/push",
+      "at": "mpp-charge-tempo-split-memo.json.push.offer",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "tempo",
+        "intent": "charge",
+        "expires": "2026-09-21T14:18:20Z",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgyMGMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwicmVjaXBpZW50IjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo0MjQzMSwiZmVlUGF5ZXIiOmZhbHNlLCJzdXBwb3J0ZWRNb2RlcyI6WyJwdXNoIl19fQ",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiMHhhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExXCJ9In0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "tempo",
+        "intent": "charge",
+        "expires": "2026-09-21T14:18:20Z",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgyMGMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwicmVjaXBpZW50IjoiMHgyMDk2OTNCYzZhZmMwQzUzMjhiQTM2RmFGMDNDNTE0RUYzMTIyODdDIiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjo0MjQzMSwiZmVlUGF5ZXIiOmZhbHNlLCJzdXBwb3J0ZWRNb2RlcyI6WyJwdXNoIl19fQ"
+      }
+    },
+    {
+      "pairing": "mpp/session/evm",
+      "at": "mpp-session-evm.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIxMDAiLCJjdXJyZW5jeSI6IjB4MDM2Q2JENTM4NDJjNTQyNjYzNGU3OTI5NTQxZUMyMzE4ZjNkQ0Y3ZSIsIm1ldGhvZERldGFpbHMiOnsiY2hhaW5JZCI6ODQ1MzIsImNyZWRlbnRpYWxUeXBlcyI6WyJhdXRob3JpemF0aW9uIiwicGVybWl0MiJdLCJlc2Nyb3dDb250cmFjdCI6IjB4MTIzNDU2Nzg5MEFiY2RFRjEyMzQ1Njc4OTBhQmNkZWYxMjM0NTY3OCJ9LCJyZWNpcGllbnQiOiIweDIwOTY5M0JjNmFmYzBDNTMyOGJBMzZGYUYwM0M1MTRFRjMxMjI4N0MifQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIweGExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFcIn0iLCJsZWdhbENvbnRleHRVcmwiOiJodHRwczovL2F0ci5zZWxsZXIuZXhhbXBsZS83YzhhY2ZhMi1mODAwLTQxOTItODllOS0xY2VmOTgzMzE4MGYifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "evm",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIxMDAiLCJjdXJyZW5jeSI6IjB4MDM2Q2JENTM4NDJjNTQyNjYzNGU3OTI5NTQxZUMyMzE4ZjNkQ0Y3ZSIsIm1ldGhvZERldGFpbHMiOnsiY2hhaW5JZCI6ODQ1MzIsImNyZWRlbnRpYWxUeXBlcyI6WyJhdXRob3JpemF0aW9uIiwicGVybWl0MiJdLCJlc2Nyb3dDb250cmFjdCI6IjB4MTIzNDU2Nzg5MEFiY2RFRjEyMzQ1Njc4OTBhQmNkZWYxMjM0NTY3OCJ9LCJyZWNpcGllbnQiOiIweDIwOTY5M0JjNmFmYzBDNTMyOGJBMzZGYUYwM0M1MTRFRjMxMjI4N0MifQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/session/tempo",
+      "at": "mpp-session-tempo.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "tempo",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIxMDAiLCJjdXJyZW5jeSI6IjB4MjBjMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsIm1ldGhvZERldGFpbHMiOnsiY2hhaW5JZCI6NDI0MzEsImVzY3Jvd0NvbnRyYWN0IjoiMHg0RDUwNTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwic2Vzc2lvblByb3RvY29sIjoidjIifSwicmVjaXBpZW50IjoiMHg3NDJkMzVDYzY2MzRjMDUzMjkyNWEzYjg0NGJDOWU3NTk1RjhmRTAwIn0",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIweGExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFcIn0iLCJsZWdhbENvbnRleHRVcmwiOiJodHRwczovL2F0ci5zZWxsZXIuZXhhbXBsZS83YzhhY2ZhMi1mODAwLTQxOTItODllOS0xY2VmOTgzMzE4MGYifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "tempo",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIxMDAiLCJjdXJyZW5jeSI6IjB4MjBjMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsIm1ldGhvZERldGFpbHMiOnsiY2hhaW5JZCI6NDI0MzEsImVzY3Jvd0NvbnRyYWN0IjoiMHg0RDUwNTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwic2Vzc2lvblByb3RvY29sIjoidjIifSwicmVjaXBpZW50IjoiMHg3NDJkMzVDYzY2MzRjMDUzMjkyNWEzYjg0NGJDOWU3NTk1RjhmRTAwIn0",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/subscription/tempo",
+      "at": "mpp-subscription-tempo.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "tempo",
+        "intent": "subscription",
+        "request": "eyJhbW91bnQiOiIxMDAwMDAwMCIsImN1cnJlbmN5IjoiMHgyMGMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwibWV0aG9kRGV0YWlscyI6eyJhY2Nlc3NLZXkiOnsiYWNjZXNzS2V5QWRkcmVzcyI6IjB4NzA5OTc5NzBDNTE4MTJkYzNBMDEwQzdkMDFiNTBlMGQxN2RjNzlDOCIsImtleVR5cGUiOiJzZWNwMjU2azEifSwiY2hhaW5JZCI6NDI0MzF9LCJwZXJpb2RDb3VudCI6IjMwIiwicGVyaW9kVW5pdCI6ImRheSIsInJlY2lwaWVudCI6IjB4NzQyZDM1Q2M2NjM0YzA1MzI5MjVhM2I4NDRiQzllNzU5NUY4ZkUwMCIsInN1YnNjcmlwdGlvbkV4cGlyZXMiOiIyMDI2LTEyLTIwVDAwOjAwOjAwWiJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIweGExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFcIn0iLCJsZWdhbENvbnRleHRVcmwiOiJodHRwczovL2F0ci5zZWxsZXIuZXhhbXBsZS83YzhhY2ZhMi1mODAwLTQxOTItODllOS0xY2VmOTgzMzE4MGYifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "tempo",
+        "intent": "subscription",
+        "request": "eyJhbW91bnQiOiIxMDAwMDAwMCIsImN1cnJlbmN5IjoiMHgyMGMwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwibWV0aG9kRGV0YWlscyI6eyJhY2Nlc3NLZXkiOnsiYWNjZXNzS2V5QWRkcmVzcyI6IjB4NzA5OTc5NzBDNTE4MTJkYzNBMDEwQzdkMDFiNTBlMGQxN2RjNzlDOCIsImtleVR5cGUiOiJzZWNwMjU2azEifSwiY2hhaW5JZCI6NDI0MzF9LCJwZXJpb2RDb3VudCI6IjMwIiwicGVyaW9kVW5pdCI6ImRheSIsInJlY2lwaWVudCI6IjB4NzQyZDM1Q2M2NjM0YzA1MzI5MjVhM2I4NDRiQzllNzU5NUY4ZkUwMCIsInN1YnNjcmlwdGlvbkV4cGlyZXMiOiIyMDI2LTEyLTIwVDAwOjAwOjAwWiJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/lightning",
+      "at": "mpp-charge-lightning.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "lightning",
+        "intent": "charge",
+        "expires": "2026-09-21T14:18:20Z",
+        "request": "eyJhbW91bnQiOiIyNSIsImN1cnJlbmN5Ijoic2F0IiwibWV0aG9kRGV0YWlscyI6eyJpbnZvaWNlIjoibG5iYzI1MG4xcDR0end1cXBwNTR5M3U5czh5bGVtc3Y4bDNld3l6enUwa2xodWp2dXZta2w2bGxjaHEyM3Z5OHJ6anNmMHFzcDV6eWczenlnM3p5ZzN6eWczenlnM3p5ZzN6eWczenlnM3p5ZzN6eWczenlnM3p5ZzN6eWdzaHA1aGZ1cGQwdTBxODg3NXMycGdyMDltdDN6eXdjcXhjZHJqY3RoNDg5NXpybGtydXNxemtrc3hxemZ2OXFyc2dxMDBzNHhqeHRydXR2enA3eXptZHl5cXB5a3Z2bm54ZzZ2YWNtbjQ0bnFscXFzZXB3NnZ5OGtqdnE1czhqcnhxOGF5eTNwYTd4cnd6MHp4OGFuZ2syMHR0bjBhd3h1bWpza21heGYwcXFjemhraG0iLCJuZXR3b3JrIjoibWFpbm5ldCIsInBheW1lbnRIYXNoIjoiYTkyM2MyYzBlNGZlNzcwNjFmZjFjYjg4MjE3MWY2ZmRmOTI2NzE5YmI3ZjVmZmUyZTA1NDU4NDM4YzUyODI1ZSJ9fQ",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCJhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExXCJ9IiwibGVnYWxDb250ZXh0VXJsIjoiaHR0cHM6Ly9hdHIuc2VsbGVyLmV4YW1wbGUvN2M4YWNmYTItZjgwMC00MTkyLTg5ZTktMWNlZjk4MzMxODBmIn0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "lightning",
+        "intent": "charge",
+        "expires": "2026-09-21T14:18:20Z",
+        "request": "eyJhbW91bnQiOiIyNSIsImN1cnJlbmN5Ijoic2F0IiwibWV0aG9kRGV0YWlscyI6eyJuZXR3b3JrIjoibWFpbm5ldCIsInBheW1lbnRIYXNoIjoiYTkyM2MyYzBlNGZlNzcwNjFmZjFjYjg4MjE3MWY2ZmRmOTI2NzE5YmI3ZjVmZmUyZTA1NDU4NDM4YzUyODI1ZSJ9fQ",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/session/lightning",
+      "at": "mpp-session-lightning.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "lightning",
+        "intent": "session",
+        "expires": "2026-09-21T14:18:20Z",
+        "request": "eyJhbW91bnQiOiIyIiwiY3VycmVuY3kiOiJzYXQiLCJkZXBvc2l0SW52b2ljZSI6ImxuYmMyNTBuMXA0dHp3dXFwcDU0eTN1OXM4eWxlbXN2OGwzZXd5enp1MGtsaHVqdnV2bWtsNmxsY2hxMjN2eThyempzZjBxc3A1enlnM3p5ZzN6eWczenlnM3p5ZzN6eWczenlnM3p5ZzN6eWczenlnM3p5ZzN6eWczenlnc2hwNWhmdXBkMHUwcTg4NzVzMnBncjA5bXQzenl3Y3F4Y2RyamN0aDQ4OTV6cmxrcnVzcXpra3N4cXpmdjlxcnNncTAwczR4anh0cnV0dnpwN3l6bWR5eXFweWt2dm5ueGc2dmFjbW40NG5xbHFxc2VwdzZ2eThranZxNXM4anJ4cThheXkzcGE3eHJ3ejB6eDhhbmdrMjB0dG4wYXd4dW1qc2ttYXhmMHFxY3poa2htIiwicGF5bWVudEhhc2giOiJhOTIzYzJjMGU0ZmU3NzA2MWZmMWNiODgyMTcxZjZmZGY5MjY3MTliYjdmNWZmZTJlMDU0NTg0MzhjNTI4MjVlIn0",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCJhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExXCJ9IiwibGVnYWxDb250ZXh0VXJsIjoiaHR0cHM6Ly9hdHIuc2VsbGVyLmV4YW1wbGUvN2M4YWNmYTItZjgwMC00MTkyLTg5ZTktMWNlZjk4MzMxODBmIn0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "lightning",
+        "intent": "session",
+        "expires": "2026-09-21T14:18:20Z",
+        "request": "eyJhbW91bnQiOiIyIiwiY3VycmVuY3kiOiJzYXQiLCJwYXltZW50SGFzaCI6ImE5MjNjMmMwZTRmZTc3MDYxZmYxY2I4ODIxNzFmNmZkZjkyNjcxOWJiN2Y1ZmZlMmUwNTQ1ODQzOGM1MjgyNWUifQ",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/solana",
+      "at": "mpp-charge-solana.json.challenge",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1ldGhvZERldGFpbHMiOnsiZGVjaW1hbHMiOjYsImZlZVBheWVyIjp0cnVlLCJmZWVQYXllcktleSI6IjloU1I2UzdXUHR4bVRvamdvNkdHM2s0eURQZWNnSlkyOTJqN3hyc1VHV0J1IiwibmV0d29yayI6ImRldm5ldCIsInJlY2VudEJsb2NraGFzaCI6IkVaM3JTVDVkdkhtYmFuaDc1amM0UHVMZlY5NnZwOWZFWUJWZU5rNEZmTTFrIiwidG9rZW5Qcm9ncmFtIjoiVG9rZW5rZWdRZmVaeWlOd0FKYk5iR0tQRlhDV3VCdmY5U3M2MjNWUTVEQSJ9LCJyZWNpcGllbnQiOiIyd0t1cExSOXE2d1hZcHB3OEdyMk52V3hLQlVxbTRQUEpLa1Fmb3hIREJnNCJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiNEVSczQ5RzJHOWFEWFo5ODZYSHZGeVNvQ05ZTHBDN1ZzcllVSjg4QmJ4c3NDazFCejNNVGdBSExib3Biejlob1FndFZTelZQbnF5S0dUcW53bVdKS1A3blwifSJ9"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1ldGhvZERldGFpbHMiOnsiZGVjaW1hbHMiOjYsImZlZVBheWVyIjp0cnVlLCJmZWVQYXllcktleSI6IjloU1I2UzdXUHR4bVRvamdvNkdHM2s0eURQZWNnSlkyOTJqN3hyc1VHV0J1IiwibmV0d29yayI6ImRldm5ldCIsInJlY2VudEJsb2NraGFzaCI6IkVaM3JTVDVkdkhtYmFuaDc1amM0UHVMZlY5NnZwOWZFWUJWZU5rNEZmTTFrIiwidG9rZW5Qcm9ncmFtIjoiVG9rZW5rZWdRZmVaeWlOd0FKYk5iR0tQRlhDV3VCdmY5U3M2MjNWUTVEQSJ9LCJyZWNpcGllbnQiOiIyd0t1cExSOXE2d1hZcHB3OEdyMk52V3hLQlVxbTRQUEpLa1Fmb3hIREJnNCJ9",
+        "expires": "2026-09-21T14:14:20Z"
+      }
+    },
+    {
+      "pairing": "mpp/charge/solana/unsponsored",
+      "at": "mpp-charge-solana.json.buyer.rows.2.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsImV4dGVybmFsSWQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsIm1ldGhvZERldGFpbHMiOnsiZGVjaW1hbHMiOjYsIm5ldHdvcmsiOiJkZXZuZXQiLCJyZWNlbnRCbG9ja2hhc2giOiJFWjNyU1Q1ZHZIbWJhbmg3NWpjNFB1TGZWOTZ2cDlmRVlCVmVOazRGZk0xayIsInRva2VuUHJvZ3JhbSI6IlRva2Vua2VnUWZlWnlpTndBSmJOYkdLUEZYQ1d1QnZmOVNzNjIzVlE1REEifSwicmVjaXBpZW50IjoiMndLdXBMUjlxNndYWXBwdzhHcjJOdld4S0JVcW00UFBKS2tRZm94SERCZzQifQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCI0RVJzNDlHMkc5YURYWjk4NlhIdkZ5U29DTllMcEM3VnNyWVVKODhCYnhzc0NrMUJ6M01UZ0FITGJvcGJ6OWhvUWd0VlN6VlBucXlLR1RxbndtV0pLUDduXCJ9IiwibGVnYWxDb250ZXh0VXJsIjoiaHR0cHM6Ly9hdHIuc2VsbGVyLmV4YW1wbGUvN2M4YWNmYTItZjgwMC00MTkyLTg5ZTktMWNlZjk4MzMxODBmIn0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1ldGhvZERldGFpbHMiOnsiZGVjaW1hbHMiOjYsIm5ldHdvcmsiOiJkZXZuZXQiLCJyZWNlbnRCbG9ja2hhc2giOiJFWjNyU1Q1ZHZIbWJhbmg3NWpjNFB1TGZWOTZ2cDlmRVlCVmVOazRGZk0xayIsInRva2VuUHJvZ3JhbSI6IlRva2Vua2VnUWZlWnlpTndBSmJOYkdLUEZYQ1d1QnZmOVNzNjIzVlE1REEifSwicmVjaXBpZW50IjoiMndLdXBMUjlxNndYWXBwdzhHcjJOdld4S0JVcW00UFBKS2tRZm94SERCZzQifQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/subscription/solana",
+      "at": "mpp-subscription-solana.json.challenge",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "subscription",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1ldGhvZERldGFpbHMiOnsiZGVjaW1hbHMiOjYsIm1pbnQiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm5ldHdvcmsiOiJkZXZuZXQiLCJwbGFuQWRkcmVzcyI6Ikd5R0t4TXlnMXA5U3NIZm0xNU1rTlV1MXU5VE4ySnRUc3BjZG1ydEdVZHNlIiwicHVsbGVyIjoiOWhTUjZTN1dQdHhtVG9qZ282R0czazR5RFBlY2dKWTI5Mmo3eHJzVUdXQnUiLCJyZWNlbnRCbG9ja2hhc2giOiJFWjNyU1Q1ZHZIbWJhbmg3NWpjNFB1TGZWOTZ2cDlmRVlCVmVOazRGZk0xayIsInN1YnNjcmlwdGlvblByb2dyYW0iOiJEZTFlZ0FGTWtNV1pTTjVyWVhSajlDQWRoZUJhbW9iVk51YlRzaTlhdlI0NCIsInRva2VuUHJvZ3JhbSI6IlRva2Vua2VnUWZlWnlpTndBSmJOYkdLUEZYQ1d1QnZmOVNzNjIzVlE1REEifSwicGVyaW9kQ291bnQiOiIzMCIsInBlcmlvZFVuaXQiOiJkYXkiLCJyZWNpcGllbnQiOiIyd0t1cExSOXE2d1hZcHB3OEdyMk52V3hLQlVxbTRQUEpLa1Fmb3hIREJnNCJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiNEVSczQ5RzJHOWFEWFo5ODZYSHZGeVNvQ05ZTHBDN1ZzcllVSjg4QmJ4c3NDazFCejNNVGdBSExib3Biejlob1FndFZTelZQbnF5S0dUcW53bVdKS1A3blwifSJ9"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "subscription",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1ldGhvZERldGFpbHMiOnsiZGVjaW1hbHMiOjYsIm1pbnQiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm5ldHdvcmsiOiJkZXZuZXQiLCJwbGFuQWRkcmVzcyI6Ikd5R0t4TXlnMXA5U3NIZm0xNU1rTlV1MXU5VE4ySnRUc3BjZG1ydEdVZHNlIiwicHVsbGVyIjoiOWhTUjZTN1dQdHhtVG9qZ282R0czazR5RFBlY2dKWTI5Mmo3eHJzVUdXQnUiLCJyZWNlbnRCbG9ja2hhc2giOiJFWjNyU1Q1ZHZIbWJhbmg3NWpjNFB1TGZWOTZ2cDlmRVlCVmVOazRGZk0xayIsInN1YnNjcmlwdGlvblByb2dyYW0iOiJEZTFlZ0FGTWtNV1pTTjVyWVhSajlDQWRoZUJhbW9iVk51YlRzaTlhdlI0NCIsInRva2VuUHJvZ3JhbSI6IlRva2Vua2VnUWZlWnlpTndBSmJOYkdLUEZYQ1d1QnZmOVNzNjIzVlE1REEifSwicGVyaW9kQ291bnQiOiIzMCIsInBlcmlvZFVuaXQiOiJkYXkiLCJyZWNpcGllbnQiOiIyd0t1cExSOXE2d1hZcHB3OEdyMk52V3hLQlVxbTRQUEpLa1Fmb3hIREJnNCJ9",
+        "expires": "2026-09-21T14:14:20Z"
+      }
+    },
+    {
+      "pairing": "mpp/session/solana/memo",
+      "at": "mpp-session-solana.json.readings.rows.0.challenge",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "session",
+        "request": "eyJjYXAiOiIxMDAwMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1vZGVzIjpbInB1bGwiXSwibmV0d29yayI6ImRldm5ldCIsIm9wZXJhdG9yIjoiOWhTUjZTN1dQdHhtVG9qZ282R0czazR5RFBlY2dKWTI5Mmo3eHJzVUdXQnUiLCJwdWxsVm91Y2hlclN0cmF0ZWd5IjoiY2xpZW50Vm91Y2hlciIsInJlY2VudEJsb2NraGFzaCI6IkVaM3JTVDVkdkhtYmFuaDc1amM0UHVMZlY5NnZwOWZFWUJWZU5rNEZmTTFrIiwicmVjZW50U2xvdCI6IjQwMDAwMDAwMCIsInJlY2lwaWVudCI6IjJ3S3VwTFI5cTZ3WFlwcHc4R3IyTnZXeEtCVXFtNFBQSktrUWZveEhEQmc0In0",
+        "expires": "2026-09-21T14:14:20Z",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiNEVSczQ5RzJHOWFEWFo5ODZYSHZGeVNvQ05ZTHBDN1ZzcllVSjg4QmJ4c3NDazFCejNNVGdBSExib3Biejlob1FndFZTelZQbnF5S0dUcW53bVdKS1A3blwifSJ9"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "session",
+        "request": "eyJjYXAiOiIxMDAwMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1vZGVzIjpbInB1bGwiXSwibmV0d29yayI6ImRldm5ldCIsIm9wZXJhdG9yIjoiOWhTUjZTN1dQdHhtVG9qZ282R0czazR5RFBlY2dKWTI5Mmo3eHJzVUdXQnUiLCJwdWxsVm91Y2hlclN0cmF0ZWd5IjoiY2xpZW50Vm91Y2hlciIsInJlY2VudEJsb2NraGFzaCI6IkVaM3JTVDVkdkhtYmFuaDc1amM0UHVMZlY5NnZwOWZFWUJWZU5rNEZmTTFrIiwicmVjZW50U2xvdCI6IjQwMDAwMDAwMCIsInJlY2lwaWVudCI6IjJ3S3VwTFI5cTZ3WFlwcHc4R3IyTnZXeEtCVXFtNFBQSktrUWZveEhEQmc0In0",
+        "expires": "2026-09-21T14:14:20Z"
+      }
+    },
+    {
+      "pairing": "mpp/session/solana/stock",
+      "at": "mpp-session-solana.json.readings.rows.1.challenge",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "session",
+        "request": "eyJjYXAiOiIxMDAwMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1vZGVzIjpbInB1bGwiLCJwdXNoIl0sIm5ldHdvcmsiOiJkZXZuZXQiLCJvcGVyYXRvciI6IjloU1I2UzdXUHR4bVRvamdvNkdHM2s0eURQZWNnSlkyOTJqN3hyc1VHV0J1IiwicHVsbFZvdWNoZXJTdHJhdGVneSI6ImNsaWVudFZvdWNoZXIiLCJyZWNlbnRCbG9ja2hhc2giOiJFWjNyU1Q1ZHZIbWJhbmg3NWpjNFB1TGZWOTZ2cDlmRVlCVmVOazRGZk0xayIsInJlY2VudFNsb3QiOiI0MDAwMDAwMDAiLCJyZWNpcGllbnQiOiIyd0t1cExSOXE2d1hZcHB3OEdyMk52V3hLQlVxbTRQUEpLa1Fmb3hIREJnNCJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiNEVSczQ5RzJHOWFEWFo5ODZYSHZGeVNvQ05ZTHBDN1ZzcllVSjg4QmJ4c3NDazFCejNNVGdBSExib3Biejlob1FndFZTelZQbnF5S0dUcW53bVdKS1A3blwifSJ9"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "solana",
+        "intent": "session",
+        "request": "eyJjYXAiOiIxMDAwMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1vZGVzIjpbInB1bGwiLCJwdXNoIl0sIm5ldHdvcmsiOiJkZXZuZXQiLCJvcGVyYXRvciI6IjloU1I2UzdXUHR4bVRvamdvNkdHM2s0eURQZWNnSlkyOTJqN3hyc1VHV0J1IiwicHVsbFZvdWNoZXJTdHJhdGVneSI6ImNsaWVudFZvdWNoZXIiLCJyZWNlbnRCbG9ja2hhc2giOiJFWjNyU1Q1ZHZIbWJhbmg3NWpjNFB1TGZWOTZ2cDlmRVlCVmVOazRGZk0xayIsInJlY2VudFNsb3QiOiI0MDAwMDAwMDAiLCJyZWNpcGllbnQiOiIyd0t1cExSOXE2d1hZcHB3OEdyMk52V3hLQlVxbTRQUEpLa1Fmb3hIREJnNCJ9",
+        "expires": "2026-09-21T14:14:20Z"
+      }
+    },
+    {
+      "pairing": "mpp/charge/xrpl",
+      "at": "mpp-charge-xrpl.json.challenge",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "xrpl",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMDAwIiwiY3VycmVuY3kiOiJYUlAiLCJtZXRob2REZXRhaWxzIjp7Im5ldHdvcmsiOiJ0ZXN0bmV0In0sInJlY2lwaWVudCI6InJwamZBZUUzRGVlSFBGbk4yUGdHRlc1WXhuWkZBanJFeU4ifQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMVwifSJ9"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "xrpl",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMDAwIiwiY3VycmVuY3kiOiJYUlAiLCJtZXRob2REZXRhaWxzIjp7Im5ldHdvcmsiOiJ0ZXN0bmV0In0sInJlY2lwaWVudCI6InJwamZBZUUzRGVlSFBGbk4yUGdHRlc1WXhuWkZBanJFeU4ifQ",
+        "expires": "2026-09-21T14:14:20Z"
+      }
+    },
+    {
+      "pairing": "mpp/charge/nearintents",
+      "at": "mpp-charge-nearintents.json.challenge",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "nearintents",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDA1MDAwIiwiY3VycmVuY3kiOiJlaXAxNTU6NDIxNjEvZXJjMjA6MHhhZjg4ZDA2NWU3N2M4Y0MyMjM5MzI3QzVFRGIzQTQzMjI2OGU1ODMxIiwiZGVzY3JpcHRpb24iOiJDcm9zcy1jaGFpbiBwcmVtaXVtIGRhdGEgYWNjZXNzIiwibWV0aG9kRGV0YWlscyI6eyJhbW91bnRPdXQiOiIxMDAwMDAwIiwiY3JlZGVudGlhbFR5cGVzIjpbImhhc2giXSwiZGVwb3NpdE1lbW8iOm51bGwsImRlc3RpbmF0aW9uQXNzZXQiOiJuZWFyOm1haW5uZXQvbmVwMTQxOjE3MjA4NjI4Zjg0ZjVkNmFkMzNmMGRhM2JiYmViMjdmZmNiMzk4ZWFjNTAxYTMxYmQ2YWQyMDExZTM2MTMzYTEiLCJkZXN0aW5hdGlvbk5ldHdvcmsiOiJuZWFyOm1haW5uZXQiLCJkZXN0aW5hdGlvblJlY2lwaWVudCI6Im1lcmNoYW50Lm5lYXIiLCJtaW5BbW91bnRJbiI6IjEwMDAwMDAiLCJvcmlnaW5OZXR3b3JrIjoiZWlwMTU1OjQyMTYxIiwicmVmdW5kVG8iOiIweDI1MjdEMDI1OTlCYTY0MWMxOUZFYTc5M2NEMEY5YTZlODQ1N0MzMTciLCJzZXR0bGVtZW50QmFja2VuZCI6Im5lYXItaW50ZW50cyIsInNsaXBwYWdlVG9sZXJhbmNlIjoxMDAsInRpbWVFc3RpbWF0ZSI6MTIwfSwicmVjaXBpZW50IjoiMHg3NmI0YzU2MDg1RUQxMzZhODc0NEQ1MmJFOTU2Mzk2NjI0YTczMEU4In0",
+        "expires": "2026-09-21T14:14:20Z",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMVwifSJ9"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "nearintents",
+        "intent": "charge",
+        "request": "eyJjdXJyZW5jeSI6ImVpcDE1NTo0MjE2MS9lcmMyMDoweGFmODhkMDY1ZTc3YzhjQzIyMzkzMjdDNUVEYjNBNDMyMjY4ZTU4MzEiLCJkZXNjcmlwdGlvbiI6IkNyb3NzLWNoYWluIHByZW1pdW0gZGF0YSBhY2Nlc3MiLCJtZXRob2REZXRhaWxzIjp7ImFtb3VudE91dCI6IjEwMDAwMDAiLCJjcmVkZW50aWFsVHlwZXMiOlsiaGFzaCJdLCJkZXN0aW5hdGlvbkFzc2V0IjoibmVhcjptYWlubmV0L25lcDE0MToxNzIwODYyOGY4NGY1ZDZhZDMzZjBkYTNiYmJlYjI3ZmZjYjM5OGVhYzUwMWEzMWJkNmFkMjAxMWUzNjEzM2ExIiwiZGVzdGluYXRpb25OZXR3b3JrIjoibmVhcjptYWlubmV0IiwiZGVzdGluYXRpb25SZWNpcGllbnQiOiJtZXJjaGFudC5uZWFyIiwib3JpZ2luTmV0d29yayI6ImVpcDE1NTo0MjE2MSIsInNldHRsZW1lbnRCYWNrZW5kIjoibmVhci1pbnRlbnRzIiwic2xpcHBhZ2VUb2xlcmFuY2UiOjEwMH19"
+      }
+    },
+    {
+      "pairing": "mpp/session/xrpl",
+      "at": "mpp-session-hedera-solana-xrpl.json.SS1.xrpl.challenge",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "xrpl",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIxMDAiLCJjaGFubmVsSWQiOiIiLCJtZXRob2REZXRhaWxzIjp7Im5ldHdvcmsiOiJ0ZXN0bmV0In0sInJlY2lwaWVudCI6InJwamZBZUUzRGVlSFBGbk4yUGdHRlc1WXhuWkZBanJFeU4ifQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMVwifSJ9"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "xrpl",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIxMDAiLCJjaGFubmVsSWQiOiIiLCJtZXRob2REZXRhaWxzIjp7Im5ldHdvcmsiOiJ0ZXN0bmV0In0sInJlY2lwaWVudCI6InJwamZBZUUzRGVlSFBGbk4yUGdHRlc1WXhuWkZBanJFeU4ifQ",
+        "expires": "2026-09-21T14:14:20Z"
+      }
+    },
+    {
+      "pairing": "mpp/session/xrpl/stock",
+      "at": "mpp-session-hedera-solana-xrpl.json.SS1.xrpl.challenge",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "xrpl",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIxMDAiLCJjaGFubmVsSWQiOiIiLCJtZXRob2REZXRhaWxzIjp7Im5ldHdvcmsiOiJ0ZXN0bmV0In0sInJlY2lwaWVudCI6InJwamZBZUUzRGVlSFBGbk4yUGdHRlc1WXhuWkZBanJFeU4ifQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMUExQTFBMVwifSJ9"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "xrpl",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIxMDAiLCJjaGFubmVsSWQiOiIiLCJtZXRob2REZXRhaWxzIjp7Im5ldHdvcmsiOiJ0ZXN0bmV0In0sInJlY2lwaWVudCI6InJwamZBZUUzRGVlSFBGbk4yUGdHRlc1WXhuWkZBanJFeU4ifQ",
+        "expires": "2026-09-21T14:14:20Z"
+      }
+    },
+    {
+      "pairing": "mpp/session/hedera/stock",
+      "at": "mpp-session-hedera-solana-xrpl.json.SS1.hedera.challenge",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "hedera",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIyNSIsImN1cnJlbmN5IjoiMHgwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAxNTQ5IiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjoyOTYsImVzY3Jvd0NvbnRyYWN0IjoiMHg4QWFmNjY5MEMyYTYzOTdkNTk1Rjk3RTIyNGZDMTk3NTlEZTZmZGFFIn0sInJlY2lwaWVudCI6IjB4NzQyZDM1Y2M2NjM0YzA1MzI5MjVhM2I4NDRiYzllNzU5NWY4ZmUwMCIsInN1Z2dlc3RlZERlcG9zaXQiOiIxMDAwMDAwMCIsInVuaXRUeXBlIjoibGxtX3Rva2VuIn0",
+        "expires": "2026-09-21T14:14:20Z",
+        "opaque": "eyJsZWdhbENvbnRleHRBZ3JlZW1lbnQiOiJ7XCJ0cmFuc2FjdGlvblwiOlwiMC4wLjUwMDVAMTc2NTQwMDAwMC4wMDAwMDAwMDFcIn0ifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "hedera",
+        "intent": "session",
+        "request": "eyJhbW91bnQiOiIyNSIsImN1cnJlbmN5IjoiMHgwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAxNTQ5IiwibWV0aG9kRGV0YWlscyI6eyJjaGFpbklkIjoyOTYsImVzY3Jvd0NvbnRyYWN0IjoiMHg4QWFmNjY5MEMyYTYzOTdkNTk1Rjk3RTIyNGZDMTk3NTlEZTZmZGFFIn0sInJlY2lwaWVudCI6IjB4NzQyZDM1Y2M2NjM0YzA1MzI5MjVhM2I4NDRiYzllNzU5NWY4ZmUwMCIsInN1Z2dlc3RlZERlcG9zaXQiOiIxMDAwMDAwMCIsInVuaXRUeXBlIjoibGxtX3Rva2VuIn0",
+        "expires": "2026-09-21T14:14:20Z"
+      }
+    },
+    {
+      "pairing": "mpp/charge/lcp/hedera",
+      "at": "mpp-method-lcp-hedera.json.credentialRefusals.rows.1.presented.challenge",
+      "stated": {
+        "expires": "2023-11-14T22:18:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "intent": "charge",
+        "method": "lcp",
+        "realm": "api.seller.example",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIwLjAuNTAwNUAxNzY1NDAwMDAwLjAwMDAwMDAwMVwifSIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiIwLjAuMCIsIm1ldGhvZERldGFpbHMiOnsiZmVlUGF5ZXIiOnRydWUsImZlZVBheWVyQWNjb3VudElkIjoiMC4wLjEyMzUiLCJuZXR3b3JrIjoiaGVkZXJhOnRlc3RuZXQiLCJyYWlsIjoiaGVkZXJhIiwic3VwcG9ydGVkTW9kZXMiOlsicHVsbCJdfSwicmVjaXBpZW50IjoiMC4wLjEyMzQifQ"
+      },
+      "held": {
+        "expires": "2023-11-14T22:18:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "intent": "charge",
+        "method": "lcp",
+        "realm": "api.seller.example",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiIwLjAuMCIsIm1ldGhvZERldGFpbHMiOnsiZmVlUGF5ZXIiOnRydWUsImZlZVBheWVyQWNjb3VudElkIjoiMC4wLjEyMzUiLCJuZXR3b3JrIjoiaGVkZXJhOnRlc3RuZXQiLCJyYWlsIjoiaGVkZXJhIiwic3VwcG9ydGVkTW9kZXMiOlsicHVsbCJdfSwicmVjaXBpZW50IjoiMC4wLjEyMzQifQ",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/card",
+      "at": "mpp-charge-card.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "card",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiI0OTk5IiwiY3VycmVuY3kiOiJ1c2QiLCJleHRlcm5hbElkIjoibGNwOnNoYTI1NjoweGJhNzgxNmJmOGYwMWNmZWE0MTQxNDBkZTVkYWUyMjIzYjAwMzYxYTM5NjE3N2E5Y2I0MTBmZjYxZjIwMDE1YWQiLCJtZXRob2REZXRhaWxzIjp7ImFjY2VwdGVkTmV0d29ya3MiOlsidmlzYSIsIm1hc3RlcmNhcmQiXSwiandrc1VyaSI6Imh0dHBzOi8vYXBpLnNlbGxlci5leGFtcGxlLy53ZWxsLWtub3duL2p3a3MuanNvbiIsImtpZCI6ImVuYy0yMDI2LTAxIiwibWVyY2hhbnROYW1lIjoiU2VsbGVyIEV4YW1wbGUifSwicmVjaXBpZW50IjoibWVyY2hfYWJjMTIzIn0",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCJhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExXCJ9IiwibGVnYWxDb250ZXh0VXJsIjoiaHR0cHM6Ly9hdHIuc2VsbGVyLmV4YW1wbGUvN2M4YWNmYTItZjgwMC00MTkyLTg5ZTktMWNlZjk4MzMxODBmIn0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "card",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiI0OTk5IiwiY3VycmVuY3kiOiJ1c2QiLCJtZXRob2REZXRhaWxzIjp7ImFjY2VwdGVkTmV0d29ya3MiOlsidmlzYSIsIm1hc3RlcmNhcmQiXSwiandrc1VyaSI6Imh0dHBzOi8vYXBpLnNlbGxlci5leGFtcGxlLy53ZWxsLWtub3duL2p3a3MuanNvbiIsImtpZCI6ImVuYy0yMDI2LTAxIiwibWVyY2hhbnROYW1lIjoiU2VsbGVyIEV4YW1wbGUifSwicmVjaXBpZW50IjoibWVyY2hfYWJjMTIzIn0",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/stripe",
+      "at": "mpp-charge-stripe.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "stripe",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiI1MDAwIiwiY3VycmVuY3kiOiJ1c2QiLCJtZXRob2REZXRhaWxzIjp7Im1ldGFkYXRhIjp7ImxlZ2FsX2NvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCJ9LCJuZXR3b3JrSWQiOiJwcm9maWxlXzFNcURjVktBNWZFTzJ0WnZLUW05ZzhZaiIsInBheW1lbnRNZXRob2RUeXBlcyI6WyJjYXJkIiwibGluayJdfX0",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCJhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExXCJ9IiwibGVnYWxDb250ZXh0VXJsIjoiaHR0cHM6Ly9hdHIuc2VsbGVyLmV4YW1wbGUvN2M4YWNmYTItZjgwMC00MTkyLTg5ZTktMWNlZjk4MzMxODBmIn0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "stripe",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiI1MDAwIiwiY3VycmVuY3kiOiJ1c2QiLCJtZXRob2REZXRhaWxzIjp7Im5ldHdvcmtJZCI6InByb2ZpbGVfMU1xRGNWS0E1ZkVPMnRadktRbTlnOFlqIiwicGF5bWVudE1ldGhvZFR5cGVzIjpbImNhcmQiLCJsaW5rIl19fQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/subscription/stripe",
+      "at": "mpp-subscription-stripe.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "stripe",
+        "intent": "subscription",
+        "request": "eyJhbW91bnQiOiI1MDAwIiwiY3VycmVuY3kiOiJ1c2QiLCJtZXRob2REZXRhaWxzIjp7Im1ldGFkYXRhIjp7ImxlZ2FsX2NvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsInBsYW4iOiJnb2xkIn0sIm5ldHdvcmtJZCI6InByb2ZpbGVfMU1xRGNWS0E1ZkVPMnRadktRbTlnOFlqIiwicGF5bWVudE1ldGhvZFR5cGVzIjpbImNhcmQiLCJsaW5rIl19fQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCJhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExXCJ9IiwibGVnYWxDb250ZXh0VXJsIjoiaHR0cHM6Ly9hdHIuc2VsbGVyLmV4YW1wbGUvN2M4YWNmYTItZjgwMC00MTkyLTg5ZTktMWNlZjk4MzMxODBmIn0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "stripe",
+        "intent": "subscription",
+        "request": "eyJhbW91bnQiOiI1MDAwIiwiY3VycmVuY3kiOiJ1c2QiLCJtZXRob2REZXRhaWxzIjp7Im1ldGFkYXRhIjp7InBsYW4iOiJnb2xkIn0sIm5ldHdvcmtJZCI6InByb2ZpbGVfMU1xRGNWS0E1ZkVPMnRadktRbTlnOFlqIiwicGF5bWVudE1ldGhvZFR5cGVzIjpbImNhcmQiLCJsaW5rIl19fQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/usdc/evm",
+      "at": "mpp-charge-usdc-evm.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "usdc",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJldm0iOnsiY2hhaW5JZCI6ODQ1MzIsImNyZWRlbnRpYWxUeXBlcyI6WyJhdXRob3JpemF0aW9uIl0sImRlY2ltYWxzIjo2fSwidHlwZSI6ImV2bSJ9LCJyZWNpcGllbnQiOiIweDIwOTY5M0JjNmFmYzBDNTMyOGJBMzZGYUYwM0M1MTRFRjMxMjI4N0MifQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIweGExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFcIn0iLCJsZWdhbENvbnRleHRVcmwiOiJodHRwczovL2F0ci5zZWxsZXIuZXhhbXBsZS83YzhhY2ZhMi1mODAwLTQxOTItODllOS0xY2VmOTgzMzE4MGYifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "usdc",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMCIsImN1cnJlbmN5IjoiMHgwMzZDYkQ1Mzg0MmM1NDI2NjM0ZTc5Mjk1NDFlQzIzMThmM2RDRjdlIiwibWV0aG9kRGV0YWlscyI6eyJldm0iOnsiY2hhaW5JZCI6ODQ1MzIsImNyZWRlbnRpYWxUeXBlcyI6WyJhdXRob3JpemF0aW9uIl0sImRlY2ltYWxzIjo2fSwidHlwZSI6ImV2bSJ9LCJyZWNpcGllbnQiOiIweDIwOTY5M0JjNmFmYzBDNTMyOGJBMzZGYUYwM0M1MTRFRjMxMjI4N0MifQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/usdc/solana",
+      "at": "mpp-charge-usdc-solana.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "usdc",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsImV4dGVybmFsSWQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsIm1ldGhvZERldGFpbHMiOnsic29sYW5hIjp7ImRlY2ltYWxzIjo2LCJmZWVQYXllciI6dHJ1ZSwiZmVlUGF5ZXJLZXkiOiI5aFNSNlM3V1B0eG1Ub2pnbzZHRzNrNHlEUGVjZ0pZMjkyajd4cnNVR1dCdSIsIm5ldHdvcmsiOiJkZXZuZXQiLCJyZWNlbnRCbG9ja2hhc2giOiJFWjNyU1Q1ZHZIbWJhbmg3NWpjNFB1TGZWOTZ2cDlmRVlCVmVOazRGZk0xayIsInRva2VuUHJvZ3JhbSI6IlRva2Vua2VnUWZlWnlpTndBSmJOYkdLUEZYQ1d1QnZmOVNzNjIzVlE1REEifSwidHlwZSI6InNvbGFuYSJ9LCJyZWNpcGllbnQiOiIyd0t1cExSOXE2d1hZcHB3OEdyMk52V3hLQlVxbTRQUEpLa1Fmb3hIREJnNCJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCI0RVJzNDlHMkc5YURYWjk4NlhIdkZ5U29DTllMcEM3VnNyWVVKODhCYnhzc0NrMUJ6M01UZ0FITGJvcGJ6OWhvUWd0VlN6VlBucXlLR1RxbndtV0pLUDduXCJ9IiwibGVnYWxDb250ZXh0VXJsIjoiaHR0cHM6Ly9hdHIuc2VsbGVyLmV4YW1wbGUvN2M4YWNmYTItZjgwMC00MTkyLTg5ZTktMWNlZjk4MzMxODBmIn0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "usdc",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwIiwiY3VycmVuY3kiOiI0ek1NQzlzcnQ1Umk1WDE0R0FnWGhhSGlpM0duUEFFRVJZUEpnWkpEbmNEVSIsIm1ldGhvZERldGFpbHMiOnsic29sYW5hIjp7ImRlY2ltYWxzIjo2LCJmZWVQYXllciI6dHJ1ZSwiZmVlUGF5ZXJLZXkiOiI5aFNSNlM3V1B0eG1Ub2pnbzZHRzNrNHlEUGVjZ0pZMjkyajd4cnNVR1dCdSIsIm5ldHdvcmsiOiJkZXZuZXQiLCJyZWNlbnRCbG9ja2hhc2giOiJFWjNyU1Q1ZHZIbWJhbmg3NWpjNFB1TGZWOTZ2cDlmRVlCVmVOazRGZk0xayIsInRva2VuUHJvZ3JhbSI6IlRva2Vua2VnUWZlWnlpTndBSmJOYkdLUEZYQ1d1QnZmOVNzNjIzVlE1REEifSwidHlwZSI6InNvbGFuYSJ9LCJyZWNpcGllbnQiOiIyd0t1cExSOXE2d1hZcHB3OEdyMk52V3hLQlVxbTRQUEpLa1Fmb3hIREJnNCJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/usdc/stacks",
+      "at": "mpp-charge-usdc-stacks.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "usdc",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMDAwIiwiY3VycmVuY3kiOiJTVDFQUUhRS1YwUkpYWkZZMURHWDhNTlNOWVZFM1ZHWkpTUlRQR1pHTS51c2RjeDo6dXNkY3gtdG9rZW4iLCJyZWNpcGllbnQiOiJTVDNGQlIyQUdLNUg5UUJESDNFRU42REY4RUs4Slk3Ulg4TlFYTU5SUSIsIm1ldGhvZERldGFpbHMiOnsidHlwZSI6InN0YWNrcyIsInN0YWNrcyI6eyJuZXR3b3JrIjoidGVzdG5ldCIsImNoYWluSWQiOiIyMTQ3NDgzNjQ4IiwiY29udHJhY3RBZGRyZXNzIjoiU1QxUFFIUUtWMFJKWFpGWTFER1g4TU5TTllWRTNWR1pKU1JUUEdaR00iLCJjb250cmFjdE5hbWUiOiJ1c2RjeCIsImFzc2V0TmFtZSI6InVzZGN4LXRva2VuIiwiZnVuY3Rpb25OYW1lIjoidHJhbnNmZXIiLCJkZWNpbWFscyI6Nn19fQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCJhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExXCJ9IiwibGVnYWxDb250ZXh0VXJsIjoiaHR0cHM6Ly9hdHIuc2VsbGVyLmV4YW1wbGUvN2M4YWNmYTItZjgwMC00MTkyLTg5ZTktMWNlZjk4MzMxODBmIn0"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "usdc",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIxMDAwMDAwIiwiY3VycmVuY3kiOiJTVDFQUUhRS1YwUkpYWkZZMURHWDhNTlNOWVZFM1ZHWkpTUlRQR1pHTS51c2RjeDo6dXNkY3gtdG9rZW4iLCJyZWNpcGllbnQiOiJTVDNGQlIyQUdLNUg5UUJESDNFRU42REY4RUs4Slk3Ulg4TlFYTU5SUSIsIm1ldGhvZERldGFpbHMiOnsidHlwZSI6InN0YWNrcyIsInN0YWNrcyI6eyJuZXR3b3JrIjoidGVzdG5ldCIsImNoYWluSWQiOiIyMTQ3NDgzNjQ4IiwiY29udHJhY3RBZGRyZXNzIjoiU1QxUFFIUUtWMFJKWFpGWTFER1g4TU5TTllWRTNWR1pKU1JUUEdaR00iLCJjb250cmFjdE5hbWUiOiJ1c2RjeCIsImFzc2V0TmFtZSI6InVzZGN4LXRva2VuIiwiZnVuY3Rpb25OYW1lIjoidHJhbnNmZXIiLCJkZWNpbWFscyI6Nn19fQ",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "mpp/charge/usdc/gateway",
+      "at": "mpp-charge-usdc-gateway.json.buyer.rows.0.input.doc.0",
+      "stated": {
+        "realm": "api.seller.example",
+        "method": "usdc",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIyNTAwMDAwMCIsImN1cnJlbmN5IjoidXNkYyIsIm1ldGhvZERldGFpbHMiOnsiZ2F0ZXdheSI6eyJhY2NlcHRlZFNvdXJjZXMiOlsiZWlwMTU1OjUwNDIwMDIiXSwiZGVzdGluYXRpb25OZXR3b3JrIjoiZWlwMTU1Ojg0NTMyIiwibWF4RmVlIjoiNTAwMDAwIn0sInR5cGUiOiJnYXRld2F5In0sInJlY2lwaWVudCI6IjB4MjA5NjkzQmM2YWZjMEM1MzI4YkEzNkZhRjAzQzUxNEVGMzEyMjg3QyJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dEFncmVlbWVudCI6IntcInRyYW5zYWN0aW9uXCI6XCIweGExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFhMWExYTFcIn0iLCJsZWdhbENvbnRleHRVcmwiOiJodHRwczovL2F0ci5zZWxsZXIuZXhhbXBsZS83YzhhY2ZhMi1mODAwLTQxOTItODllOS0xY2VmOTgzMzE4MGYifQ"
+      },
+      "held": {
+        "realm": "api.seller.example",
+        "method": "usdc",
+        "intent": "charge",
+        "request": "eyJhbW91bnQiOiIyNTAwMDAwMCIsImN1cnJlbmN5IjoidXNkYyIsIm1ldGhvZERldGFpbHMiOnsiZ2F0ZXdheSI6eyJhY2NlcHRlZFNvdXJjZXMiOlsiZWlwMTU1OjUwNDIwMDIiXSwiZGVzdGluYXRpb25OZXR3b3JrIjoiZWlwMTU1Ojg0NTMyIiwibWF4RmVlIjoiNTAwMDAwIn0sInR5cGUiOiJnYXRld2F5In0sInJlY2lwaWVudCI6IjB4MjA5NjkzQmM2YWZjMEM1MzI4YkEzNkZhRjAzQzUxNEVGMzEyMjg3QyJ9",
+        "expires": "2026-09-21T14:14:20Z",
+        "id": "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0.0",
+        "opaque": "eyJsZWdhbENvbnRleHQiOiJsY3A6c2hhMjU2OjB4YmE3ODE2YmY4ZjAxY2ZlYTQxNDE0MGRlNWRhZTIyMjNiMDAzNjFhMzk2MTc3YTljYjQxMGZmNjFmMjAwMTVhZCIsImxlZ2FsQ29udGV4dFVybCI6Imh0dHBzOi8vYXRyLnNlbGxlci5leGFtcGxlLzdjOGFjZmEyLWY4MDAtNDE5Mi04OWU5LTFjZWY5ODMzMTgwZiJ9"
+      }
+    },
+    {
+      "pairing": "x402/auth-capture/eip155/eip3009",
+      "at": "x402-auth-capture-eip155-eip3009.json.fixed.option",
+      "stated": {
+        "scheme": "auth-capture",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "captureAuthorizer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "receiverAuthorizer": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+          "captureDeadline": 1790003600,
+          "refundDeadline": 1790086400,
+          "feeRecipient": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+          "minFeeBps": 0,
+          "maxFeeBps": 100,
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "auth-capture",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "captureAuthorizer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "receiverAuthorizer": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+          "captureDeadline": 1790003600,
+          "refundDeadline": 1790086400,
+          "feeRecipient": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+          "minFeeBps": 0,
+          "maxFeeBps": 100
+        }
+      }
+    },
+    {
+      "pairing": "x402/auth-capture/eip155/permit2",
+      "at": "x402-auth-capture-eip155-permit2.json.fixed.option",
+      "stated": {
+        "scheme": "auth-capture",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "captureAuthorizer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "receiverAuthorizer": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+          "captureDeadline": 1790003600,
+          "refundDeadline": 1790086400,
+          "feeRecipient": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+          "minFeeBps": 0,
+          "maxFeeBps": 100,
+          "assetTransferMethod": "permit2",
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "auth-capture",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "captureAuthorizer": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "receiverAuthorizer": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+          "captureDeadline": 1790003600,
+          "refundDeadline": 1790086400,
+          "feeRecipient": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+          "minFeeBps": 0,
+          "maxFeeBps": 100,
+          "assetTransferMethod": "permit2"
+        }
+      }
+    },
+    {
+      "pairing": "x402/batch-settlement/cloudflare",
+      "at": "x402-batch-settlement.json.EC1.payload.accepted",
+      "stated": {
+        "scheme": "batch-settlement",
+        "network": "cloudflare:402",
+        "amount": "5",
+        "asset": "USD",
+        "payTo": "merchant",
+        "maxTimeoutSeconds": 30,
+        "extra": {
+          "version": "1.0.0",
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "batch-settlement",
+        "network": "cloudflare:402",
+        "amount": "5",
+        "asset": "USD",
+        "payTo": "merchant",
+        "maxTimeoutSeconds": 30,
+        "extra": {
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "pairing": "x402/batch-settlement/eip155",
+      "at": "x402-batch-settlement.json.fixed.evm.option",
+      "stated": {
+        "scheme": "batch-settlement",
+        "network": "eip155:84532",
+        "amount": "1000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 3600,
+        "extra": {
+          "receiverAuthorizer": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+          "withdrawDelay": 900,
+          "name": "USDC",
+          "version": "2",
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "batch-settlement",
+        "network": "eip155:84532",
+        "amount": "1000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 3600,
+        "extra": {
+          "receiverAuthorizer": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+          "withdrawDelay": 900,
+          "name": "USDC",
+          "version": "2"
+        }
+      }
+    },
+    {
+      "pairing": "x402/batch-settlement/solana",
+      "at": "x402-batch-settlement.json.fixed.svm.option",
+      "stated": {
+        "scheme": "batch-settlement",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "amount": "1000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "payTo": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "feePayer": "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu",
+          "receiverAuthorizer": "GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse",
+          "withdrawDelay": 3600,
+          "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "legalContextAgreement": {
+            "transaction": "4ERs49G2G9aDXZ986XHvFySoCNYLpC7VsrYUJ88BbxssCk1Bz3MTgAHLbopbz9hoQgtVSzVPnqyKGTqnwmWJKP7n"
+          }
+        }
+      },
+      "held": {
+        "scheme": "batch-settlement",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "amount": "1000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "payTo": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "feePayer": "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu",
+          "receiverAuthorizer": "GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse",
+          "withdrawDelay": 3600,
+          "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/algorand",
+      "at": "x402-exact-algorand.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "algorand:SGO1GKSzyE7IEPItTxCByw9x8FmnrCDe",
+        "amount": "10000",
+        "asset": "10458941",
+        "payTo": "5VESRRRI2HBMN2XJAM4JAWMVMEUVSJZ2LRR7SNRWYFDBJLEHG7I2572N4M",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "G7QWRIJODICBDG6JAVXNKHNTCKTBJZBXTSCGQLSMXSCIKEJ5SNFPEJSFQQ",
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "algorand:SGO1GKSzyE7IEPItTxCByw9x8FmnrCDe",
+        "amount": "10000",
+        "asset": "10458941",
+        "payTo": "5VESRRRI2HBMN2XJAM4JAWMVMEUVSJZ2LRR7SNRWYFDBJLEHG7I2572N4M",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "G7QWRIJODICBDG6JAVXNKHNTCKTBJZBXTSCGQLSMXSCIKEJ5SNFPEJSFQQ"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/aptos",
+      "at": "x402-exact-aptos.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "aptos:1",
+        "amount": "99900000",
+        "asset": "0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b",
+        "payTo": "0xe8ca094fec460329aaccc2a644dc73c5e39f1a2ad6e97f82b6cbdc1a5949b9ea",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "aptos:1",
+        "amount": "99900000",
+        "asset": "0x357b0b74bc833e95a115ad22604854d6b0fca151cecd94111770e5d6ffc9dc2b",
+        "payTo": "0xe8ca094fec460329aaccc2a644dc73c5e39f1a2ad6e97f82b6cbdc1a5949b9ea",
+        "maxTimeoutSeconds": 60
+      }
+    },
+    {
+      "pairing": "x402/exact/cardano",
+      "at": "x402-exact-cardano.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "cardano:preprod",
+        "amount": "2000000",
+        "asset": "lovelace",
+        "payTo": "addr_test1vqxk54m7j3q6mrkevcunryrwf4p7e68c93cjk8gzxkhlkpsffv7s0",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "cardano:preprod",
+        "amount": "2000000",
+        "asset": "lovelace",
+        "payTo": "addr_test1vqxk54m7j3q6mrkevcunryrwf4p7e68c93cjk8gzxkhlkpsffv7s0",
+        "maxTimeoutSeconds": 60
+      }
+    },
+    {
+      "pairing": "x402/exact/cardano/lock",
+      "at": "x402-exact-cardano.json.fixed.OLock",
+      "stated": {
+        "scheme": "exact",
+        "network": "cardano:preprod",
+        "amount": "2000000",
+        "asset": "lovelace",
+        "payTo": "addr_test1vqxk54m7j3q6mrkevcunryrwf4p7e68c93cjk8gzxkhlkpsffv7s0",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "assetTransferMethod": "script",
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "cardano:preprod",
+        "amount": "2000000",
+        "asset": "lovelace",
+        "payTo": "addr_test1vqxk54m7j3q6mrkevcunryrwf4p7e68c93cjk8gzxkhlkpsffv7s0",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "assetTransferMethod": "script"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/casper",
+      "at": "x402-exact-casper.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "casper:casper-test",
+        "amount": "7500000000",
+        "asset": "17be3c3dc67ddf193b8f64bfc2421826407470f88b3dab68184ebffebdd57f59",
+        "payTo": "007a9f9948cb7b258d18f3c5e85780372971b5b40096e724c9e596c284a01445fa",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "Casper X402 Token",
+          "version": "1",
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "casper:casper-test",
+        "amount": "7500000000",
+        "asset": "17be3c3dc67ddf193b8f64bfc2421826407470f88b3dab68184ebffebdd57f59",
+        "payTo": "007a9f9948cb7b258d18f3c5e85780372971b5b40096e724c9e596c284a01445fa",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "Casper X402 Token",
+          "version": "1"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/ccd",
+      "at": "x402-exact-ccd.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+        "amount": "1000000",
+        "asset": "CCD",
+        "payTo": "4PnJd77jiMZB3HheYkrynfUGzZtpSERjpzy954eDD3krRf1Wpx",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "4SMYM3fzSqs6DBqMgPDWnq4XTiT2YXFCUD2dV3rPmtG42ocYtd",
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+        "amount": "1000000",
+        "asset": "CCD",
+        "payTo": "4PnJd77jiMZB3HheYkrynfUGzZtpSERjpzy954eDD3krRf1Wpx",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "4SMYM3fzSqs6DBqMgPDWnq4XTiT2YXFCUD2dV3rPmtG42ocYtd"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/eip155/erc7710",
+      "at": "x402-exact-eip155-erc7710.json.fixed.option",
+      "stated": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "assetTransferMethod": "erc7710",
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "assetTransferMethod": "erc7710"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/eip155/erc7710-salt",
+      "at": "x402-exact-eip155-erc7710-salt.json.fixed.option",
+      "stated": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "assetTransferMethod": "erc7710",
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "assetTransferMethod": "erc7710"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/eip155/permit2",
+      "at": "x402-exact-eip155-permit2.json.fixed.option",
+      "stated": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "assetTransferMethod": "permit2",
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "assetTransferMethod": "permit2"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/hedera",
+      "at": "x402-exact-hedera.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "hedera:testnet",
+        "amount": "1000",
+        "asset": "0.0.0",
+        "payTo": "0.0.1234",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "0.0.1235",
+          "legalContextAgreement": {
+            "transaction": "0.0.5005@1765400000.000000001"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "hedera:testnet",
+        "amount": "1000",
+        "asset": "0.0.0",
+        "payTo": "0.0.1234",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "0.0.1235"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/hedera/transfer-executor",
+      "at": "x402-exact-hedera-transfer-executor.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "hedera:testnet",
+        "amount": "100000000",
+        "asset": "0.0.0",
+        "payTo": "0.0.4001",
+        "maxTimeoutSeconds": 120,
+        "extra": {
+          "assetTransferMethod": "transferExecutor",
+          "executors": [
+            "0.0.7000"
+          ],
+          "legalContextAgreement": {
+            "transaction": "0.0.5005@1765400000.000000001"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "hedera:testnet",
+        "amount": "100000000",
+        "asset": "0.0.0",
+        "payTo": "0.0.4001",
+        "maxTimeoutSeconds": 120,
+        "extra": {
+          "assetTransferMethod": "transferExecutor",
+          "executors": [
+            "0.0.7000"
+          ]
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/lnbtc/payment-hash",
+      "at": "x402-exact-lnbtc.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "lnbtc:000000000019d6689c085ae165831e93",
+        "amount": "25000",
+        "asset": "BTC",
+        "payTo": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "assetTransferMethod": "bolt11",
+          "paymentFlow": "upfront",
+          "requestHash": "0d6623f775e025501fa7f0a30b54da25aad62b6ccfe35c85da38016711e6c018",
+          "requestBindingProfile": "http:1",
+          "requestBindingParams": {
+            "headers": []
+          },
+          "paymentHash": "a923c2c0e4fe77061ff1cb882171f6fdf926719bb7f5ffe2e05458438c52825e",
+          "invoice": "lnbc250n1pj48ugqpp54y3u9s8ylemsv8l3ewyzzu0klhujvuvmkl6llchq23vy8rzjsf0qsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygshp5p4nz8am4uqj4q8a87z3sk4x6yk4dv2mvel34epw68qqkwy0xcqvqxqzfvcqpjr4rx6ls6j5rpwknuea64evlk7yfx56wmqcer5eerekdsn9tlv6v4ex9mlz5dtm9qapl3svwlqcf7837dmjkru9z9w4h2rvm0md52w2sqxrwu5f",
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "lnbtc:000000000019d6689c085ae165831e93",
+        "amount": "25000",
+        "asset": "BTC",
+        "payTo": "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "assetTransferMethod": "bolt11",
+          "paymentFlow": "upfront",
+          "requestHash": "0d6623f775e025501fa7f0a30b54da25aad62b6ccfe35c85da38016711e6c018",
+          "requestBindingProfile": "http:1",
+          "requestBindingParams": {
+            "headers": []
+          },
+          "paymentHash": "a923c2c0e4fe77061ff1cb882171f6fdf926719bb7f5ffe2e05458438c52825e"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/near",
+      "at": "x402-exact-near.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "near:testnet",
+        "amount": "1000000",
+        "asset": "usdc.testnet",
+        "payTo": "merchant.testnet",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "near:testnet",
+        "amount": "1000000",
+        "asset": "usdc.testnet",
+        "payTo": "merchant.testnet",
+        "maxTimeoutSeconds": 60
+      }
+    },
+    {
+      "pairing": "x402/exact/polkadot/lcp-assets-remark",
+      "at": "x402-exact-polkadot-lcp-assets-remark.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "polkadot:68d56f15f85d3136970ec16946040bc1",
+        "amount": "10000",
+        "asset": "1337",
+        "payTo": "15oF4uVJwmo4TdGW7VfQxNLavjCXviqxT9S1MgbjMNHr6Sp5",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "assetTransferMethod": "lcp-assets-remark",
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "polkadot:68d56f15f85d3136970ec16946040bc1",
+        "amount": "10000",
+        "asset": "1337",
+        "payTo": "15oF4uVJwmo4TdGW7VfQxNLavjCXviqxT9S1MgbjMNHr6Sp5",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "assetTransferMethod": "lcp-assets-remark"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/solana",
+      "at": "x402-exact-solana.json.fixed.option",
+      "stated": {
+        "scheme": "exact",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "amount": "1000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "payTo": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu",
+          "legalContextAgreement": {
+            "transaction": "4ERs49G2G9aDXZ986XHvFySoCNYLpC7VsrYUJ88BbxssCk1Bz3MTgAHLbopbz9hoQgtVSzVPnqyKGTqnwmWJKP7n"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "amount": "1000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "payTo": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/starknet",
+      "at": "x402-exact-starknet.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "starknet:SN_SEPOLIA",
+        "amount": "10000",
+        "asset": "0x0512feac6339ff7889822cb5aa2a86c848e9d392bb0e3e237c008674feed8343",
+        "payTo": "0x02dd1b492765c064eac4039e3841aa5f382773b598097a40073bd8b48170ab57",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "feePayer": "0x05f2e02acd59f37f1e19da7ea1db6bf31d49e6e5ba66a7f1c2f0e2ba1be36f81",
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "starknet:SN_SEPOLIA",
+        "amount": "10000",
+        "asset": "0x0512feac6339ff7889822cb5aa2a86c848e9d392bb0e3e237c008674feed8343",
+        "payTo": "0x02dd1b492765c064eac4039e3841aa5f382773b598097a40073bd8b48170ab57",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "feePayer": "0x05f2e02acd59f37f1e19da7ea1db6bf31d49e6e5ba66a7f1c2f0e2ba1be36f81"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/stellar/precondition",
+      "at": "x402-exact-stellar-precondition.json.fixed.option",
+      "stated": {
+        "scheme": "exact",
+        "network": "stellar:testnet",
+        "amount": "10000000",
+        "asset": "CADAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMSST",
+        "payTo": "GDFJHLAXAUMHA4OWPOB4P7YO72AQR2HMIUYFOXLXE2DZGM633K7HZDQP",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "assetTransferMethod": "lcp-precondition",
+          "areFeesSponsored": true,
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "stellar:testnet",
+        "amount": "10000000",
+        "asset": "CADAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMSST",
+        "payTo": "GDFJHLAXAUMHA4OWPOB4P7YO72AQR2HMIUYFOXLXE2DZGM633K7HZDQP",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "assetTransferMethod": "lcp-precondition",
+          "areFeesSponsored": true
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/sui",
+      "at": "x402-exact-sui.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "sui:testnet",
+        "amount": "10000",
+        "asset": "0x2::sui::SUI",
+        "payTo": "0x209693bc6afc0c5328ba36faf03c514ef312287c209693bc6afc0c5328ba36fa",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "sui:testnet",
+        "amount": "10000",
+        "asset": "0x2::sui::SUI",
+        "payTo": "0x209693bc6afc0c5328ba36faf03c514ef312287c209693bc6afc0c5328ba36fa",
+        "maxTimeoutSeconds": 60
+      }
+    },
+    {
+      "pairing": "x402/exact/tron/lcp-trc20-memo",
+      "at": "x402-exact-tron-lcp-trc20-memo.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "tron:728126428",
+        "amount": "10000",
+        "asset": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "payTo": "TCwX1UeSkVfu43HD5xNMmFqDR2Xgjdxihx",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "assetTransferMethod": "lcp-trc20-memo",
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "tron:728126428",
+        "amount": "10000",
+        "asset": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+        "payTo": "TCwX1UeSkVfu43HD5xNMmFqDR2Xgjdxihx",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "assetTransferMethod": "lcp-trc20-memo"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/tvm",
+      "at": "x402-exact-tvm.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "tvm:-239",
+        "amount": "10000",
+        "asset": "0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe",
+        "payTo": "0:92433a576cbe56c4dcc86d94b497a2cf18a9baa9c8283fea28ea43eb3c25cfed",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "areFeesSponsored": true,
+          "legalContextAgreement": {
+            "transaction": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "tvm:-239",
+        "amount": "10000",
+        "asset": "0:b113a994b5024a16719f69139328eb759596c38a25f59028b146fecdc3621dfe",
+        "payTo": "0:92433a576cbe56c4dcc86d94b497a2cf18a9baa9c8283fea28ea43eb3c25cfed",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "areFeesSponsored": true
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/xrpl",
+      "at": "x402-exact-xrpl.json.fixed.option",
+      "stated": {
+        "scheme": "exact",
+        "network": "xrpl:1",
+        "amount": "1000000",
+        "asset": "XRP",
+        "payTo": "rpjfAeE3DeeHPFnN2PgGFW5YxnZFAjrEyN",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "areFeesSponsored": false,
+          "legalContextAgreement": {
+            "transaction": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "xrpl:1",
+        "amount": "1000000",
+        "asset": "XRP",
+        "payTo": "rpjfAeE3DeeHPFnN2PgGFW5YxnZFAjrEyN",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "areFeesSponsored": false
+        }
+      }
+    },
+    {
+      "pairing": "x402/upto/eip155/permit2",
+      "at": "x402-upto-eip155-permit2.json.fixed.option",
+      "stated": {
+        "scheme": "upto",
+        "network": "eip155:84532",
+        "amount": "5000000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "facilitatorAddress": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "upto",
+        "network": "eip155:84532",
+        "amount": "5000000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "name": "USDC",
+          "version": "2",
+          "facilitatorAddress": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
+        }
+      }
+    },
+    {
+      "pairing": "x402/upto/solana",
+      "at": "x402-upto-solana.json.fixed.option",
+      "stated": {
+        "scheme": "upto",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "amount": "10000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "payTo": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu",
+          "receiverAuthorizer": "GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse",
+          "withdrawDelay": 3600,
+          "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "paymentFlow": "escrow",
+          "legalContextAgreement": {
+            "transaction": "4ERs49G2G9aDXZ986XHvFySoCNYLpC7VsrYUJ88BbxssCk1Bz3MTgAHLbopbz9hoQgtVSzVPnqyKGTqnwmWJKP7n"
+          }
+        }
+      },
+      "held": {
+        "scheme": "upto",
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "amount": "10000",
+        "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "payTo": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4",
+        "maxTimeoutSeconds": 60,
+        "extra": {
+          "feePayer": "9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu",
+          "receiverAuthorizer": "GyGKxMyg1p9SsHfm15MkNUu1u9TN2JtTspcdmrtGUdse",
+          "withdrawDelay": 3600,
+          "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "paymentFlow": "escrow"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/eip155/gateway-batched",
+      "at": "x402-exact-eip155-gateway-batched.json.fixed.O1",
+      "stated": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 604900,
+        "extra": {
+          "name": "GatewayWalletBatched",
+          "version": "1",
+          "verifyingContract": "0x0077777d7EBA4688BDeF3E311b846F25870A19B9",
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "amount": "10000",
+        "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "payTo": "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
+        "maxTimeoutSeconds": 604900,
+        "extra": {
+          "name": "GatewayWalletBatched",
+          "version": "1",
+          "verifyingContract": "0x0077777d7EBA4688BDeF3E311b846F25870A19B9"
+        }
+      }
+    },
+    {
+      "pairing": "x402/exact/eip155/tempo-settlement",
+      "at": "x402-exact-eip155-tempo-settlement.json.fixed.O",
+      "stated": {
+        "scheme": "exact",
+        "network": "eip155:8453",
+        "amount": "10000",
+        "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "payTo": "0xB2da9082b7f98E189Fc6Ad3bF137C8F22F44f309",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "name": "USD Coin",
+          "version": "2",
+          "tempoSettlement": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+          "tempoSettlementBinding": "nonce-v1",
+          "legalContextAgreement": {
+            "transaction": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "exact",
+        "network": "eip155:8453",
+        "amount": "10000",
+        "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "payTo": "0xB2da9082b7f98E189Fc6Ad3bF137C8F22F44f309",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "name": "USD Coin",
+          "version": "2",
+          "tempoSettlement": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+          "tempoSettlementBinding": "nonce-v1"
+        }
+      }
+    },
+    {
+      "pairing": "x402/upto/xrpl",
+      "at": "x402-upto-xrpl.json.fixed.O",
+      "stated": {
+        "scheme": "upto",
+        "network": "xrpl:1",
+        "asset": "XRP",
+        "payTo": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+        "amount": "10000000",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "areFeesSponsored": false,
+          "minSettleDelay": 600,
+          "validAfter": 1754136000,
+          "legalContextAgreement": {
+            "transaction": "A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1A1"
+          }
+        }
+      },
+      "held": {
+        "scheme": "upto",
+        "network": "xrpl:1",
+        "asset": "XRP",
+        "payTo": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+        "amount": "10000000",
+        "maxTimeoutSeconds": 300,
+        "extra": {
+          "areFeesSponsored": false,
+          "minSettleDelay": 600,
+          "validAfter": 1754136000
+        }
+      }
+    }
+  ]
+}

@@ -50,14 +50,6 @@ _LISTING: Mapping[str, str] = {
 }
 
 
-def _unplaced(binding: Binding, option: object) -> object:
-    """The option as the pairing's unplaced gives it: the binding's own, where it has one, else the protocol package's
-    rule for the pairing (_commitment.x402_unplaced), which leaves the option of acp, ap2, ucp and ack unchanged, as
-    their unplaced does, and refuses one that carries a refused member."""
-    own = getattr(binding, "unplaced", None)
-    return own(option) if callable(own) else x402_unplaced(str(binding.id), option)
-
-
 # The scheme of each card pairing's option, {scheme, checkout}, as the protocol package's card entry point names it.
 _CARD_SCHEMES: Mapping[str, str] = {
     "card/visa-tap": "visa-tap",
@@ -118,7 +110,7 @@ def slot_holds(binding: Binding, chosen: Chosen, atr: object) -> Declined | None
         if "challenge" not in choice:
             return None
         try:
-            want = issued_form(mpp_unplaced(pairing, choice["challenge"]))
+            want = issued_form(mpp_unplaced(choice["challenge"]))
             if want is None:
                 return not_held
             return None if any(issued_form(m) == want for m in members) else not_held
@@ -137,7 +129,7 @@ def slot_holds(binding: Binding, chosen: Chosen, atr: object) -> Declined | None
         if offered is _NONE:
             return not_held
     try:
-        option = _unplaced(binding, offered)
+        option = x402_unplaced(pairing, offered)
     except Exception:
         return not_held
     text = None if isinstance(option, Refusal) else canonical_or_none(option)
