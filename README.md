@@ -1,5 +1,15 @@
 # integra-agentic-terms
 
+**The packages in this repository are no longer maintained. Do not start new work with them.** Use instead:
+
+- [`@integraledger/lcp-buyer`](https://github.com/IntegraLedger/lcp-buyer#readme), for buyer agents: buy from sellers
+  that use the Legal Context Protocol;
+- [`@integraledger/lcp`](https://github.com/IntegraLedger/lcp#readme) (npm; `integraledger-lcp` on PyPI) and
+  [`@integraledger/lcp-core`](https://github.com/IntegraLedger/lcp-core#readme) (npm; `integraledger-lcp-core` on PyPI),
+  for sellers and implementers.
+
+The last versions, 0.8.1, stay on npm and PyPI. What follows describes them as they were released.
+
 The buyer side of the Legal Context Protocol: packages that let an agent confirm, before it pays, that the payment it
 signs carries the hash of the exact record the seller serves.
 
@@ -80,8 +90,7 @@ pairings it serves.
 The [documentation](./docs) goes further: [concepts](./docs/concepts.md), a
 [getting-started walk-through](./docs/getting-started.md), a guide for each flow, the
 [security model](./docs/security-model.md) and the full reference, including
-[every pairing](./docs/reference/pairings.md) and [every decline code](./docs/reference/declines.md). It is also
-published at [agenticterms.integraledger.com](https://agenticterms.integraledger.com).
+[every pairing](./docs/reference/pairings.md) and [every decline code](./docs/reference/declines.md).
 
 ## Building and testing
 
@@ -110,11 +119,13 @@ node scripts/docs.mjs check
   compares a run's printed output with the output shown after it. It parses each JSON sample, and checks the generated
   pairing tables against the code's registries. Shell blocks are not run. After you change a pairing, run
   `node scripts/docs.mjs generate`.
-- The documentation site in `website/` has its own lockfile and is built separately; see its README.
+- `website/` is the notice at [agenticterms.integraledger.com](https://agenticterms.integraledger.com), which says that
+  the packages are no longer maintained; see its README.
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) first. Every commit must carry a Developer
+The packages are no longer maintained, so new features are not taken here. [CONTRIBUTING.md](./CONTRIBUTING.md) says how
+the repository is built and tested. Every commit must carry a Developer
 Certificate of Origin sign-off:
 
 ```sh

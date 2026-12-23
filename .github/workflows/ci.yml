@@ -73,8 +73,7 @@ jobs:
           let bad = 0;
           for (const dir of fs.readdirSync(".").sort()) {
             const manifest = path.join(dir, "package.json");
-            // The documentation site is not a published package, and imports none of these.
-            if (dir === "website" || !fs.existsSync(manifest)) continue;
+            if (!fs.existsSync(manifest)) continue;
             packages++;
             const pkg = JSON.parse(fs.readFileSync(manifest, "utf8"));
             const ok = new Set([pkg.name, ...allowed(pkg.name)]);
@@ -633,93 +632,5 @@ jobs:
           enable-cache: false
       - name: Every sample in the READMEs and docs/, compiled and run against the packages built above, and the pairing tables against the registries
         run: node scripts/docs.mjs check
-
-  site:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Fetch Node.js
-        run: |
-          set -eu
-          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/node-v26.13.1-linux-x64.tar.xz" https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-x64.tar.xz
-          echo "5c063e46bab0fbc1c17cc445d7ff129cbdcd0471be6ed83b6ab864f8143bc864  $RUNNER_TEMP/node-v26.13.1-linux-x64.tar.xz" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/node"
-          tar -xJf "$RUNNER_TEMP/node-v26.13.1-linux-x64.tar.xz" -C "$RUNNER_TEMP/node" --strip-components=1
-          echo "$RUNNER_TEMP/node/bin" >> "$GITHUB_PATH"
-      - name: Fetch pnpm
-        run: |
-          set -eu
-          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/pnpm-12.11.2.tgz" https://registry.npmjs.org/pnpm/-/pnpm-12.11.2.tgz
-          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/pnpm-exe.linux-x64-12.11.2.tgz" https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.11.2.tgz
-          echo "25a51652a196785af5f28bda6dfe8dc582ebefa4ac1d180221ce1390231c5fb76637822ea4b6e4633ce74acdcb0a77f725af11bad38177fdeddaee818a955cb9  $RUNNER_TEMP/pnpm-12.11.2.tgz" | sha512sum -c -
-          echo "14aed029edb8018829a49c0ede6a68a18a6d76ebaf206a8a24f8b969cecc7675a48d4cb8e8905f621096d20ae7916282f1839fd31faf1af8ae42a2448f74a941  $RUNNER_TEMP/pnpm-exe.linux-x64-12.11.2.tgz" | sha512sum -c -
-          mkdir "$RUNNER_TEMP/pnpm"
-          tar -xzf "$RUNNER_TEMP/pnpm-exe.linux-x64-12.11.2.tgz" -C "$RUNNER_TEMP/pnpm" --strip-components=1 package/pnpm
-          tar -xzf "$RUNNER_TEMP/pnpm-12.11.2.tgz" -C "$RUNNER_TEMP/pnpm" --strip-components=1 package/dist
-          echo "$RUNNER_TEMP/pnpm" >> "$GITHUB_PATH"
-      - run: pnpm install --frozen-lockfile
-      - name: The packages, whose types the site's samples and API pages are checked against
-        run: pnpm -r --if-present run build
-      - name: The site's own install, from its own lockfile
-        working-directory: website
-        run: pnpm install --frozen-lockfile
-      - name: Fetch the browser that draws the diagrams, and check its archive against the SHA-256 scripts/browser.mjs holds
-        working-directory: website
-        run: pnpm run browser
-      - name: The site, as the static export a Worker with static assets serves (every TypeScript sample type-checked by Twoslash)
-        working-directory: website
-        run: pnpm run build
-      - name: The site's own code type-checks
-        working-directory: website
-        run: pnpm run typecheck
-      - name: The Markdown copies hold no relative links
-        working-directory: website
-        run: |
-          set -eu
-          copies=$(find out/md -name '*.md' | wc -l)
-          test "$copies" -gt 0 || { echo "website/out/md holds no Markdown copies"; exit 1; }
-          # A link to ./x, ../x, x.md or <folder>/x.md resolves against /<page>.md, where nothing is served.
-          status=0
-          grep -rnoE --include='*.md' '\]\((\.\.?/|[^):/#?[:space:]][^):#?[:space:]]*\.md[#)])' out/md || status=$?
-          case "$status" in
-            0) echo "the Markdown copies above hold relative links"; exit 1 ;;
-            1) echo "none of the $copies Markdown copies in out/md holds a relative link" ;;
-            *) exit "$status" ;;
-          esac
-      - name: The code highlighting gives one result however long tokenizing takes, in the themes' colours, and no other source highlights code
-        working-directory: website
-        run: node scripts/check-highlighting.mjs
-      - name: The diagrams are drawn in the pinned browser and font alone, and the site serves that font
-        working-directory: website
-        run: node scripts/check-diagrams.mjs
-      - name: Every response the Worker returns carries the headers public/_headers gives its path, once each
-        working-directory: website
-        run: node scripts/check-worker.mjs
-      - name: Each page's script policy names every inline script of the page, by its SHA-256, and no other
-        working-directory: website
-        run: node scripts/check-script-policy.mjs
-      - name: Two builds of one commit are byte-equal
-        working-directory: website
-        run: |
-          set -eu
-          sha=$(git rev-parse HEAD)
-          mv out "$RUNNER_TEMP/first-build"
-          # The second build starts from no build state and from a browser fetched and checked again.
-          rm -rf .next .browser
-          pnpm run browser
-          pnpm run build
-          status=0
-          diff -r --brief "$RUNNER_TEMP/first-build" out || status=$?
-          case "$status" in
-            0) ;;
-            1) echo "two builds of $sha differ in the files above"; exit 1 ;;
-            *) exit "$status" ;;
-          esac
-          test -d "out/_next/static/$sha" || { echo "the two builds are equal, but their build ID is not the commit's sha, $sha"; exit 1; }
-          echo "two builds of $sha are byte-equal: $(find out -type f | wc -l) files, under the build ID $sha"
+      - name: The notice at agenticterms.integraledger.com, as the Worker in website/ answers each address
+        run: node --test website/worker.test.js

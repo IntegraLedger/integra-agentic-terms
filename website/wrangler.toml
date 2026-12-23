@@ -1,37 +1,5 @@
-# The documentation site as a Cloudflare Worker with static assets. No workflow deploys it: a maintainer builds the
-# released commit on Linux x64 and runs `npx wrangler deploy -c website/wrangler.toml` at the repository root.
+# The one notice at agenticterms.integraledger.com, as a Cloudflare Worker. No workflow deploys it: a maintainer runs
+# `npx wrangler deploy -c website/wrangler.toml` at the repository root.
 name = "integra-agentic-terms-docs"
 main = "worker.js"
 compatibility_date = "2026-09-26"
-
-[assets]
-directory = "./out"
-binding = "ASSETS"
-not_found_handling = "404-page"
-# worker.js runs first for page addresses and their .md addresses, to answer a request for a page as Markdown. The
-# files excluded below are served directly: the build's scripts and styles, the Markdown copies, the Twoslash popups,
-# the social cards, the gate's profile and vector files under /profiles/ and /vectors/, every .txt file (the RSC payload
-# each page fetches, at any depth, every llms.txt and llms-full.txt, and robots.txt) and the other generated files.
-run_worker_first = [
-  "/*",
-  "!/_next/*",
-  "!/md/*",
-  "!/twoslash/*",
-  "!/og/*",
-  "!/profiles/*",
-  "!/vectors/*",
-  "!/.well-known/*",
-  "!/api/search",
-  "!/*.txt",
-  "!/sitemap.xml",
-  "!/manifest.webmanifest",
-  "!/icon.svg",
-]
-
-# worker.js imports public/_headers as a string, to set its headers on the responses it returns: a Text module rule
-# (https://developers.cloudflare.com/workers/wrangler/configuration/#bundling). With fallthrough, as there, wrangler's
-# own Text rule for .txt, .html and .sql files applies as well.
-[[rules]]
-type = "Text"
-globs = ["**/_headers"]
-fallthrough = true

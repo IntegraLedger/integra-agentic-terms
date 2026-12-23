@@ -1,117 +1,171 @@
-// The site's Worker. The exported site in out/ is its static assets; wrangler.toml runs this script first for page
-// addresses and their .md addresses, and never for the build's files (scripts, the pages' RSC payloads, the Markdown
-// copies, the search index), so that a reader who asks for a page as Markdown gets the page's Markdown copy, which the
-// build writes at /md/<page>.md:
+// The site at agenticterms.integraledger.com. The packages this repository holds are no longer maintained, and the
+// site is this one notice, which says what to use instead:
 //
-//   GET /<page>.md, /index.md                 the page as Markdown (https://llmstxt.org)
-//   GET /<page> with an Accept that ranks     the same Markdown, at the page's own address
-//     text/markdown or text/x-markdown at
-//     least as high as text/html, text/* and */*
+//   GET /                        the notice, as a page
+//   GET /llms.txt, /llms-full.txt  the notice, as text for AI agents (https://llmstxt.org)
+//   GET any other address        410 Gone, with the notice: the pages that were here are gone for good, and the
+//                                documentation they held is this repository's docs/
+//   GET /robots.txt, /.well-known/security.txt   as every site has them
 //
-// Every other request is answered by the static assets, which redirect a page address that ends in a slash to the
-// address without it, whatever the Accept header asks for. A request carrying If-None-Match or another conditional
-// header can be answered 304, and a page address's response carries `Vary: Accept`. A .md address that names no page
-// is answered 404 in Markdown that names /llms.txt, the index of every page, so an agent that guessed an address can
-// recover.
-//
-// Links. Beside the `Link: </llms.txt>; rel="describedby"` public/_headers gives every path, a page's HTML (a 200 or a
-// 304 at a page address) names its Markdown address, `rel="alternate"; type="text/markdown"`, and a page's Markdown at
-// its .md address names the page as its canonical address, `rel="canonical"`, so an agent that reads no HTML head, and
-// a search engine, find both (https://llmstxt.org; RFC 8288).
-//
-// Cloudflare applies public/_headers to the files it serves directly, but not to a response a Worker returns
-// (https://developers.cloudflare.com/workers/static-assets/headers/). So this script sets, on every response it
-// returns, the headers public/_headers gives the request's path, read from that file by headers.mjs: wrangler.toml
-// bundles the file as a text module. Each header replaces any value the response holds, so a response the static
-// assets have given those headers carries each once.
-import { isMarkdownPreferred } from "fumadocs-core/negotiation";
-import headersFile from "./public/_headers";
-import { headersFor, parseHeaders } from "./headers.mjs";
+// A request whose Accept header asks for Markdown or plain text at least as much as for HTML, and an address that ends in .md or
+// .txt, gets the notice as text. No page runs a script or loads anything.
 
-/** The rules of public/_headers. */
-const RULES = parseHeaders(headersFile);
-
-/** The site's canonical origin, `siteConfig.url` in src/lib/site.ts (scripts/check-worker.mjs compares them). */
 const ORIGIN = "https://agenticterms.integraledger.com";
+const GITHUB = "https://github.com/IntegraLedger";
+const REPOSITORY = `${GITHUB}/integra-agentic-terms`;
+const DOCS = `${REPOSITORY}/tree/main/docs`;
 
-/** The media types that ask for Markdown. `text/plain` is not one of them: it asks for any text. */
-const MARKDOWN_TYPES = ["text/markdown", "text/x-markdown"];
+const RETIRED = ["@integraledger/terms", "@integraledger/terms-mcp", "integraledger-terms"];
 
-/** The path of a page's Markdown copy: `/md/<page>.md`, and `/md/index.md` for the home page. */
-function copyOf(page) {
-  return page === "/" ? "/md/index.md" : `/md${page}.md`;
+/** What takes their place: who it is for, the package's name in each language, and its README. */
+const CURRENT = [
+  {
+    who: "buyer agents",
+    what: "to buy from sellers that use the Legal Context Protocol",
+    names: ["@integraledger/lcp-buyer"],
+    readme: `${GITHUB}/lcp-buyer#readme`,
+  },
+  {
+    who: "sellers and implementers",
+    what: "to put the agreement's hash in its standard place in a payment, and to read it back, on each rail and protocol it covers",
+    names: ["@integraledger/lcp", "integraledger-lcp"],
+    readme: `${GITHUB}/lcp#readme`,
+  },
+  {
+    who: "sellers and implementers",
+    what: "to assemble the agreement's record and hash it",
+    names: ["@integraledger/lcp-core", "integraledger-lcp-core"],
+    readme: `${GITHUB}/lcp-core#readme`,
+  },
+];
+
+const TITLE = "Integra Agentic Terms is no longer maintained";
+const [first, second, python] = RETIRED;
+
+/** The registry a name belongs to: npm's names are scoped. */
+const registry = (name) => (name.startsWith("@") ? "npm" : "PyPI");
+
+export const TEXT = `# ${TITLE}
+
+> The packages ${first}, ${second} (npm) and ${python} (PyPI) are no longer maintained. Do not start new work with them. Use the packages below.
+
+## Use instead
+
+${CURRENT.map((c) => `- ${c.names.map((n) => `${n} (${registry(n)})`).join(" and ")}: for ${c.who}, ${c.what}. ${c.readme}`).join("\n")}
+
+## If you still use the old packages
+
+The last versions stay on npm and PyPI, and their documentation stays in their repository: ${DOCS}
+`;
+
+const STYLE =
+  ":root{color-scheme:light dark}body{max-width:40rem;margin:12vh auto;padding:0 1.25rem;font:1.0625rem/1.6 system-ui,sans-serif}" +
+  "h1{font-size:1.75rem;line-height:1.25}h2{font-size:1.125rem;margin-top:2.25rem}li{margin:.75rem 0}code{font-family:ui-monospace,monospace;font-size:.9375em}";
+/** The SHA-256 of STYLE, which the policy names: the page's one style, and nothing else, is applied. */
+export const STYLE_HASH = "sha256-eZhHhPAdQ5FmZ+0or+KEmJqcGRDFISa9JFV6xwCcA+w=";
+
+const code = (name) => `<code>${name}</code>`;
+
+export const PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${TITLE}</title>
+<meta name="description" content="The packages are no longer maintained. Buyer agents use @integraledger/lcp-buyer.">
+<style>${STYLE}</style>
+</head>
+<body>
+<main>
+<h1>${TITLE}</h1>
+<p>The packages ${code(first)} and ${code(second)} on npm, and ${code(python)} on PyPI, are no longer maintained. Do not start new work with them.</p>
+<h2>Use instead</h2>
+<ul>
+${CURRENT.map((c) => `<li><a href="${c.readme}">${code(c.names[0])}</a>${c.names[1] ? `, and ${code(c.names[1])} for Python` : ""}: for ${c.who}, ${c.what}.</li>`).join("\n")}
+</ul>
+<h2>If you still use the old packages</h2>
+<p>The last versions stay on npm and PyPI, and <a href="${DOCS}">their documentation</a> stays in their repository.</p>
+</main>
+</body>
+</html>
+`;
+
+const ROBOTS = `User-Agent: *
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+`;
+
+const DAY = 24 * 60 * 60 * 1000;
+/** RFC 9116. Expires is 180 days ahead, at midnight UTC: the address it names is the repository's own form. */
+function securityText(now) {
+  const expires = new Date(now + 180 * DAY);
+  expires.setUTCHours(0, 0, 0, 0);
+  return `Contact: ${REPOSITORY}/security/advisories/new
+Expires: ${expires.toISOString()}
+Policy: ${REPOSITORY}/blob/main/SECURITY.md
+Preferred-Languages: en
+Canonical: ${ORIGIN}/.well-known/security.txt
+`;
 }
 
-/** The page a .md address names: the home page for `/index.md`, `<page>` for `/<page>.md`, else none. */
-function pageOf(pathname) {
-  if (pathname === "/index.md") return "/";
-  const page = pathname.slice(0, -".md".length);
-  return page.endsWith("/") ? undefined : page;
+/** How much a request wants a media type its Accept header names: 0 where it names none of them. A wildcard is no wish. */
+function wish(accept, types) {
+  let most = 0;
+  for (const part of (accept ?? "").toLowerCase().split(",")) {
+    const [type, ...parameters] = part.split(";").map((p) => p.trim());
+    if (!types.includes(type)) continue;
+    const q = Number(parameters.find((p) => p.startsWith("q="))?.slice(2) ?? 1);
+    if (q > most) most = q;
+  }
+  return most;
 }
+/** Whether a request asks for text at least as much as for a page. A browser asks for text/html alone. */
+const wantsText = (accept) => {
+  const text = wish(accept, ["text/markdown", "text/x-markdown", "text/plain"]);
+  return text > 0 && text >= wish(accept, ["text/html"]);
+};
 
-/**
- * The page's Markdown copy as a 200 or 304 response, or undefined when the site holds no copy for that page. The
- * request's conditional headers go with it, so a copy the reader holds is answered 304.
- */
-async function markdown(env, request, page) {
-  const headers = new Headers();
-  for (const [name, value] of request.headers) if (name.startsWith("if-")) headers.set(name, value);
-  const response = await env.ASSETS.fetch(
-    new Request(new URL(copyOf(page), request.url), { method: request.method, headers }),
-  );
-  return response.status === 200 || response.status === 304 ? response : undefined;
-}
+const HTML = "text/html; charset=utf-8";
+const PLAIN = "text/plain; charset=utf-8";
+const MARKDOWN = "text/markdown; charset=utf-8";
 
-/** A page's Link to its Markdown, on its HTML. */
-function alternate(page) {
-  return `<${ORIGIN}${page === "/" ? "/index.md" : `${page}.md`}>; rel="alternate"; type="text/markdown"`;
-}
-
-/** A page's Link to itself, on its Markdown at its .md address. */
-function canonical(page) {
-  return `<${ORIGIN}${page === "/" ? "" : page}>; rel="canonical"`;
-}
-
-/** The 404 for a .md address that names no page: Markdown, which names the index rather than the address asked for. */
-function notFound(request) {
-  const text = `# Page not found\n\nThis site has no page at this address. Every page is listed, with its Markdown address, in ${ORIGIN}/llms.txt.\n`;
-  return new Response(request.method === "HEAD" ? null : text, {
-    status: 404,
-    headers: { "Content-Type": "text/markdown; charset=utf-8" },
+function answer(request, status, type, body, more = {}) {
+  const policy =
+    type === HTML
+      ? `default-src 'none'; style-src '${STYLE_HASH}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+      : "default-src 'none'; frame-ancestors 'none'";
+  return new Response(request.method === "HEAD" ? null : body, {
+    status,
+    headers: {
+      "Content-Type": type,
+      "Cache-Control": "public, max-age=3600",
+      "Content-Security-Policy": policy,
+      "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+      Link: '</llms.txt>; rel="describedby"',
+      ...more,
+    },
   });
 }
 
-/**
- * The response with the headers public/_headers gives `pathname` set on it, `link` added to its Link header, and, for
- * a page address, `Vary: Accept`.
- */
-function respond(response, pathname, varyOnAccept, link) {
-  const out = new Response(response.body, response);
-  for (const [name, value] of headersFor(RULES, pathname)) out.headers.set(name, value);
-  if (link !== undefined) out.headers.append("Link", link);
-  if (varyOnAccept) out.headers.append("Vary", "Accept");
-  return out;
+export function handle(request, now = Date.now()) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return answer(request, 405, PLAIN, "Only GET and HEAD are answered here.\n", { Allow: "GET, HEAD", "Cache-Control": "no-store" });
+  }
+  const { pathname } = new URL(request.url);
+  if (pathname === "/robots.txt") return answer(request, 200, PLAIN, ROBOTS);
+  if (pathname === "/.well-known/security.txt") return answer(request, 200, PLAIN, securityText(now));
+  if (pathname === "/llms.txt" || pathname === "/llms-full.txt") return answer(request, 200, PLAIN, TEXT);
+  const status = pathname === "/" ? 200 : 410;
+  if (pathname.endsWith(".md")) return answer(request, status, MARKDOWN, TEXT);
+  if (pathname.endsWith(".txt")) return answer(request, status, PLAIN, TEXT);
+  return wantsText(request.headers.get("accept"))
+    ? answer(request, status, MARKDOWN, TEXT, { Vary: "Accept" })
+    : answer(request, status, HTML, PAGE, { Vary: "Accept" });
 }
 
-export default {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    const reads = request.method === "GET" || request.method === "HEAD";
-    if (reads && pathname.endsWith(".md")) {
-      const page = pageOf(pathname);
-      const found = page === undefined ? undefined : await markdown(env, request, page);
-      if (found !== undefined) return respond(found, pathname, false, canonical(page));
-      const asset = await env.ASSETS.fetch(request);
-      return respond(asset.status === 404 ? notFound(request) : asset, pathname, false);
-    }
-    const page = reads && (pathname === "/" || !pathname.endsWith("/"));
-    if (page && isMarkdownPreferred(request, { markdownMediaTypes: MARKDOWN_TYPES })) {
-      const found = await markdown(env, request, pathname);
-      if (found !== undefined) return respond(found, pathname, true);
-    }
-    const response = await env.ASSETS.fetch(request);
-    const type = response.headers.get("content-type");
-    const html = (response.status === 200 || response.status === 304) && (type === null || type.startsWith("text/html"));
-    return respond(response, pathname, true, page && html ? alternate(pathname) : undefined);
-  },
-};
+export default { fetch: (request) => handle(request) };
