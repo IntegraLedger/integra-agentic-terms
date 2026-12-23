@@ -1,7 +1,9 @@
 # Contributing
 
-Thank you for helping. This file covers how to build and test the repository, the rules a change follows, and how to
-submit it.
+The packages in this repository are no longer maintained, and new features are not taken here. Work on the Legal Context
+Protocol goes on in [lcp-core](https://github.com/IntegraLedger/lcp-core), [lcp](https://github.com/IntegraLedger/lcp) and
+[lcp-buyer](https://github.com/IntegraLedger/lcp-buyer). This file covers how to build and test what is here, the rules a
+change follows, and how to submit it.
 
 ## Setting up
 
@@ -29,9 +31,9 @@ application and the gate share one copy of lcp. A change that adds a dependency 
 | `agentic-terms/` | `@integraledger/terms`, the TypeScript buyer gate. `src/pairings/` holds one module per pairing. |
 | `agentic-terms-mcp/` | `@integraledger/terms-mcp`, the MCP server, and `skills/`, the agent skill. |
 | `agentic-terms-py/` | `integraledger-terms`, the Python buyer gate, with its own bindings. |
-| `docs/` | The documentation, in Markdown. It is the only source of the documentation site. |
+| `docs/` | The documentation of the last versions, in Markdown. |
 | `scripts/docs.mjs` | Generates the pairing tables and checks every documentation sample. |
-| `website/` | The documentation site's app. It reads `docs/` and has its own lockfile. |
+| `website/` | The Worker that answers agenticterms.integraledger.com with one notice: the packages are no longer maintained. |
 
 The TypeScript packages import only `@integraledger/lcp` (and the MCP server also `@integraledger/terms`). CI checks
 that boundary.
@@ -53,6 +55,7 @@ uv run --locked --python 3.14 mypy --strict src tests
 cd ..
 
 node scripts/docs.mjs check
+node --test website/worker.test.js
 ```
 
 The Python tests read the shared vectors from `agentic-terms/node_modules/@integraledger/lcp/vectors`, so install the
@@ -62,12 +65,12 @@ TypeScript side first.
 
 You need this only when you change a workflow or a workspace setting.
 
-CI's install-policy step holds the policy: every `pnpm-workspace.yaml` git lists, the root's and the site's, sets
+CI's install-policy step holds the policy: every `pnpm-workspace.yaml` git lists sets
 `minimumReleaseAge: 1440`, `trustPolicy: no-downgrade` and `strictDepBuilds: true`, and before the install `pnpm config
 get` reads those three values in each folder that holds one, every override as an exact version or a removal below one,
 every catalog entry as an exact version, `autoInstallPeers` unset or `false`, and no `pnpmfile`, `globalPnpmfile` or
 `configDependencies`. No other setting is admitted but `packages` (the root's alone: relative globs that exclude each
-folder holding its own workspace file, here `"*"` and `"!website"`, so `pnpm -r` reaches every package), `permissions`
+folder holding its own workspace file, here `"*"`, so `pnpm -r` reaches every package), `permissions`
 (each package's `build` and `skills` decisions, every one `false`), `minimumReleaseAgeExclude` (exact
 `'@integraledger/<name>@<x.y.z>'` versions a lockfile installs, one to an entry, or several of one package in pnpm's own
 form, `'@integraledger/<name>@<x.y.z> || <x.y.z>'`, single- or double-quoted as pnpm writes them), `overrides` (exact
@@ -149,43 +152,7 @@ add or change a pairing, run:
 node scripts/docs.mjs generate
 ```
 
-The site in `website/` builds, after the packages, with `pnpm install --frozen-lockfile && pnpm run browser && pnpm
-run build` inside that folder, on Linux x64. `pnpm run browser` fetches, retrying a failed download five times, the
-browser build the Mermaid diagrams are drawn in, Chrome Headless Shell, which `website/scripts/browser.mjs` pins by
-version and by the SHA-256 of its archive, and the build refuses any other. The build is pinned for Linux x64 alone,
-since a browser build for another platform measures text through that platform's own font engine, so the site is built
-in CI or on a maintainer's Linux x64 machine. After the build, `node scripts/check-diagrams.mjs` in `website/` draws
-every diagram twice, the second time under a font configuration that changes every font's rendering, and checks that
-both give the same SVGs, that a diagram with a character Inter does not draw is refused, and that the site serves the
-Inter files the diagrams are drawn in. `node scripts/check-highlighting.mjs` in `website/` highlights a TypeScript and a
-Python sample with the options `website/source.config.ts` gives the code highlighter, once with the clock as it is and
-once with a clock that moves 600 ms at every read while a sample is tokenized and its Twoslash popups are highlighted.
-It checks that both give the same HTML, that `const` and `True` take github-light-default's colours, and that no other
-source under `website/` imports a module that highlights code. Each line is tokenized to its end however long that takes
-(`tokenizeTimeLimit: 0`), so a busy machine colours the code as an idle one does. `node scripts/check-worker.mjs` in
-`website/` runs `website/worker.js` and checks that each kind of response it returns carries the headers
-`website/public/_headers` gives the request's path, once each, and that `scripts/check-live-headers.mjs`, the check of
-the deployed site, passes against a server of the export and fails when one header is dropped. The build writes each
-page's script policy into the page (`website/scripts/script-policy.mjs`), and `node scripts/check-script-policy.mjs` in
-`website/` parses every page in that browser and checks that each holds one `<meta
-http-equiv="Content-Security-Policy">`, first in its head after the character encoding, whose `script-src` names
-`'self'` and the SHA-256 of each inline script the page holds, and no other. It also checks that every file of the
-export that is not a page takes a second header policy from `website/public/_headers`, `default-src 'none'; script-src
-'none'`, and no page does, and it serves the export with those headers and checks that every page, and each SVG and XML
-file opened as a document, refuses an inline script added to it.
-
-Two builds of one commit are byte-equal. The build ID, which every page carries and which names the folder of the
-build's manifests under `/_next/static/`, is the commit's sha (`website/next.config.ts`); with uncommitted changes it
-is the sha and a digest of those changes. The Mermaid diagrams are drawn in the browser build and the font the
-repository pins, with no font of the machine's; text and code are set in the theme's font stacks; and each social card
-is drawn in Geist, the font next/og bundles, alone, so a page whose title or description holds a character Geist does
-not draw stops the build, naming it. `next build` runs with its upgrade check off (`next.config.ts`, and the `build`
-script in `package.json` empties `__NEXT_AGENT_UPGRADE`, which turns it on) and its telemetry off (`package.json`), so
-the build reads nothing from the network. To check it, in `website/`:
-
-```sh
-first=$(mktemp -d) && pnpm run build && mv out "$first/out" && rm -rf .next && pnpm run build && diff -r --brief "$first/out" out
-```
+The notice in `website/` has no build and no dependency. `node --test website/worker.test.js`, at the root, tests it.
 
 ## Submitting a change
 
